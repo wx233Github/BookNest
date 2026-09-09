@@ -1,0 +1,16 @@
+extension-key.pem
+node_modules/
+dist/
+ui-build/
+.worktrees/
+.playwright-mcp/
+.superpowers/
+artifacts/
+tmp/
+/*.png
+web-ext-artifacts/
+.env.firefox-signing
+dist-android-chromium/
+shelvo-android-chromium.zip
+shelvo-mv3.zip
+shelvo-firefox.xpi
