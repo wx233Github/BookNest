@@ -1,4 +1,4 @@
-import { AlertCircle, Check, CircleAlert, Eye, EyeOff, Info, Loader2, Lock, History, Pin, RefreshCw, Trash2, ArrowDownToLine, ArrowLeft, ArrowUp, ChevronDown, FilePlus2, FolderMinus, GitMerge, ListFilter, PencilLine, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
+import { AlertCircle, Check, CircleAlert, Eye, EyeOff, Info, Loader2, Lock, History, Pin, RefreshCw, Trash2, ArrowDownToLine, ArrowLeft, ArrowUp, ChevronDown, FilePlus2, FolderMinus, GitMerge, ListFilter, PencilLine, Search, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -24,6 +24,7 @@ import {
   getOptionsFormSchema,
   getOptionsLogLevelOptions,
   getOptionsLogPresentation,
+  filterOptionsLogs,
   getOptionsLogsEmptyMessage,
   getOptionsLogsOverview,
   getOptionsSaveFeedback,
@@ -148,6 +149,7 @@ export function OptionsPage({
   const [activeTab, setActiveTab] = useState<TabId>(resolveTabFromLocation);
   const previousTabRef = useRef<TabId>(activeTab);
   const [logLevel, setLogLevel] = useState<'all' | 'info' | 'warning' | 'error'>('all');
+  const [logKeyword, setLogKeyword] = useState('');
   const [logViewMode, setLogViewMode] = useState<'overview' | 'timeline'>('overview');
   const [resetAnimating, setResetAnimating] = useState(false);
 
@@ -498,15 +500,12 @@ export function OptionsPage({
     limit: Number.MAX_SAFE_INTEGER,
   }).length, [data.compare.differences, syncDetailFilter, syncDetailNodeType]);
 
-  const filteredLogs = useMemo(() => {
-    return data.logs.filter((log) => {
-      const matchesLevel = logLevel === 'all' || log.level === logLevel;
-      return matchesLevel;
-    });
-  }, [data.logs, logLevel]);
+  const filteredLogs = useMemo(() =>
+    filterOptionsLogs({ logs: data.logs, level: logLevel, keyword: logKeyword }),
+    [data.logs, logLevel, logKeyword]);
   const logTimelineItems = useMemo(() => filteredLogs.map(getOptionsLogPresentation), [filteredLogs]);
   const logOverview = useMemo(() => getOptionsLogsOverview(data.logs, filteredLogs.length), [data.logs, filteredLogs.length]);
-  const logEmptyMessage = useMemo(() => getOptionsLogsEmptyMessage({ keyword: '', level: logLevel }), [logLevel]);
+  const logEmptyMessage = useMemo(() => getOptionsLogsEmptyMessage({ keyword: logKeyword, level: logLevel }), [logKeyword, logLevel]);
 
   const recentAlerts = useMemo(() => {
     return data.logs
@@ -1155,6 +1154,15 @@ export function OptionsPage({
                 </div>
               </div>
               <div className="mb-3 flex flex-wrap items-center gap-2">
+                <div className="relative w-[200px]">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={logKeyword}
+                    onChange={(e) => setLogKeyword(e.target.value)}
+                    placeholder="搜索日志内容..."
+                    className="pl-8"
+                  />
+                </div>
                 <Select value={logLevel} onValueChange={(value) => setLogLevel(value as 'all' | 'info' | 'warning' | 'error')}>
                   <SelectTrigger className="h-9 w-[140px]">
                     <SelectValue placeholder={optionsLogsMeta.levelPlaceholder}>
@@ -1180,6 +1188,7 @@ export function OptionsPage({
                       className={resetLogAction.className}
                       onClick={() => {
                         setLogLevel('all');
+                        setLogKeyword('');
                         setResetAnimating(true);
                         window.setTimeout(() => setResetAnimating(false), 600);
                       }}

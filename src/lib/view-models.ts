@@ -314,6 +314,23 @@ export const getOptionsLogGroups = (items: OptionsLogPresentation[]): OptionsLog
   return groups;
 };
 
+export const filterOptionsLogs = ({
+  logs,
+  level,
+  keyword,
+}: {
+  logs: DashboardData['logs'];
+  level: 'all' | 'info' | 'warning' | 'error';
+  keyword: string;
+}) => {
+  const kw = keyword.trim().toLowerCase();
+  return logs.filter((log) => {
+    const matchesLevel = level === 'all' || log.level === level;
+    if (!matchesLevel) return false;
+    return !kw || log.message.toLowerCase().includes(kw);
+  });
+};
+
 export const getOptionsLogsEmptyMessage = ({
   keyword,
   level,

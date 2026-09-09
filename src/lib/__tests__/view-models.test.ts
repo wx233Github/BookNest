@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getOptionsDashboardStats, getPopupStats } from '../view-models';
+import { filterOptionsLogs, getOptionsDashboardStats, getPopupStats } from '../view-models';
 import { defaultSettings } from '../dashboard-defaults';
 import type { DashboardData } from '../dashboard-types';
 
@@ -55,4 +55,28 @@ test('getPopupStats 未配置 WebDAV 时不返回尚未配置云同步 helper', 
 
   assert.equal(stats.remoteBookmarks.value, '未配置');
   assert.notEqual(stats.remoteBookmarks.helper, '尚未配置云同步');
+});
+
+test('filterOptionsLogs 按级别与关键词过滤日志', () => {
+  const data = createDashboardData();
+  data.logs = [
+    { id: '1', message: '同步完成，共 10 条', level: 'info', at: '2026-07-05T00:00:00.000Z' },
+    { id: '2', message: '同步失败', level: 'error', at: '2026-07-05T00:00:01.000Z' },
+    { id: '3', message: '备份写入云端', level: 'info', at: '2026-07-05T00:00:02.000Z' },
+  ];
+
+  const all = filterOptionsLogs({ logs: data.logs, level: 'all', keyword: '' });
+  assert.deepEqual(all.map((l) => l.id), ['1', '2', '3']);
+
+  const errors = filterOptionsLogs({ logs: data.logs, level: 'error', keyword: '' });
+  assert.deepEqual(errors.map((l) => l.id), ['2']);
+
+  const kw = filterOptionsLogs({ logs: data.logs, level: 'all', keyword: '备份' });
+  assert.deepEqual(kw.map((l) => l.id), ['3']);
+
+  const kwLevel = filterOptionsLogs({ logs: data.logs, level: 'info', keyword: '同步' });
+  assert.deepEqual(kwLevel.map((l) => l.id), ['1']);
+
+  const empty = filterOptionsLogs({ logs: data.logs, level: 'all', keyword: '不存在' });
+  assert.deepEqual(empty, []);
 });
