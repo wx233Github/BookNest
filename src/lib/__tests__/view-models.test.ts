@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filterOptionsLogs, getOptionsDashboardStats, getPopupStats } from '../view-models';
+import { describeLogFilters, filterOptionsLogs, getOptionsLogPresentation, getPopupStats } from '../view-models';
 import { defaultSettings } from '../dashboard-defaults';
 import type { DashboardData } from '../dashboard-types';
 
@@ -26,14 +26,6 @@ const createDashboardData = (): DashboardData => ({
   suggestions: [],
   taskResults: { brokenLinks: null, duplicateBookmarks: null },
   settings: defaultSettings,
-});
-
-test('getOptionsDashboardStats 不向用户暴露远端 schema 版本 helper', () => {
-  const stats = getOptionsDashboardStats(createDashboardData());
-  const remoteBookmarks = stats[1];
-
-  assert.equal(remoteBookmarks?.value, 423);
-  assert.equal((remoteBookmarks as { helper?: unknown } | undefined)?.helper, undefined);
 });
 
 test('getPopupStats 在没有真实同步时间时不返回占位时间 helper', () => {
@@ -79,4 +71,45 @@ test('filterOptionsLogs 按级别与关键词过滤日志', () => {
 
   const empty = filterOptionsLogs({ logs: data.logs, level: 'all', keyword: '不存在' });
   assert.deepEqual(empty, []);
+});
+
+test('describeLogFilters 把级别与关键词组合成筛选摘要', () => {
+  assert.equal(describeLogFilters({ levelLabel: '错误', keyword: '' }), '错误');
+  assert.equal(describeLogFilters({ levelLabel: null, keyword: ' 备份 ' }), '关键词「备份」');
+  assert.equal(describeLogFilters({ levelLabel: '警告', keyword: '同步' }), '警告 + 关键词「同步」');
+  assert.equal(describeLogFilters({ levelLabel: null, keyword: '   ' }), '');
+});
+
+test('getOptionsLogPresentation 取冒号前的短语作单行标题，并给出「时:分:秒」时钟', () => {
+  const presentation = getOptionsLogPresentation({
+    id: '1',
+    message: 'AI 连接测试失败：连接失败：AI 请求失败：超时',
+    level: 'error',
+    at: '2026-07-05T08:09:10.000Z',
+  });
+
+  assert.equal(presentation.title, 'AI 连接测试失败');
+  assert.equal(presentation.rawMessage, 'AI 连接测试失败：连接失败：AI 请求失败：超时');
+  assert.match(presentation.absoluteTime, /^\d{2}:\d{2}:\d{2}$/);
+  assert.equal(presentation.badge.label, '错误');
+});
+
+test('getOptionsLogPresentation 无冒号时截断长消息，多行消息只取首个非空行', () => {
+  const long = getOptionsLogPresentation({
+    id: '2',
+    message: '同步完成，共 10 条书签写入云端并更新本地快照，随后重新统计差异数量为 0 条，仪表盘统计同步刷新',
+    level: 'info',
+    at: '2026-07-05T08:09:10.000Z',
+  });
+  assert.equal(long.title.length, 44);
+  assert.ok(long.title.endsWith('…'));
+
+  const multiline = getOptionsLogPresentation({
+    id: '3',
+    message: '\n\nWebDAV 连接测试成功，延迟 309ms\n额外说明',
+    level: 'warning',
+    at: '2026-07-05T08:09:10.000Z',
+  });
+  assert.equal(multiline.title, 'WebDAV 连接测试成功，延迟 309ms');
+  assert.equal(multiline.badge.label, '警告');
 });

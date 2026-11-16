@@ -2,9 +2,19 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+/** 构建时间标记（MM-DD HH:mm），构建时注入到 __BUILD_STAMP__，用于在界面上确认装的是哪一次构建。 */
+const buildStamp = (() => {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+})();
+
 export default defineConfig({
   base: './',
   plugins: [react()],
+  define: {
+    __BUILD_STAMP__: JSON.stringify(buildStamp),
+  },
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),

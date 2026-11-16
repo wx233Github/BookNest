@@ -20,6 +20,13 @@ export function formatClock(value: string | number | Date | null | undefined) {
   return date.toLocaleTimeString(getLocale(), { hour12: false, hour: '2-digit', minute: '2-digit' });
 }
 
+/** 日志用时钟：固定「时:分:秒」，便于对齐同一分钟内的多条记录 */
+export function formatClockSeconds(value: string | number | Date | null | undefined) {
+  if (!value) return '--';
+  const date = typeof value === 'string' || typeof value === 'number' ? new Date(value) : value;
+  return date.toLocaleTimeString(getLocale(), { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
 export function formatRelative(value: string | number | Date | null | undefined) {
   if (!value) return '--';
   const date = typeof value === 'string' || typeof value === 'number' ? new Date(value) : value;

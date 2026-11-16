@@ -6,9 +6,9 @@ import type { SettingsData } from '@/lib/dashboard-types';
 import type { AIProvider, AIProviderProfile } from '@/core/types/settings';
 import type { OptionsFieldPath } from '@/lib/app-config';
 import { updateAiProfile } from '@/lib/ai-settings';
-import { getOptionsSaveFeedback, getOptionsTestFeedbackTone } from '@/lib/view-models';
-import { cn } from '@/lib/utils';
+import { bindSectionActions, getOptionsActionFeedback } from '@/lib/view-models';
 import { OptionsActionButtons, OptionsFormRenderer } from '@/components/options-form-renderer';
+import { OptionsActionFeedback } from '@/components/options-action-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Field, FieldDescription, FieldLabel, FieldRow } from '@/components/ui/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -65,6 +65,16 @@ export function OptionsAiSection({
   onTestAi: () => void;
   onSave: () => void;
 }) {
+  /** 按钮下方的可见反馈：保存/撤销结果优先于连接测试结果 */
+  const aiActionFeedback = getOptionsActionFeedback({
+    testState: aiTest.state,
+    testMessage: aiTest.message,
+    saveState,
+    isDirty: hasAiPendingChanges,
+    saveVariant: 'ai',
+    override: aiFeedback,
+  });
+
   return (
     <>
       <div className="mb-4 text-base font-semibold text-foreground">{title}</div>
@@ -115,15 +125,13 @@ export function OptionsAiSection({
         <FieldRow className="items-center">
           <OptionsActionButtons
             actions={[
-              ...footerActions.map((action) => ({
-                ...action,
-                onClick: action.key === 'testAi' ? onTestAi : action.key === 'saveAi' ? onSave : action.onClick,
-                loading: action.key === 'testAi' ? aiTest.state === 'testing' : saveState === 'saving',
-                status: action.key === 'saveAi' && saveState === 'saved' ? ('success' as const) : action.key === 'saveAi' && saveState === 'error' ? ('error' as const) : undefined,
-                disabled: action.key === 'testAi'
-                  ? aiTest.state === 'testing' || !isAiTestReady
-                  : saveState === 'saving' || !hasAiPendingChanges,
-              })),
+              ...bindSectionActions(footerActions, {
+                saveKey: 'saveAi',
+                saveState,
+                isDirty: hasAiPendingChanges,
+                test: { key: 'testAi', state: aiTest.state, ready: isAiTestReady },
+                handlers: { testAi: onTestAi, saveAi: onSave },
+              }),
               ...(shouldShowUndoAiChanges
                 ? [{
                     key: 'undoAi' as const,
@@ -138,17 +146,11 @@ export function OptionsAiSection({
                 : []),
             ]}
           />
-          <div className="sr-only" aria-live="polite">
-            {!aiTest.message && getOptionsSaveFeedback({ saveState, isDirty: hasAiPendingChanges, variant: 'ai' }) ? (
-              getOptionsSaveFeedback({ saveState, isDirty: hasAiPendingChanges, variant: 'ai' })
-            ) : null}
-            {aiFeedback ? (
-              <span className={cn(aiFeedback.tone === 'success' ? 'text-success' : aiFeedback.tone === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{aiFeedback.message}</span>
-            ) : aiTest.message ? (
-              <span className={cn(getOptionsTestFeedbackTone(aiTest.state))}>{aiTest.message}</span>
-            ) : null}
-          </div>
         </FieldRow>
+        <OptionsActionFeedback
+          message={aiActionFeedback.message}
+          toneClassName={aiActionFeedback.toneClassName}
+        />
       </div>
     </>
   );

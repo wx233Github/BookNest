@@ -1,13 +1,11 @@
 import {
+  type OptionsActionSchema,
   logLevelLabels,
   optionsSectionSchemas,
-  optionsDashboardMeta,
-  optionsDashboardCardMeta,
   optionsFeedbackText,
   optionsAiFormSchema,
   optionsCloudFormSchema,
   optionsLogsMeta,
-  popupMenuItems,
   popupActivityBadges,
   popupQuickActions,
   popupViewMeta,
@@ -20,7 +18,7 @@ import {
 } from '@/lib/app-config';
 import { getActiveAiProvider, switchAiProvider, updateAiProfile } from '@/lib/ai-settings';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
-import { formatClock, formatRelative, formatTime } from '@/lib/utils';
+import { formatClock, formatClockSeconds, formatRelative } from '@/lib/utils';
 
 export const getLastSavedSettingsBaseline = ({
   persisted,
@@ -90,49 +88,7 @@ export const isWebdavConfigurationComplete = (settings?: SettingsData) => {
   return Boolean(settings.webdav.username);
 };
 
-export const getOptionsStatusMeta = (status: DashboardData['compare']['status']) => syncStatusMeta[status];
-
-export const getOptionsDashboardStats = (data: DashboardData) => {
-  const statusInfo = getOptionsStatusMeta(data.compare.status);
-  const remoteBookmarkValue =
-    data.compare.remoteManifest?.bookmarkCount !== undefined
-      ? data.compare.remoteManifest.bookmarkCount
-      : data.compare.status === 'not_configured'
-        ? '未配置'
-        : data.compare.status === 'remote_missing'
-          ? '未初始化'
-          : data.compare.status === 'remote_error'
-            ? '读取失败'
-            : '未知';
-  const lastSyncedLabel = data.syncState.lastSyncedAt
-    ? formatTime(data.syncState.lastSyncedAt)
-    : data.compare.status === 'not_configured'
-      ? '未开始'
-      : data.compare.status === 'remote_missing'
-        ? '尚未同步'
-        : data.compare.status === 'remote_error'
-          ? '状态异常'
-          : '未记录';
-
-  return optionsDashboardCardMeta.map((item) => {
-    switch (item.key) {
-      case 'localBookmarks':
-        return { label: item.label, value: data.snapshot.counts.bookmarks, icon: item.icon };
-      case 'remoteBookmarks':
-        return {
-          label: item.label,
-          value: remoteBookmarkValue,
-          icon: item.icon,
-        };
-      case 'syncStatus':
-        return { label: item.label, value: statusInfo.label, icon: item.icon, color: statusInfo.color, dot: statusInfo.dot };
-      default:
-        return { label: item.label, value: lastSyncedLabel, icon: item.icon, small: item.small };
-    }
-  });
-};
-
-export const getOptionsSaveFeedback = ({
+const getOptionsSaveFeedback = ({
   saveState,
   isDirty,
   variant = 'default',
@@ -153,14 +109,11 @@ export type OptionsLogPresentation = {
   id: string;
   level: DashboardData['logs'][number]['level'];
   timestamp: string;
-  latestTimestamp: string;
-  earliestTimestamp: string;
+  /** 单行标题：优先取消息里冒号前的短语，展开后可见完整消息 */
   title: string;
-  excerpt: string;
   rawMessage: string;
-  relativeTime: string;
+  /** 固定「时:分:秒」的时钟，与标题同排展示 */
   absoluteTime: string;
-  count: number;
   badge: {
     label: string;
     variant: 'default' | 'warning' | 'destructive';
@@ -168,37 +121,24 @@ export type OptionsLogPresentation = {
   };
 };
 
-export type OptionsLogGroup = {
-  key: string;
-  label: string;
-  items: OptionsLogPresentation[];
-};
-
 const truncateText = (value: string, limit: number) => (value.length > limit ? `${value.slice(0, limit - 1).trimEnd()}…` : value);
 
-const splitLogMessage = (message: string) => {
+/**
+ * 从日志消息里提取单行标题：取首行；若首行形如「标题：细节」，只保留冒号前的短语，
+ * 让列表里每一行都是一句可扫读的结论，完整内容由展开态给出。
+ */
+const getLogTitle = (message: string) => {
   const firstLine = message
     .split('\n')
     .map((line) => line.trim())
     .find(Boolean) ?? '';
   const normalized = firstLine || message.replace(/\s+/g, ' ').trim();
-
   const colonMatch = normalized.match(/^([^：:]{1,18})[：:]+\s*(.+)$/);
-  if (colonMatch) {
-    return {
-      title: colonMatch[1].trim(),
-      excerpt: truncateText(colonMatch[2].trim(), 84),
-    };
-  }
-
-  return {
-    title: truncateText(normalized, 44),
-    excerpt: normalized.length > 44 ? truncateText(normalized.slice(44).trim(), 84) : '',
-  };
+  return truncateText(colonMatch ? colonMatch[1].trim() : normalized, 44);
 };
 
 export const getOptionsLogPresentation = (log: DashboardData['logs'][number]): OptionsLogPresentation => {
-  const content = splitLogMessage(log.message);
+  const title = getLogTitle(log.message);
   const badge =
     log.level === 'error'
       ? { label: logLevelLabels.error, variant: 'destructive' as const, className: 'bg-destructive text-destructive-foreground' }
@@ -214,104 +154,22 @@ export const getOptionsLogPresentation = (log: DashboardData['logs'][number]): O
     id: log.id,
     level: log.level,
     timestamp: log.at,
-    latestTimestamp: log.at,
-    earliestTimestamp: log.at,
-    title: content.title,
-    excerpt: content.excerpt,
+    title,
     rawMessage: log.message,
-    relativeTime: formatRelative(log.at),
-    absoluteTime: formatTime(log.at),
-    count: 1,
+    absoluteTime: formatClockSeconds(log.at),
     badge,
   };
 };
 
-export const collapseOptionsLogPresentations = (items: OptionsLogPresentation[]) => {
-  const collapsed: OptionsLogPresentation[] = [];
-
-  for (const item of items) {
-    const previous = collapsed[collapsed.length - 1];
-
-    if (previous && previous.level === item.level && previous.rawMessage === item.rawMessage) {
-      const latestTimestamp = previous.latestTimestamp;
-      const earliestTimestamp = item.timestamp;
-      collapsed[collapsed.length - 1] = {
-        ...previous,
-        count: previous.count + 1,
-        earliestTimestamp,
-        relativeTime: formatRelative(latestTimestamp),
-        absoluteTime:
-          latestTimestamp === earliestTimestamp
-            ? formatTime(latestTimestamp)
-            : `${formatTime(earliestTimestamp)} - ${formatTime(latestTimestamp)}`,
-      };
-      continue;
-    }
-
-    collapsed.push(item);
-  }
-
-  return collapsed;
-};
-
-export const getOptionsLogsOverview = (logs: DashboardData['logs'], filteredCount: number) => {
+export const getOptionsLogsOverview = (logs: DashboardData['logs']) => {
   const errorCount = logs.filter((log) => log.level === 'error').length;
   const warningCount = logs.filter((log) => log.level === 'warning').length;
-  const latestError = logs.find((log) => log.level === 'error');
 
   return {
     totalCount: logs.length,
-    filteredCount,
     errorCount,
     warningCount,
-    latestErrorTime: latestError ? formatRelative(latestError.at) : '暂无',
   };
-};
-
-const getDayBucketLabel = (value: string) => {
-  const target = new Date(value);
-  const now = new Date();
-
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const targetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
-
-  if (targetDay.getTime() === today.getTime()) {
-    return '今天';
-  }
-
-  if (targetDay.getTime() === yesterday.getTime()) {
-    return '昨天';
-  }
-
-  return target.toLocaleDateString(undefined, {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-  });
-};
-
-export const getOptionsLogGroups = (items: OptionsLogPresentation[]): OptionsLogGroup[] => {
-  const groups: OptionsLogGroup[] = [];
-
-  for (const item of items) {
-    const date = new Date(item.timestamp);
-    const key = Number.isNaN(date.getTime())
-      ? item.timestamp
-      : `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-    const label = Number.isNaN(date.getTime()) ? '更早' : getDayBucketLabel(item.timestamp);
-    const currentGroup = groups[groups.length - 1];
-
-    if (!currentGroup || currentGroup.key !== key) {
-      groups.push({ key, label, items: [item] });
-      continue;
-    }
-
-    currentGroup.items.push(item);
-  }
-
-  return groups;
 };
 
 export const filterOptionsLogs = ({
@@ -337,17 +195,19 @@ export const getOptionsLogsEmptyMessage = ({
 }: {
   keyword: string;
   level: 'all' | 'info' | 'warning' | 'error';
-}) => (keyword || level !== 'all' ? optionsLogsMeta.noResultsMessage : '暂无运行日志');
+}) => (keyword.trim() || level !== 'all' ? optionsLogsMeta.noResultsMessage : optionsLogsMeta.noLogsMessage);
 
-export const getOptionsLogSummary = ({
-  count,
-  keyword,
-  level,
-}: {
-  count: number;
-  keyword: string;
-  level: 'all' | 'info' | 'warning' | 'error';
-}) => `共 ${count} 条日志${keyword ? `，关键词：${keyword}` : ''}${level !== 'all' ? `，级别：${logLevelLabels[level]}` : ''}`;
+/**
+ * 把当前日志筛选条件描述成一句可读文本，供列表上方的筛选摘要行使用。
+ * 级别与关键词都为空时返回空串（此时不应显示摘要行）。
+ */
+export const describeLogFilters = ({ levelLabel, keyword }: { levelLabel: string | null; keyword: string }) => {
+  const trimmed = keyword.trim();
+  const parts: string[] = [];
+  if (levelLabel) parts.push(levelLabel);
+  if (trimmed) parts.push(`关键词「${trimmed}」`);
+  return parts.join(' + ');
+};
 
 export const getPopupStatus = (status: DashboardData['compare']['status']) => {
   const meta = syncStatusMeta[status];
@@ -521,26 +381,9 @@ export const getReviewStagePresentation = ({
   };
 };
 
-export const getOptionsDialogState = ({
-  dialogAction,
-  pendingTabTitle,
-}: {
-  dialogAction: 'idle' | 'saving';
-  pendingTabTitle?: string;
-}) => ({
-  targetLabel: pendingTabTitle ?? optionsFeedbackText.unsavedDialog.defaultTargetLabel,
-  hint: dialogAction === 'saving' ? optionsFeedbackText.unsavedDialog.savingHint : optionsFeedbackText.unsavedDialog.idleHint,
-  confirmLabel:
-    dialogAction === 'saving'
-      ? optionsFeedbackText.unsavedDialog.confirmingButtonLabel
-      : optionsFeedbackText.unsavedDialog.confirmButtonLabel,
-});
-
-export const getOptionsDashboardActions = () => optionsDashboardMeta;
-
 export const getOptionsLogLevelOptions = () => optionsLogsMeta.levelOptions;
 
-export const getOptionsTestFeedbackTone = (state: 'idle' | 'testing' | 'success' | 'error' | 'stale') =>
+const getOptionsTestFeedbackTone = (state: 'idle' | 'testing' | 'success' | 'error' | 'stale') =>
   state === 'success'
     ? 'text-success'
     : state === 'error'
@@ -549,8 +392,121 @@ export const getOptionsTestFeedbackTone = (state: 'idle' | 'testing' | 'success'
         ? 'text-warning'
         : 'text-muted-foreground';
 
-export const getOptionsSaveFeedbackTone = (saveState: 'idle' | 'saving' | 'saved' | 'saved_partial' | 'error') =>
+const getOptionsSaveFeedbackTone = (saveState: 'idle' | 'saving' | 'saved' | 'saved_partial' | 'error') =>
   saveState === 'saved' ? 'text-success' : saveState === 'saved_partial' ? 'text-warning' : saveState === 'error' ? 'text-destructive' : 'text-muted-foreground';
+
+export type OptionsActionFeedback = { message: string; toneClassName: string };
+
+/**
+ * 汇总设置页按钮下方反馈行的文案与色调。
+ * 优先级：临时提示（override，如 AI 保存/撤销结果）> 连接测试结果 > 保存状态。
+ * 返回空 message 时表示无需展示，调用方据此跳过渲染。
+ */
+export const getOptionsActionFeedback = ({
+  testState = 'idle',
+  testMessage = '',
+  saveState = 'idle',
+  isDirty = false,
+  saveVariant = 'default',
+  override = null,
+}: {
+  testState?: 'idle' | 'testing' | 'success' | 'error' | 'stale';
+  testMessage?: string;
+  saveState?: 'idle' | 'saving' | 'saved' | 'saved_partial' | 'error';
+  isDirty?: boolean;
+  saveVariant?: 'default' | 'ai';
+  override?: { message: string; tone: 'success' | 'error' | 'info' } | null;
+}): OptionsActionFeedback => {
+  if (override?.message) {
+    return {
+      message: override.message,
+      toneClassName: override.tone === 'success' ? 'text-success' : override.tone === 'error' ? 'text-destructive' : 'text-muted-foreground',
+    };
+  }
+
+  if (testMessage) {
+    return { message: testMessage, toneClassName: getOptionsTestFeedbackTone(testState) };
+  }
+
+  return {
+    message: getOptionsSaveFeedback({ saveState, isDirty, variant: saveVariant }),
+    toneClassName: getOptionsSaveFeedbackTone(saveState),
+  };
+};
+
+/**
+ * 分区操作按钮的绑定规则：把「保存中/已保存/出错」与「测试中/可测试」翻译成
+ * 每个按钮的 loading / status / disabled。
+ *
+ * 云备份、AI、备份三个分区此前各自内联同一段三元表达式，规则一致但容易改漏一处；
+ * 这里收成一份纯函数，页面只提供状态与处理器映射。
+ */
+export type SectionActionBinding = {
+  /** 保存动作对应的按钮 key */
+  saveKey: string;
+  saveState: 'idle' | 'saving' | 'saved' | 'saved_partial' | 'error';
+  /** 表单是否有未保存改动（AI 分区传「是否有待保存改动」） */
+  isDirty: boolean;
+  /** 测试连接动作（可选）：其状态与「当前是否可测试」 */
+  test?: { key: string; state: 'idle' | 'testing' | 'success' | 'error' | 'stale'; ready: boolean };
+  /** 按 key 覆盖按钮点击行为 */
+  handlers?: Record<string, (() => void) | undefined>;
+};
+
+export type BoundSectionAction = OptionsActionSchema & {
+  onClick?: () => void;
+  loading?: boolean;
+  status?: 'success' | 'error';
+  disabled?: boolean;
+};
+
+export const bindSectionActions = (
+  actions: ReadonlyArray<OptionsActionSchema & { onClick?: () => void }>,
+  binding: SectionActionBinding,
+): BoundSectionAction[] =>
+  actions.map((action) => {
+    const isTest = binding.test?.key === action.key;
+    const isSave = action.key === binding.saveKey;
+    const busy = isTest ? binding.test?.state === 'testing' : binding.saveState === 'saving';
+
+    return {
+      ...action,
+      onClick: binding.handlers?.[action.key] ?? action.onClick,
+      loading: busy,
+      status: isSave && binding.saveState === 'saved' ? ('success' as const) : isSave && binding.saveState === 'error' ? ('error' as const) : undefined,
+      disabled: isTest ? busy || !binding.test?.ready : busy || !binding.isDirty,
+    };
+  });
+
+/**
+ * 同步中心「检查同步状态」按钮的状态外观。
+ * 结果直接写在按钮上（方案 A）：按钮文案与配色随状态变化，失败时按钮下方补一行说明。
+ */
+export type SyncCheckFeedback = {
+  label: string;
+  /** 叠加到按钮上的配色类；空闲与进行中沿用默认外观 */
+  buttonClassName: string;
+  /** 按钮下方的补充说明，仅失败态非空 */
+  detail: string;
+};
+
+export const getSyncCheckFeedback = (state: 'idle' | 'checking' | 'success' | 'error'): SyncCheckFeedback =>
+  state === 'checking'
+    ? { label: optionsFeedbackText.syncCheck.checking, buttonClassName: '', detail: '' }
+    : state === 'success'
+      ? {
+          label: optionsFeedbackText.syncCheck.success,
+          buttonClassName: 'border-success/40 bg-success/10 text-success hover:bg-success/15 hover:text-success',
+          detail: '',
+        }
+      : state === 'error'
+        ? {
+            label: optionsFeedbackText.syncCheck.errorLabel,
+            buttonClassName:
+              'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive',
+            detail: optionsFeedbackText.syncCheck.errorDetail,
+          }
+        : { label: optionsFeedbackText.syncCheck.idle, buttonClassName: '', detail: '' };
 
 export const getPopupRecentActivity = (logs: DashboardData['logs']) => {
   const collapsed = logs.reduce<DashboardData['logs']>((items, log) => {
@@ -565,15 +521,6 @@ export const getPopupRecentActivity = (logs: DashboardData['logs']) => {
 
   return collapsed.slice(0, popupViewMeta.recentActivityLimit);
 };
-
-export const getPopupMenuAction = (key: Exclude<(typeof import('@/lib/app-config').popupMenuItems)[number]['key'], 'shortcuts'>) =>
-  key === 'settings' ? 'settings' : 'logs';
-
-export const getPopupMenuItemsWithAction = () =>
-  popupMenuItems.map((item) => ({
-    ...item,
-    action: item.key === 'shortcuts' ? null : getPopupMenuAction(item.key),
-  }));
 
 export const getReviewTimelineItems = (workflow: DashboardData['reviewWorkflow']) => {
   const activeIndex = reviewStageOrder[workflow.stage];
@@ -612,6 +559,24 @@ export const getOptionsFieldValue = (settings: SettingsData, path: import('@/lib
   return value ?? '';
 };
 
+/**
+ * 把单个 AI 字段写进指定 provider 的 profile。
+ * 设置页的字段回调与渲染器的通用写入共用这一份补丁构造，避免两处各写一遍字段映射。
+ */
+export const updateAiProfileField = (
+  settings: SettingsData,
+  provider: SettingsData['ai']['provider'],
+  path: 'ai.baseUrl' | 'ai.model' | 'ai.apiKey' | 'ai.openaiApiMode',
+  rawValue: string | boolean
+) =>
+  updateAiProfile(settings, provider, (profile) => ({
+    ...profile,
+    ...(path === 'ai.baseUrl' ? { baseUrl: String(rawValue) } : {}),
+    ...(path === 'ai.model' ? { model: String(rawValue) } : {}),
+    ...(path === 'ai.apiKey' ? { apiKey: String(rawValue) } : {}),
+    ...(path === 'ai.openaiApiMode' ? { openaiApiMode: String(rawValue) as NonNullable<SettingsData['ai']['openaiApiMode']> } : {}),
+  }));
+
 export const updateSettingsByPath = (settings: SettingsData, path: import('@/lib/app-config').OptionsFieldPath, rawValue: string | boolean) => {
   let nextValue: string | number | boolean = rawValue;
 
@@ -626,14 +591,7 @@ export const updateSettingsByPath = (settings: SettingsData, path: import('@/lib
   }
 
   if (path === 'ai.baseUrl' || path === 'ai.model' || path === 'ai.apiKey' || path === 'ai.openaiApiMode') {
-    const activeProvider = getActiveAiProvider(settings);
-    return updateAiProfile(settings, activeProvider, (profile) => ({
-      ...profile,
-      ...(path === 'ai.baseUrl' ? { baseUrl: String(nextValue) } : {}),
-      ...(path === 'ai.model' ? { model: String(nextValue) } : {}),
-      ...(path === 'ai.apiKey' ? { apiKey: String(nextValue) } : {}),
-      ...(path === 'ai.openaiApiMode' ? { openaiApiMode: String(nextValue) as NonNullable<SettingsData['ai']['openaiApiMode']> } : {}),
-    }));
+    return updateAiProfileField(settings, getActiveAiProvider(settings), path, rawValue);
   }
 
   const [scope, key] = path.split('.') as [keyof SettingsData, string];

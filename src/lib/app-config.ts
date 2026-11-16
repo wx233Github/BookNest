@@ -16,7 +16,6 @@ import {
   ScanSearch,
   Save,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   Wifi,
@@ -605,14 +604,26 @@ export const optionsAiFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
 
 export const optionsBackupMeta = {
   sectionTitle: '备份与恢复',
-  createButtonLabel: '创建新备份',
-  enabledBadgeLabel: '已启用',
-  headers: ['文件名', '日期', '大小', '恢复', '删除'] as const,
+  createButtonLabel: '创建',
+  lastUpdatedPrefix: '最后更新',
+  lastUpdatedPlaceholder: '—',
+  tableHeaders: ['文件名', '日期', '大小', '操作'] as const,
+  refreshButtonLabel: '刷新',
+  refreshSuccessLabel: '已更新',
+  retryLabel: '重试',
+  loadFailedMessage: '云端备份列表加载失败，已保留上次结果。',
+  idleHint: '点击"刷新"查看云端备份',
+  loadingHint: '正在读取云端备份…',
+  emptyHint: '暂无备份记录，点击上方"创建"按钮开始备份',
   restoreActionLabel: '恢复',
   deleteActionLabel: '删除',
   permanentActionLabel: '永久保留',
+  permanentTagLabel: '永久',
+  permanentReleaseLabel: '取消永久保留',
   backupOnSyncLabel: '同步时备份',
   backupOnSyncDescription: '每次云端同步前自动创建备份，需先启用云同步。',
+  backupOnSyncDisabledDescription: '需先启用云同步；启用后会在每次云端同步前自动创建备份。',
+  openCloudSettingsLabel: '前往开启',
 } as const;
 
 export const optionsLogsMeta = {
@@ -626,8 +637,18 @@ export const optionsLogsMeta = {
     { value: 'warning', label: '警告' },
     { value: 'error', label: '错误' },
   ] as const,
-  resetButtonLabel: '重置',
+  chipLabels: { error: '错误', warning: '警告', all: '全部' } as const,
+  searchPlaceholder: '搜索日志内容...',
+  clearSearchLabel: '清除搜索',
   noResultsMessage: '未命中任何日志记录',
+  noLogsMessage: '暂无运行日志',
+  clearFilterLabel: '清除筛选',
+  /** 列表上方的筛选摘要行：当前条件与命中条数 */
+  filterSummaryTemplate: '已筛选：{filter} · {count} 条',
+  /** 列表底部统计：保留期、上限与当前显示条数 */
+  footerSummaryTemplate: '保留 {days} 天 · 上限 {count} 条 · 已显示 {shown} / {total} 条',
+  /** 构建标记：用于确认页面运行的是哪一次构建 */
+  buildStampTemplate: 'v{version} · {stamp}',
 } as const;
 
 export const optionsFeedbackText = {
@@ -645,17 +666,62 @@ export const optionsFeedbackText = {
     genericError: '连接失败：测试过程中出现异常。',
     stale: '配置已变更，请重新测试。',
   },
-  unsavedDialog: {
-    title: '存在未保存更改',
-    description: '当前分区有未保存的配置草稿。',
-    targetLabel: '目标分区',
-    defaultTargetLabel: '当前页',
-    savingHint: '正在保存配置。',
-    idleHint: '切换后草稿仍会保留。',
-    stayButtonLabel: '留在当前页',
-    discardButtonLabel: '放弃更改并切换',
-    confirmButtonLabel: '保存并切换',
-    confirmingButtonLabel: '保存中...',
+  syncCheck: {
+    idle: '检查同步状态',
+    checking: '正在检查同步状态…',
+    success: '同步状态已刷新',
+    errorLabel: '检查失败 · 点此重试',
+    errorDetail: '检查同步状态失败，详细信息见系统日志。',
+  },
+} as const;
+
+/** 全局 toast 文案：{filename} / {count} 由调用处填充 */
+export const optionsToastText = {
+  syncPushSuccess: '已上传到云端',
+  syncMergeSuccess: '已合并云端更改',
+  syncPullSuccess: '已下载云端更改到本地',
+  syncPushFailed: '上传到云端失败',
+  syncMergeFailed: '合并同步失败',
+  syncPullFailed: '下载到本地失败',
+  restoreSuccess: '已恢复备份',
+  deleteSuccess: '已删除备份',
+  permanentFailed: '更新保留状态失败',
+  createBackupSuccess: '已创建备份',
+  clearLogsSuccess: '已清空日志',
+  applySuggestionsSuccess: '已应用建议',
+  applyTaskResultsSuccess: '已应用检查结果',
+  /** 提示明细的共用模板：文件名、记录条数、建议条数 */
+  filenameDetail: '{filename}',
+  countDetail: '{count} 条记录',
+  suggestionCountDetail: '{count} 条建议',
+  retryLabel: '重试',
+  dismissLabel: '关闭',
+  seeLogsHint: '详细信息见系统日志。',
+} as const;
+
+/** 轻确认弹窗文案 */
+export const optionsConfirmText = {
+  cancel: '取消',
+  pending: '处理中…',
+  closeInbox: {
+    title: '关闭书签箱？',
+    description: '关闭后新增书签建议将无法通过书签箱审批；Android 无法使用 PC 端弹窗，请谨慎关闭。',
+    confirm: '确认关闭',
+  },
+  restoreBackup: {
+    title: '恢复备份？',
+    description: '将用 {filename} 覆盖当前全部书签，无法撤销。',
+    confirm: '确认恢复',
+  },
+  deleteBackup: {
+    title: '删除备份？',
+    description: '将删除 {filename}，云端文件一并移除，无法恢复。',
+    confirm: '确认删除',
+  },
+  clearLogs: {
+    title: '清空日志？',
+    description: '将删除全部 {count} 条日志记录，无法恢复。',
+    confirm: '确认清空',
   },
 } as const;
 
@@ -673,14 +739,17 @@ export type OptionsActionSchema = {
     | 'createBackup'
     | 'saveBackup'
     | 'clearTaskResults'
-    | 'clearLogs'
-    | 'resetLogs';
+    | 'clearLogs';
   label: string;
   icon: LucideIcon;
   variant?: 'default' | 'secondary' | 'outline' | 'ghost' | 'destructive';
   size?: 'default' | 'sm' | 'lg' | 'icon';
   className?: string;
   title?: string;
+  /** 禁用态的追加样式；不填用渲染器的默认灰底 */
+  disabledClassName?: string;
+  /** 禁用态提示文案；不填则沿用 title，避免替所有分区硬编码 WebDAV 文案 */
+  disabledHint?: string;
 };
 
 export type OptionsSectionSchema = {
@@ -734,7 +803,6 @@ export const optionsSectionSchemas: Record<OptionsTabId, OptionsSectionSchema> =
     tab: 'logs',
     title: optionsLogsMeta.sectionTitle,
     headerActions: [{ key: 'clearLogs', label: optionsLogsMeta.clearButtonLabel, icon: Trash2, variant: 'destructive', size: 'sm' }],
-    footerActions: [{ key: 'resetLogs', label: optionsLogsMeta.resetButtonLabel, icon: SlidersHorizontal, variant: 'outline', size: 'sm', className: 'h-8 px-3' }],
   },
 };
 

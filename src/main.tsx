@@ -9,6 +9,9 @@ import type { ReviewProgressState } from '@/components/review-progress-card';
 import type { ReviewRuntimeCardState } from '@/lib/review-runtime-card-state';
 import type { ReviewScopeLoadState, ReviewTaskSelection } from '@/lib/review-workspace-types';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { ToastProvider, useToast } from '@/components/ui/toast';
+import { optionsToastText } from '@/lib/app-config';
+import { formatToastText } from '@/lib/toast-queue';
 import { defaultSettings } from '@/lib/dashboard-defaults';
 import { normalizeAiSettings } from '@/lib/ai-settings';
 import { runActionWithRefresh } from '@/lib/action-refresh-runtime';
@@ -112,6 +115,7 @@ const createInitialDashboardData = (): DashboardData => ({
 });
 
 function App() {
+  const { toast: pushToast } = useToast();
   const page = document.body.dataset.page || 'popup';
   const { data, draft, setDraft, reload, loadError, clearLoadError } = useDashboard();
   const [loading, setLoading] = useState<string | null>(null);
@@ -666,6 +670,11 @@ function App() {
             action: () => extensionApi.applySuggestions(suggestions, options),
             refreshErrorLabel: '[Main] 应用建议后刷新仪表盘失败:',
           });
+          pushToast({
+            title: optionsToastText.applySuggestionsSuccess,
+            description: formatToastText(optionsToastText.suggestionCountDetail, { count: suggestions.length }),
+            tone: 'success',
+          });
         } finally {
           setLoading(null);
         }
@@ -679,6 +688,7 @@ function App() {
             refreshErrorLabel: '[Main] 应用检查结果后刷新仪表盘失败:',
           });
           setReviewContinueAfterConfirm(false);
+          pushToast({ title: optionsToastText.applyTaskResultsSuccess, tone: 'success' });
         } finally {
           setLoading(null);
         }
@@ -899,7 +909,7 @@ function App() {
         });
       },
     }),
-    [loading, pageEntryActions, reload, reviewScopeIds, reviewTasks, workspaceTaskEntryActions]
+    [loading, pageEntryActions, pushToast, reload, reviewScopeIds, reviewTasks, workspaceTaskEntryActions]
   );
 
   if (page === 'options') {
@@ -1056,7 +1066,9 @@ if (!target) {
 ReactDOM.createRoot(target).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <App />
+      <ToastProvider>
+        <App />
+      </ToastProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

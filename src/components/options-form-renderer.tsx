@@ -134,22 +134,26 @@ export function OptionsFormRenderer({
   );
 }
 
+/** 禁用态的默认外观：灰底、去掉描边与 hover，保持可读但不诱人点击 */
+const DEFAULT_DISABLED_ACTION_CLASS =
+  'border border-muted-foreground/25 bg-muted/45 text-muted-foreground opacity-100 shadow-none hover:bg-muted/45 hover:text-muted-foreground';
+
 export function OptionsActionButtons({ actions }: { actions: ReadonlyArray<BoundAction> }) {
   return (
     <>
       {actions.map((action) => (
         <Button
           key={action.key}
-          variant={action.variant ?? (action.key === 'clearLogs' ? 'ghost' : undefined)}
+          variant={action.variant}
           size={action.size}
           onClick={action.onClick}
           className={
             action.disabled && !action.loading
-              ? [action.className, 'border border-muted-foreground/25 bg-muted/45 text-muted-foreground opacity-100 shadow-none hover:bg-muted/45 hover:text-muted-foreground'].filter(Boolean).join(' ')
+              ? [action.className, action.disabledClassName ?? DEFAULT_DISABLED_ACTION_CLASS].filter(Boolean).join(' ')
               : action.className
           }
           disabled={action.disabled || action.loading || !action.onClick}
-          title={action.disabled && !action.loading ? (action.title ?? '请先完成 WebDAV 配置后再执行此操作') : action.title}
+          title={action.disabled && !action.loading ? (action.title ?? action.disabledHint) : action.title}
         >
           {action.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.status === 'success' ? <Check className="h-3.5 w-3.5 text-success" /> : action.status === 'error' ? <AlertCircle className="h-3.5 w-3.5 text-destructive" /> : <action.icon className={action.disabled ? 'h-3.5 w-3.5 text-muted-foreground/70' : 'h-3.5 w-3.5'} />} {action.label}
         </Button>
