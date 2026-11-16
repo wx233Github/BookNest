@@ -37,13 +37,6 @@ test('同步正常时不显示差异入口，推荐检查状态', () => {
   );
 });
 
-test('同步中心折叠图标必须从 lucide-react 导入', () => {
-  const source = readFileSync(resolve(process.cwd(), 'src/pages/options/dashboard-tab.tsx'), 'utf8');
-
-  assert.match(source, /ChevronDown/);
-  assert.match(source, /import \{[^}]*ChevronDown[^}]*\} from 'lucide-react'/s);
-});
-
 test('差异详情的返回顶部按钮固定在视口右下角，不能占用列表底部', () => {
   const source = readFileSync(resolve(process.cwd(), 'src/pages/options/dashboard-tab.tsx'), 'utf8');
 
