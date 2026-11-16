@@ -14,7 +14,7 @@ test('createEmptyTaskResults 返回空结果', () => {
 
 test('pushLog 会追加日志并递增 id', async () => {
   let savedLogs: DashboardData['logs'] = [];
-  const actions = createExtensionStorageActions({
+  const createActions = () => createExtensionStorageActions({
     storageAdapter: {
       getLogs: async () => savedLogs,
       setLogs: async (logs) => {
@@ -26,14 +26,21 @@ test('pushLog 会追加日志并递增 id', async () => {
     },
     initialLogSeed: 7,
   });
+  const actions = createActions();
 
   await actions.pushLog('first');
   await actions.pushLog('second', 'warning');
 
   assert.equal(savedLogs.length, 2);
-  assert.equal(savedLogs[0]?.id, 'log-8');
+  assert.match(savedLogs[0]?.id ?? '', /^log-[a-z0-9]+-8$/);
   assert.equal(savedLogs[0]?.level, 'warning');
-  assert.equal(savedLogs[1]?.id, 'log-7');
+  assert.match(savedLogs[1]?.id ?? '', /^log-[a-z0-9]+-7$/);
+
+  // 模拟扩展上下文重启：计数器归零后新日志也不能与已存日志撞号。
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  await createActions().pushLog('after restart');
+  assert.equal(savedLogs.length, 3);
+  assert.equal(new Set(savedLogs.map((log) => log.id)).size, 3);
 });
 
 test('loadTaskResults 失败时回退空结果并上报错误', async () => {

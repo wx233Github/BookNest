@@ -35,7 +35,8 @@ export const createExtensionStorageActions = (deps: {
       level: DashboardData['logs'][number]['level'] = 'info',
     ) => {
       const newLog = {
-        id: `log-${logSeed++}`,
+        // 计数器只保证同一上下文内递增，重启后会归零；拼接时间戳避免与已存日志撞号。
+        id: `log-${Date.now().toString(36)}-${logSeed++}`,
         at: new Date().toISOString(),
         message,
         level,
