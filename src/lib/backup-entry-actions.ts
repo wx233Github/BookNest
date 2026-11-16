@@ -2,6 +2,7 @@ import { extensionActionMessages } from '@/lib/app-config';
 import { getBackupActionUnavailableMessage, resolveDeleteBackupOutcome, resolveRestoreBackupOutcome } from '@/lib/backup-actions';
 import { mapBackupListToDashboard, resolveCreateBackupOutcome } from '@/lib/backup-payload';
 import type { BackupManager } from '@/core/services';
+import type { SyncProgress } from '@/core/types/sync';
 import type { DashboardData } from '@/lib/dashboard-types';
 
 type LoggedError = Error & { alreadyLogged?: boolean };
@@ -72,14 +73,14 @@ export const createBackupEntryActions = (deps: {
         throw error;
       }
     },
-    restoreBackup: async (filename: string) => {
+    restoreBackup: async (filename: string, onProgress?: (progress: SyncProgress) => void) => {
       const backupManager = deps.getBackupManager();
       if (!backupManager) {
         throw new Error(getBackupActionUnavailableMessage('restore'));
       }
 
       try {
-        const result = await backupManager.restoreBackup(filename);
+        const result = await backupManager.restoreBackup(filename, onProgress);
         const outcome = resolveRestoreBackupOutcome(result, extensionActionMessages.restoredBackup);
         await pushOutcomeLog(deps.pushLog, outcome);
       } catch (error) {

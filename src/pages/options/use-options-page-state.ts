@@ -6,12 +6,14 @@ import { optionsBackupMeta, aiProviderMeta, optionsCloudFieldMeta, optionsFeedba
 import { extensionApi, type ConnectionTestResult } from '@/lib/extension';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
 import type { AIProvider } from '@/core/types/settings';
+import type { SyncProgress } from '@/core/types/sync';
 import type { OptionsFieldPath } from '@/lib/app-config';
 import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
 import { getSyncCenterDetailItems, getSyncCenterViewModel } from '@/lib/sync-center-view-model';
 import { LOG_RETENTION_DAYS, MAX_LOG_COUNT } from '@/lib/logs';
 import { BUILD_STAMP, getExtensionVersion } from '@/lib/build-stamp';
 import { formatToastText } from '@/lib/toast-queue';
+import { describeWebdavError } from '@/lib/webdav-error-messages';
 import { useConfirmRequest } from '@/lib/use-confirm-request';
 import { useToast } from '@/components/ui/toast';
 
@@ -46,7 +48,7 @@ export type OptionsPageProps = {
   onSyncPull: () => void;
   onRefresh: () => void;
   onCreateBackup: () => void;
-  onRestoreBackup: (filename: string) => Promise<void>;
+  onRestoreBackup: (filename: string, onProgress?: (progress: SyncProgress) => void) => Promise<void>;
   onDeleteBackup: (filename: string) => Promise<void>;
   onClearLogs: () => void;
   onTestWebdav: (value: SettingsData) => Promise<ConnectionTestResult>;
@@ -93,6 +95,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   /** 清空日志确认：锚点是工具栏的清空按钮 */
   const clearLogsConfirm = useConfirmRequest();
   const [backupSubmitting, setBackupSubmitting] = useState(false);
+  /** 恢复备份时的分批落盘进度，用于把「处理中…」换成「已恢复 N / M」 */
+  const [restoreProgress, setRestoreProgress] = useState<SyncProgress | null>(null);
   const [backupDialogError, setBackupDialogError] = useState('');
   const [backupFeedback, setBackupFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const [latestBackupFilename, setLatestBackupFilename] = useState<string | null>(null);
@@ -416,7 +420,13 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
       notify({ ok: true, title: messages.success });
     } catch (error) {
       console.error(`[OptionsPage] ${messages.failure}:`, error);
-      notify({ ok: false, title: messages.failure, retry: () => void runSyncAction(task, messages) });
+      const { message } = describeWebdavError(error);
+      notify({
+        ok: false,
+        title: messages.failure,
+        description: `${message}${optionsToastText.seeLogsHint ? ` ${optionsToastText.seeLogsHint}` : ''}`,
+        retry: () => void runSyncAction(task, messages),
+      });
     }
   };
 
@@ -777,7 +787,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setBackupDialogError('');
     try {
       if (action.type === 'restore') {
-        await onRestoreBackup(action.filename);
+        setRestoreProgress(null);
+        await onRestoreBackup(action.filename, (progress) => setRestoreProgress(progress));
         setRestoredBackupFilename(action.filename);
         window.setTimeout(() => setRestoredBackupFilename(null), 1800);
         pushToast({
@@ -801,8 +812,12 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
       backupConfirm.close();
     } catch (error) {
       console.error('[OptionsPage] 备份操作失败:', error);
-      setBackupDialogError(action.type === 'restore' ? '恢复备份失败，请重试或查看日志。' : '删除备份失败，请重试或查看日志。');
+      const { message } = describeWebdavError(error);
+      setBackupDialogError(
+        action.type === 'restore' ? `恢复备份失败：${message}` : `删除备份失败：${message}`
+      );
     } finally {
+      setRestoreProgress(null);
       setBackupSubmitting(false);
     }
   };
@@ -861,7 +876,7 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
       }
     } catch (error) {
       console.error('[OptionsPage] 创建备份失败:', error);
-      setBackupFeedback({ tone: 'error', message: '创建备份失败，请重试或查看日志。' });
+      setBackupFeedback({ tone: 'error', message: `创建备份失败：${describeWebdavError(error).message}` });
     }
   };
 
@@ -899,6 +914,7 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     backupSaveFeedback,
     backupSection,
     backupSubmitting,
+    restoreProgress,
     buildStampLabel,
     clearBackupRefreshTimers,
     clearLogAction,

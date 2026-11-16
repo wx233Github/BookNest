@@ -7,6 +7,7 @@ import type { ReviewProgressUpdate } from '@/lib/suggestion-generation';
 import type { ReviewScopeGroup } from '@/lib/review-workspace-types';
 import type { SettingsData } from '@/lib/dashboard-types';
 import type { StorageAdapter } from '@/core/adapters/storage';
+import type { SyncProgress } from '@/core/types/sync';
 import type { SaveSettingsResult } from '@/lib/settings-actions';
 import type { SearchOptions, SearchResult } from '@/core/services/bookmark-search';
 
@@ -28,7 +29,7 @@ export const createExtensionApi = (deps: {
   syncEntryActions: { syncPush: () => Promise<void>; syncPull: () => Promise<void>; syncMerge: () => Promise<void> };
   backupEntryActions: {
     createBackup: () => Promise<void>;
-    restoreBackup: (filename: string) => Promise<void>;
+    restoreBackup: (filename: string, onProgress?: (progress: SyncProgress) => void) => Promise<void>;
     deleteBackup: (filename: string) => Promise<void>;
     listBackups: () => Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean }[]>;
     setBackupPermanent?: (filename: string, permanent: boolean) => Promise<void>;
@@ -112,8 +113,8 @@ export const createExtensionApi = (deps: {
   createBackup: async () => {
     await deps.backupEntryActions.createBackup();
   },
-  restoreBackup: async (filename: string) => {
-    await deps.backupEntryActions.restoreBackup(filename);
+  restoreBackup: async (filename: string, onProgress?: (progress: SyncProgress) => void) => {
+    await deps.backupEntryActions.restoreBackup(filename, onProgress);
   },
   deleteBackup: async (filename: string) => {
     await deps.backupEntryActions.deleteBackup(filename);

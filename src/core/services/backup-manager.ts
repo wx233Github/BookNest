@@ -2,6 +2,7 @@ import type { Bookmark } from '../types/bookmark';
 import type { StorageAdapter } from '../adapters/storage';
 import type { BookmarkAdapter } from '../adapters/bookmark';
 import type { BackupMetadata, BackupResult } from '../types/backup';
+import type { SyncProgress } from '../types/sync';
 import { ManifestManager } from '../webdav/manifest';
 import {
   buildLocalBookmarkSnapshot,
@@ -61,14 +62,23 @@ export class BackupManager {
     }
   }
 
-  async restoreBackup(filename: string): Promise<BackupResult> {
+  /**
+   * 从云端备份恢复本地书签。
+   *
+   * @param filename 备份文件名（带 .json 后缀）
+   * @param onProgress 分批落盘进度回调，条数多时供界面显示「已恢复 N / M」
+   */
+  async restoreBackup(
+    filename: string,
+    onProgress?: (progress: SyncProgress) => void
+  ): Promise<BackupResult> {
     try {
       const bookmarks = await this.manifestManager.loadBackup(filename.replace(/\.json$/, ''));
       if (!bookmarks) {
         return { success: false, error: '备份数据未找到' };
       }
 
-      await this.applyBookmarksToLocal(normalizeRemoteBookmarks(bookmarks));
+      await this.applyBookmarksToLocal(normalizeRemoteBookmarks(bookmarks), onProgress);
 
       return { success: true };
     } catch (error) {
@@ -121,11 +131,15 @@ export class BackupManager {
     return Math.abs(hash).toString(16);
   }
 
-  private async applyBookmarksToLocal(bookmarks: Bookmark[]): Promise<void> {
+  private async applyBookmarksToLocal(
+    bookmarks: Bookmark[],
+    onProgress?: (progress: SyncProgress) => void
+  ): Promise<void> {
     await applySnapshotToLocal({
       bookmarkAdapter: this.bookmarkAdapter,
       storage: this.storage,
       bookmarks,
+      onProgress,
     });
   }
 }

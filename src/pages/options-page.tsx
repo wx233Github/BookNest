@@ -1,4 +1,4 @@
-import { optionsConfirmText, optionsNavItems } from '@/lib/app-config';
+import { optionsBackupMeta, optionsConfirmText, optionsNavItems } from '@/lib/app-config';
 import { cn } from '@/lib/utils';
 import { formatToastText } from '@/lib/toast-queue';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ export function OptionsPage(props: OptionsPageProps) {
     data,
     inboxDisableConfirm,
     requestTabChange,
+    restoreProgress,
     setBackupDialogError,
   } = page;
 
@@ -132,6 +133,14 @@ export function OptionsPage(props: OptionsPageProps) {
         }
         tone="danger"
         pending={backupSubmitting}
+        pendingText={
+          restoreProgress
+            ? formatToastText(optionsBackupMeta.restoringTemplate, {
+                processed: restoreProgress.processed,
+                total: restoreProgress.total,
+              })
+            : undefined
+        }
         errorMessage={backupDialogError || undefined}
         onConfirm={confirmBackupAction}
       />

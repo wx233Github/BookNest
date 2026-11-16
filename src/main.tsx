@@ -27,6 +27,7 @@ import {
 import { extensionApi, type ConnectionTestResult } from '@/lib/extension';
 import { getReviewConfirmationSelections, getReviewWorkspaceNextAction, getReviewWorkspaceSteps } from '@/lib/review-workspace-flow';
 import type { AutoOrganizeSuggestion } from '@/core/types/auto-organize';
+import type { SyncProgress } from '@/core/types/sync';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
 import '@/styles.css';
 
@@ -539,12 +540,12 @@ function App() {
           setLoading(null);
         }
       },
-      onRestoreBackup: async (filename: string) => {
+      onRestoreBackup: async (filename: string, onProgress?: (progress: SyncProgress) => void) => {
         if (loading) return;
         setLoading(`restore-${filename}`);
         try {
           await runActionAndReload({
-            action: () => extensionApi.restoreBackup(filename),
+            action: () => extensionApi.restoreBackup(filename, onProgress),
             actionErrorLabel: '[Main] 恢复备份失败:',
             refreshErrorLabel: '[Main] 恢复备份后刷新仪表盘失败:',
           });

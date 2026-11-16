@@ -620,6 +620,7 @@ export const optionsBackupMeta = {
   permanentActionLabel: '永久保留',
   permanentTagLabel: '永久',
   permanentReleaseLabel: '取消永久保留',
+  restoringTemplate: '正在恢复 {processed} / {total}',
   backupOnSyncLabel: '同步时备份',
   backupOnSyncDescription: '每次云端同步前自动创建备份，需先启用云同步。',
   backupOnSyncDisabledDescription: '需先启用云同步；启用后会在每次云端同步前自动创建备份。',
