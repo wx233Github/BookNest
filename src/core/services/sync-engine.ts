@@ -1,19 +1,14 @@
-import type { Bookmark, BookmarkBindingState } from '../types/bookmark';
+import type { Bookmark } from '../types/bookmark';
 import type { CompareResult, DiffItem, SyncResult, SyncProgress } from '../types/sync';
 import type { StorageAdapter } from '../adapters/storage';
 import type { BookmarkAdapter } from '../adapters/bookmark';
 import { ManifestManager } from '../webdav/manifest';
 import { ConflictResolver } from './conflict-resolver';
 import {
-  buildBookmarkMatchSignature,
-  buildFolderIndex,
   buildLocalBookmarkSnapshot,
-  ensureFolderPath,
-  isFolderBookmark,
-  isLeafBookmark,
   normalizeRemoteBookmarks,
-  normalizeBookmarkBindingState,
 } from './bookmark-sync-utils';
+import { applySnapshotToLocal } from './bookmark-snapshot-apply';
 
 export class SyncEngine {
   private storage: StorageAdapter;
@@ -360,112 +355,14 @@ export class SyncEngine {
   }
   
   private async applyToLocal(bookmarks: Bookmark[], onProgress?: (progress: SyncProgress) => void): Promise<void> {
-    const BATCH_SIZE = 50;
-    const tree = await this.bookmarkAdapter.getTree();
-    const existingBindings = normalizeBookmarkBindingState(await this.storage.getLocalBookmarks());
-    const snapshot = buildLocalBookmarkSnapshot(tree, existingBindings as unknown as Record<string, unknown>, 'chrome');
-    const folderIndex = buildFolderIndex(tree);
-    const localByStableId = new Map(snapshot.bookmarks.map((bookmark) => [bookmark.id, bookmark]));
-    const localBySignature = new Map<string, Bookmark[]>();
-
-    for (const bookmark of snapshot.bookmarks) {
-      if (isFolderBookmark(bookmark)) {
-        continue;
-      }
-
-      const signature = buildBookmarkMatchSignature(bookmark);
-      const items = localBySignature.get(signature) ?? [];
-      items.push(bookmark);
-      localBySignature.set(signature, items);
-    }
-
-    const nextBindings: BookmarkBindingState = {
-      version: snapshot.bindings.version,
-      byLocalId: { ...snapshot.bindings.byLocalId },
-      byStableId: { ...snapshot.bindings.byStableId },
-    };
-
-    const sortedBookmarks = [...bookmarks].sort((a, b) => {
-      if (isFolderBookmark(a) && isLeafBookmark(b)) return -1;
-      if (isLeafBookmark(a) && isFolderBookmark(b)) return 1;
-      const aDepth = a.parentPath?.length ?? 0;
-      const bDepth = b.parentPath?.length ?? 0;
-      return aDepth - bDepth;
+    await applySnapshotToLocal({
+      bookmarkAdapter: this.bookmarkAdapter,
+      storage: this.storage,
+      bookmarks,
+      onProgress,
     });
-
-    const total = sortedBookmarks.length;
-    onProgress?.({ phase: 'processing', processed: 0, total });
-
-    for (let i = 0; i < sortedBookmarks.length; i += BATCH_SIZE) {
-      const batch = sortedBookmarks.slice(i, i + BATCH_SIZE);
-
-      for (const bookmark of batch) {
-        let localBookmark = localByStableId.get(bookmark.id);
-
-        if (!localBookmark && isLeafBookmark(bookmark)) {
-          const candidates = localBySignature.get(buildBookmarkMatchSignature(bookmark)) ?? [];
-          if (candidates.length === 1) {
-            localBookmark = candidates[0];
-            nextBindings.byStableId[bookmark.id] = localBookmark.localId || localBookmark.id;
-            nextBindings.byLocalId[localBookmark.localId || localBookmark.id] = bookmark.id;
-          }
-        }
-
-        const targetParentId = await ensureFolderPath(
-          this.bookmarkAdapter,
-          folderIndex,
-          bookmark.root ?? 'other',
-          bookmark.parentPath ?? [],
-        );
-
-        if (isFolderBookmark(bookmark)) {
-          if (targetParentId) {
-            const ensuredFolderId = await ensureFolderPath(
-              this.bookmarkAdapter,
-              folderIndex,
-              bookmark.root ?? 'other',
-              [...(bookmark.parentPath ?? []), bookmark.title],
-            );
-
-            if (ensuredFolderId) {
-              nextBindings.byStableId[bookmark.id] = ensuredFolderId;
-              nextBindings.byLocalId[ensuredFolderId] = bookmark.id;
-            }
-          }
-          continue;
-        }
-
-        if (localBookmark?.localId) {
-          await this.bookmarkAdapter.updateBookmark(localBookmark.localId, {
-            title: bookmark.title,
-            url: bookmark.url,
-          });
-
-          if (targetParentId && targetParentId !== localBookmark.parentId) {
-            await this.bookmarkAdapter.moveBookmark(localBookmark.localId, targetParentId);
-          }
-
-          nextBindings.byStableId[bookmark.id] = localBookmark.localId;
-          nextBindings.byLocalId[localBookmark.localId] = bookmark.id;
-        } else {
-          const created = await this.bookmarkAdapter.createBookmark({
-            title: bookmark.title,
-            url: bookmark.url,
-            parentId: targetParentId,
-          });
-          nextBindings.byStableId[bookmark.id] = created.id;
-          nextBindings.byLocalId[created.id] = bookmark.id;
-        }
-      }
-
-      onProgress?.({ phase: 'processing', processed: Math.min(i + BATCH_SIZE, total), total });
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-
-    onProgress?.({ phase: 'finalizing', processed: total, total });
-    await this.storage.setLocalBookmarks(nextBindings as unknown as Record<string, unknown>);
   }
-  
+
   private async updateManifest(bookmarkCount: number): Promise<void> {
     const manifest = (await this.manifestManager.loadManifest()) ?? {
       version: '1.0',

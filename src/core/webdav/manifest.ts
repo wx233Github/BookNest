@@ -24,18 +24,26 @@ export class ManifestManager {
   private isNotFoundError(error: unknown): boolean {
     return error instanceof WebDAVRequestError && error.status === 404;
   }
-  
-  async loadManifest(): Promise<SyncManifest | null> {
+
+  /**
+   * 读远端文档：404 表示「云端还没有这个文件」，按 fallback 返回；
+   * 其余错误照旧记录并抛出，调用方据此区分「未初始化」与「读取失败」。
+   */
+  private async readOrFallback<T>(label: string, fallback: T, task: () => Promise<T>): Promise<T> {
     try {
-      return await this.documentStore.readManifest(MANIFEST_FILENAME);
+      return await task();
     } catch (error) {
       if (this.isNotFoundError(error)) {
-        return null;
+        return fallback;
       }
 
-      console.warn('[ManifestManager] 加载 manifest 失败:', error);
+      console.warn(`[ManifestManager] ${label}`, error);
       throw error;
     }
+  }
+
+  async loadManifest(): Promise<SyncManifest | null> {
+    return this.readOrFallback('加载 manifest 失败:', null, () => this.documentStore.readManifest(MANIFEST_FILENAME));
   }
   
   async saveManifest(manifest: SyncManifest): Promise<void> {
@@ -43,46 +51,15 @@ export class ManifestManager {
   }
   
   async loadBookmarks(): Promise<Bookmark[] | null> {
-    try {
-      return await this.documentStore.readBookmarks(BOOKMARKS_FILENAME);
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return null;
-      }
-
-      console.warn('[ManifestManager] 加载书签快照失败:', error);
-      throw error;
-    }
+    return this.readOrFallback('加载书签快照失败:', null, () => this.documentStore.readBookmarks(BOOKMARKS_FILENAME));
   }
   
   async saveBookmarks(bookmarks: Bookmark[]): Promise<void> {
     await this.documentStore.writeBookmarks(BOOKMARKS_FILENAME, bookmarks);
   }
   
-  async createBackup(bookmarks: Bookmark[], deviceId: string, reason?: string): Promise<string> {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `${timestamp}_${reason || 'backup'}.json`;
-    const path = `${BACKUPS_DIR}/${filename}`;
-    
-    await this.client.createDirectory(BACKUPS_DIR);
-    await this.documentStore.writeBackup(path, {
-      version: '1',
-      metadata: {
-        id: filename,
-        timestamp: new Date().toISOString(),
-        bookmarkCount: bookmarks.length,
-        checksum: '',
-        deviceId,
-        label: reason,
-      },
-      bookmarks,
-    });
-    
-    return filename;
-  }
-  
   async listBackups(): Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean }[]> {
-    try {
+    return this.readOrFallback('列出备份失败:', [], async () => {
       const files = await this.client.listFiles(BACKUPS_DIR);
       const listed = files
         .filter(f => f.name.endsWith('.json'))
@@ -96,14 +73,7 @@ export class ManifestManager {
           };
         });
       return (await Promise.all(listed)).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    } catch (error) {
-      if (this.isNotFoundError(error)) {
-        return [];
-      }
-
-      console.warn('[ManifestManager] 列出备份失败:', error);
-      throw error;
-    }
+    });
   }
   
   async downloadBackup(filename: string): Promise<Bookmark[]> {
