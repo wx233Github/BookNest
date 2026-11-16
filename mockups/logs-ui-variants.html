@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>系统日志 · 四种重构风格</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --primary:#3a67e4; --primary-soft:#e8efff;
+    --fg:#0f172a; --muted:#5a6474; --muted-bg:#f1f5f9;
+    --border:#e2e8f0; --card:#fff; --destructive:#ef4444;
+    --success:hsl(142 70% 45%); --warning:hsl(38 92% 50%);
+    --bg:#f4f7fb;
+  }
+  body {
+    font-family:-apple-system,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;
+    background:#e7eaf2; color:var(--fg); padding:30px 20px 60px;
+  }
+  .page-title { text-align:center; font-size:20px; font-weight:800; margin-bottom:6px; }
+  .page-sub { text-align:center; font-size:13px; color:#5b6472; margin-bottom:26px; line-height:1.65; }
+  .page-sub b { color:#111827; }
+
+  .grid { display:flex; gap:26px; justify-content:center; flex-wrap:wrap; align-items:flex-start; max-width:860px; margin:0 auto; }
+  .plan { width:390px; max-width:100%; }
+  .plan-label { margin-bottom:10px; padding:0 2px; }
+  .plan-label b { font-size:14.5px; }
+  .plan-label .metric { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .metric i {
+    font-style:normal; font-size:11px; font-weight:700; color:#3f4756;
+    background:#fff; border-radius:6px; padding:3px 7px; box-shadow:0 1px 3px rgba(30,40,80,.06);
+  }
+  .metric i.hot { background:#e8efff; color:#2f5cd8; }
+  .plan-label span { display:block; font-size:12px; color:#5b6472; margin-top:6px; line-height:1.6; }
+
+  .phone {
+    background:var(--bg); border-radius:26px; padding:14px 14px 16px;
+    box-shadow:0 10px 30px rgba(30,40,80,.15);
+  }
+  .app-head { display:flex; align-items:center; gap:10px; padding:4px 4px 12px; }
+  .app-logo { width:38px; height:38px; border-radius:12px; background:#1b2a4a; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .app-logo svg { width:20px; height:20px; }
+  .app-name { font-size:17px; font-weight:800; }
+  .app-slogan { font-size:11px; color:var(--muted); margin-top:1px; }
+  .tabs { display:flex; gap:8px; padding:0 0 12px; overflow:hidden; }
+  .tab {
+    display:inline-flex; align-items:center; gap:6px; padding:8px 13px; flex-shrink:0;
+    border-radius:999px; font-size:14px; color:var(--muted); white-space:nowrap;
+  }
+  .tab.active { background:#fff; font-weight:700; color:#111827; box-shadow:0 2px 6px rgba(30,40,80,.09); }
+  .tab svg { width:15px; height:15px; }
+
+  .card { background:var(--card); border-radius:18px; padding:14px 14px 12px; box-shadow:0 1px 4px rgba(30,40,80,.05); }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .card-title { font-size:16px; font-weight:700; }
+  .card-note { font-size:12px; color:var(--muted); margin-top:3px; }
+  .clear {
+    display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 9px;
+    border-radius:8px; border:1px solid hsl(0 84.2% 60.2% / .35); background:#fff;
+    color:#c02626; font-size:11.5px; font-weight:700; cursor:pointer; flex-shrink:0;
+  }
+  .clear svg { width:13px; height:13px; }
+  .clear.icon { width:28px; padding:0; justify-content:center; }
+
+  .chips { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .chip {
+    display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 9px;
+    border-radius:999px; border:1px solid var(--border); background:#fff;
+    font-size:11.5px; font-weight:700; color:var(--muted); cursor:pointer;
+  }
+  .chip b { font-variant-numeric:tabular-nums; font-size:12px; }
+  .chip.err b { color:#c02626; }
+  .chip.warn b { color:#a05a00; }
+  .chip.on { border-color:hsl(224 76% 56% / .45); background:hsl(224 76% 56% / .1); color:#2f5cd8; }
+  .chip.on b { color:#2f5cd8; }
+  .sync-at { font-size:12px; color:var(--muted); margin-left:auto; white-space:nowrap; }
+
+  .search-row { display:flex; gap:6px; align-items:center; }
+  .search {
+    position:relative; flex:1; min-width:0; height:32px; display:flex; align-items:center;
+    gap:6px; padding:0 10px; border-radius:9px; border:1px solid var(--border); background:#fafbfe;
+    font-size:12.5px; color:var(--muted);
+  }
+  .search svg { width:14px; height:14px; flex-shrink:0; }
+  .select {
+    height:32px; padding:0 8px; border-radius:9px; border:1px solid var(--border);
+    background:#fafbfe; font-size:12px; font-weight:600; color:#3f4756;
+    display:inline-flex; align-items:center; gap:4px; flex-shrink:0;
+  }
+  .select svg { width:12px; height:12px; }
+  .icon-btn {
+    width:32px; height:32px; border-radius:9px; border:1px solid var(--border);
+    background:#fafbfe; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .icon-btn svg { width:14px; height:14px; color:#3f4756; }
+
+  .tag { display:inline-flex; align-items:center; height:18px; padding:0 6px; border-radius:5px; font-size:11px; font-weight:800; letter-spacing:.3px; flex-shrink:0; }
+  .tag.err { background:hsl(0 84.2% 60.2% / .12); color:#c02626; }
+  .tag.warn { background:hsl(38 92% 50% / .16); color:#a05a00; }
+  .tag.info { background:#eef2fb; color:#4b5a75; }
+
+  /* ---------- 风格 1：紧凑时间线 ---------- */
+  .s1-list { margin-top:8px; }
+  .s1-item { position:relative; padding:9px 0 9px 20px; border-top:1px solid var(--border); }
+  .s1-item:first-child { border-top:none; }
+  .s1-rail { position:absolute; left:3px; top:15px; bottom:-1px; width:1px; background:var(--border); }
+  .s1-item:last-child .s1-rail { display:none; }
+  .s1-dot { position:absolute; left:0; top:12px; width:7px; height:7px; border-radius:50%; }
+  .s1-dot.err { background:var(--destructive); }
+  .s1-dot.warn { background:var(--warning); }
+  .s1-dot.info { background:#93a4bd; }
+  .s1-line1 { display:flex; align-items:baseline; gap:6px; }
+  .s1-title { font-size:13.5px; font-weight:650; line-height:1.4; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s1-rel { font-size:12px; color:var(--muted); white-space:nowrap; flex-shrink:0; font-variant-numeric:tabular-nums; }
+  .s1-line2 { display:flex; gap:6px; margin-top:2px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .s1-line2 .abs { flex-shrink:0; }
+  .s1-line2 .ex { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s1-item.err .s1-title { color:#b91c1c; }
+  .s1-item.warn .s1-title { color:#a05a00; }
+
+  /* ---------- 风格 2：数据表式 ---------- */
+  .s2-day { display:flex; align-items:center; gap:8px; margin:10px 0 2px; font-size:11.5px; font-weight:800; color:#66707f; letter-spacing:.4px; }
+  .s2-day::after { content:''; flex:1; height:1px; background:var(--border); }
+  .s2-row { display:grid; grid-template-columns:52px 1fr; gap:8px; padding:7px 0; border-top:1px solid #f1f4f9; align-items:start; }
+  .s2-row:first-of-type { border-top:none; }
+  .s2-time { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; color:#66707f; padding-top:2px; font-variant-numeric:tabular-nums; }
+  .s2-body { min-width:0; }
+  .s2-line1 { display:flex; align-items:center; gap:5px; }
+  .s2-title { font-size:13px; font-weight:600; line-height:1.35; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s2-ex { font-size:12px; color:var(--muted); margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s2-row.err .s2-title { color:#b91c1c; }
+
+  /* ---------- 风格 3：分组折叠 ---------- */
+  .s3-group { margin-top:8px; }
+  .s3-ghead { display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:8px; background:#f7f9fc; }
+  .s3-group.is-err .s3-ghead { background:hsl(0 84.2% 60.2% / .07); }
+  .s3-ghead b { font-size:12px; font-weight:800; }
+  .s3-ghead .n { font-size:11px; font-weight:800; color:#fff; background:#c02626; border-radius:999px; padding:1px 6px; font-variant-numeric:tabular-nums; }
+  .s3-ghead .n.gray { background:#c2cbd9; }
+  .s3-ghead svg { width:13px; height:13px; color:var(--muted); margin-left:auto; }
+  .s3-item { display:flex; align-items:center; gap:7px; padding:7px 0 7px 2px; border-bottom:1px solid #f4f6fa; }
+  .s3-item:last-child { border-bottom:none; }
+  .s3-title { font-size:13px; font-weight:600; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s3-item.err .s3-title { color:#b91c1c; }
+  .s3-time { font-size:11.5px; color:#66707f; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .s3-collapsed { display:flex; align-items:center; gap:6px; padding:9px 0; border-bottom:1px solid var(--border); }
+  .s3-collapsed b { font-size:12px; font-weight:800; color:#5b6472; }
+  .s3-collapsed .n { font-size:11px; font-weight:800; color:#5b6472; background:#eef1f7; border-radius:999px; padding:1px 6px; }
+  .s3-collapsed svg { width:13px; height:13px; color:var(--muted); margin-left:auto; }
+  .s3-collapsed .preview { font-size:12px; color:#66707f; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+
+  /* ---------- 风格 4：卡片瘦身 + 左侧色条 ---------- */
+  .s4-list { margin-top:9px; display:flex; flex-direction:column; gap:6px; }
+  .s4-card {
+    position:relative; border-radius:11px; border:1px solid var(--border); background:#fff;
+    padding:8px 10px 8px 12px; overflow:hidden;
+  }
+  .s4-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:#cbd5e1; }
+  .s4-card.err { background:hsl(0 84.2% 60.2% / .045); border-color:hsl(0 84.2% 60.2% / .22); }
+  .s4-card.err::before { background:var(--destructive); }
+  .s4-card.warn { background:hsl(38 92% 50% / .05); border-color:hsl(38 92% 50% / .28); }
+  .s4-card.warn::before { background:var(--warning); }
+  .s4-line1 { display:flex; align-items:center; gap:5px; }
+  .s4-title { font-size:13px; font-weight:650; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s4-card.err .s4-title { color:#b91c1c; }
+  .s4-time { font-size:11.5px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .s4-ex { font-size:12px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s4-card.err .s4-ex { color:hsl(0 60% 42%); }
+
+  .footer-hint { margin-top:8px; padding-top:7px; border-top:1px solid var(--border); font-size:12px; color:#6b7688; }
+
+  .note {
+    margin-top:12px; font-size:12px; color:#3f4756; line-height:1.75;
+    background:#fff; border-radius:14px; padding:11px 13px; box-shadow:0 1px 4px rgba(30,40,80,.05);
+  }
+  .note b { color:#111827; }
+  .note em { font-style:normal; color:#c02626; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="page-title">系统日志 · 四种重构风格</div>
+<div class="page-sub">
+  同一份日志（12 条，6 错误 / 1 警告）、同一块屏幕（390×844），只改 <b>列表语言</b> 与 <b>头部密度</b>；<br>
+  目标只有一个：<b>让第一条错误出现在首屏上半部，并且一屏能读完更多条</b>
+</div>
+
+<div class="grid">
+
+  <!-- ================= 风格 1 · 紧凑时间线 ================= -->
+  <div class="plan">
+    <div class="plan-label">
+      <b>风格 1 · 紧凑时间线</b>
+      <div class="metric"><i class="hot">单条 57px</i><i class="hot">首屏 8 条</i><i>头部 140px</i></div>
+      <span>保留现在的「圆点 + 竖线」时间线识别，把每条从三行压到两行：标题与相对时间一行，绝对时间与摘要一行</span>
+    </div>
+    <div class="phone">
+      <div class="app-head">
+        <div class="app-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h5"/></svg></div>
+        <div><div class="app-name">Shelvo</div><div class="app-slogan">让书签整理更简单</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg>AI 设置</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg>备份与恢复</div>
+        <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>系统日志</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">系统日志</div>
+            <div class="card-note">保留 14 天 · 上限 100 条</div>
+          </div>
+          <button class="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1.6 1.6 0 0 0 1.6 1.4h6.8A1.6 1.6 0 0 0 17 20l1-13M9 7V4h6v3"/></svg>清空</button>
+        </div>
+
+        <div style="margin-top:9px; display:flex; align-items:center; gap:6px;">
+          <div class="chips">
+            <span class="chip err"><b>6</b>错误</span>
+            <span class="chip warn"><b>1</b>警告</span>
+            <span class="chip on"><b>12</b>全部</span>
+          </div>
+          <span class="sync-at">同步于 2 小时前</span>
+        </div>
+
+        <div class="search-row" style="margin-top:7px;">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>搜索日志内容…</div>
+          <span class="select">类型<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span>
+        </div>
+
+        <div class="s1-list">
+          <div class="s1-item err">
+            <div class="s1-rail"></div><div class="s1-dot err"></div>
+            <div class="s1-line1"><span class="s1-title">AI 连接测试失败</span><span class="s1-rel">刚刚</span></div>
+            <div class="s1-line2"><span class="abs">22:20:24</span><span class="ex">连接失败：AI 请求失败：上游返回 502</span></div>
+          </div>
+          <div class="s1-item info">
+            <div class="s1-rail"></div><div class="s1-dot info"></div>
+            <div class="s1-line1"><span class="s1-title">WebDAV 连接测试成功</span><span class="s1-rel">刚刚</span></div>
+            <div class="s1-line2"><span class="abs">22:20:15</span><span class="ex">延迟 962ms</span></div>
+          </div>
+          <div class="s1-item err">
+            <div class="s1-rail"></div><div class="s1-dot err"></div>
+            <div class="s1-line1"><span class="s1-title">AI 连接测试失败</span><span class="s1-rel">2 分钟前</span></div>
+            <div class="s1-line2"><span class="abs">22:18:54</span><span class="ex">连接失败：AI 请求失败：上游返回 502</span></div>
+          </div>
+          <div class="s1-item err">
+            <div class="s1-rail"></div><div class="s1-dot err"></div>
+            <div class="s1-line1"><span class="s1-title">云端同步失败</span><span class="s1-rel">12 分钟前</span></div>
+            <div class="s1-line2"><span class="abs">22:09:03</span><span class="ex">WebDAV 返回 507，云端空间不足</span></div>
+          </div>
+          <div class="s1-item info">
+            <div class="s1-rail"></div><div class="s1-dot info"></div>
+            <div class="s1-line1"><span class="s1-title">云端同步完成</span><span class="s1-rel">32 分钟前</span></div>
+            <div class="s1-line2"><span class="abs">21:49:12</span><span class="ex">上传 2 项，下载 0 项</span></div>
+          </div>
+          <div class="s1-item warn">
+            <div class="s1-rail"></div><div class="s1-dot warn"></div>
+            <div class="s1-line1"><span class="s1-title">书签箱有待审批建议</span><span class="s1-rel">1 小时前</span></div>
+            <div class="s1-line2"><span class="abs">21:20:44</span><span class="ex">3 条建议超过 30 分钟未处理</span></div>
+          </div>
+          <div class="s1-item info">
+            <div class="s1-rail"></div><div class="s1-dot info"></div>
+            <div class="s1-line1"><span class="s1-title">备份创建成功</span><span class="s1-rel">2 小时前</span></div>
+            <div class="s1-line2"><span class="abs">20:34:25</span><span class="ex">backup_1783856065066.json · 72 KB</span></div>
+          </div>
+          <div class="s1-item err">
+            <div class="s1-rail"></div><div class="s1-dot err"></div>
+            <div class="s1-line1"><span class="s1-title">AI 连接测试失败</span><span class="s1-rel">3 小时前</span></div>
+            <div class="s1-line2"><span class="abs">19:41:02</span><span class="ex">连接失败：未配置 API Key</span></div>
+          </div>
+          <div class="s1-item info">
+            <div class="s1-rail"></div><div class="s1-dot info"></div>
+            <div class="s1-line1"><span class="s1-title">扩展已启动</span><span class="s1-rel">4 小时前</span></div>
+            <div class="s1-line2"><span class="abs">18:12:30</span><span class="ex">书签快照 132 条</span></div>
+          </div>
+        </div>
+        <div class="footer-hint">点任意一条展开完整报文</div>
+      </div>
+    </div>
+    <div class="note"><b>要点：</b>改动最小、识别不断——圆点颜色仍是级别，竖线仍是时间顺序。<em>去掉整块红底</em>，红色只留给标题文字与圆点，扫读时不再被大面积红淹没。</div>
+  </div>
+
+  <!-- ================= 风格 2 · 数据表式 ================= -->
+  <div class="plan">
+    <div class="plan-label">
+      <b>风格 2 · 时间列式（最密）</b>
+      <div class="metric"><i class="hot">单条 51px</i><i class="hot">首屏 9 条</i><i>头部 142px</i></div>
+      <span>把时间抽成独立左列（等宽数字），右侧只放内容；用日期分隔线切段，取消时间线圆点与卡片</span>
+    </div>
+    <div class="phone">
+      <div class="app-head">
+        <div class="app-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h5"/></svg></div>
+        <div><div class="app-name">Shelvo</div><div class="app-slogan">让书签整理更简单</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg>AI 设置</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg>备份与恢复</div>
+        <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>系统日志</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">系统日志</div>
+            <div class="card-note">保留 14 天 · 上限 100 条 · 同步于 2 小时前</div>
+          </div>
+          <button class="clear icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1.6 1.6 0 0 0 1.6 1.4h6.8A1.6 1.6 0 0 0 17 20l1-13M9 7V4h6v3"/></svg></button>
+        </div>
+
+        <div class="search-row" style="margin-top:9px;">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>搜索日志内容…</div>
+          <span class="select">全部类型<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+        </div>
+
+        <div class="chips" style="margin-top:7px;">
+          <span class="chip err"><b>6</b>错误</span>
+          <span class="chip warn"><b>1</b>警告</span>
+          <span class="chip on"><b>12</b>全部</span>
+        </div>
+
+        <div class="s2-day">今天 · 11 月 16 日</div>
+        <div class="s2-row err">
+          <div class="s2-time">22:20:24</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag err">错误</span><span class="s2-title">AI 连接测试失败</span></div>
+            <div class="s2-ex">连接失败：AI 请求失败：上游返回 502</div>
+          </div>
+        </div>
+        <div class="s2-row info">
+          <div class="s2-time">22:20:15</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag info">信息</span><span class="s2-title">WebDAV 连接测试成功</span></div>
+            <div class="s2-ex">延迟 962ms</div>
+          </div>
+        </div>
+        <div class="s2-row err">
+          <div class="s2-time">22:18:54</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag err">错误</span><span class="s2-title">AI 连接测试失败</span></div>
+            <div class="s2-ex">连接失败：AI 请求失败：上游返回 502</div>
+          </div>
+        </div>
+        <div class="s2-row err">
+          <div class="s2-time">22:09:03</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag err">错误</span><span class="s2-title">云端同步失败</span></div>
+            <div class="s2-ex">WebDAV 返回 507，云端空间不足</div>
+          </div>
+        </div>
+        <div class="s2-row info">
+          <div class="s2-time">21:49:12</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag info">信息</span><span class="s2-title">云端同步完成</span></div>
+            <div class="s2-ex">上传 2 项，下载 0 项</div>
+          </div>
+        </div>
+        <div class="s2-row warn">
+          <div class="s2-time">21:20:44</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag warn">警告</span><span class="s2-title">书签箱有待审批建议</span></div>
+            <div class="s2-ex">3 条建议超过 30 分钟未处理</div>
+          </div>
+        </div>
+        <div class="s2-row info">
+          <div class="s2-time">20:34:25</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag info">信息</span><span class="s2-title">备份创建成功</span></div>
+            <div class="s2-ex">backup_1783856065066.json · 72 KB</div>
+          </div>
+        </div>
+        <div class="s2-row err">
+          <div class="s2-time">19:41:02</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag err">错误</span><span class="s2-title">AI 连接测试失败</span></div>
+            <div class="s2-ex">连接失败：未配置 API Key</div>
+          </div>
+        </div>
+        <div class="s2-day">昨天 · 11 月 15 日</div>
+        <div class="s2-row info">
+          <div class="s2-time">23:58:10</div>
+          <div class="s2-body">
+            <div class="s2-line1"><span class="tag info">信息</span><span class="s2-title">自动整理完成</span></div>
+            <div class="s2-ex">归入 4 个文件夹，移动 17 条</div>
+          </div>
+        </div>
+        <div class="footer-hint">时间列固定宽度，逐条对齐，便于对照「几点发生了什么」</div>
+      </div>
+    </div>
+    <div class="note"><b>要点：</b>最省空间的一版，一屏能读九条。<em>代价是丢掉时间线</em>——顺序靠日期分隔与时间列维持；如果之后要加「按天折叠」，这一版最容易接。</div>
+  </div>
+
+  <!-- ================= 风格 3 · 分组折叠 ================= -->
+  <div class="plan">
+    <div class="plan-label">
+      <b>风格 3 · 按级别分组折叠</b>
+      <div class="metric"><i class="hot">首屏错误全见</i><i class="hot">单条 34px</i><i>头部 106px</i></div>
+      <span>错误永远排在最前并展开，信息类默认收起只留一行摘要；点分组标题展开全部</span>
+    </div>
+    <div class="phone">
+      <div class="app-head">
+        <div class="app-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h5"/></svg></div>
+        <div><div class="app-name">Shelvo</div><div class="app-slogan">让书签整理更简单</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg>AI 设置</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg>备份与恢复</div>
+        <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>系统日志</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">系统日志</div>
+            <div class="card-note">保留 14 天 · 上限 100 条 · 同步于 2 小时前</div>
+          </div>
+          <button class="clear icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1.6 1.6 0 0 0 1.6 1.4h6.8A1.6 1.6 0 0 0 17 20l1-13M9 7V4h6v3"/></svg></button>
+        </div>
+
+        <div class="search-row" style="margin-top:8px;">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>搜索日志内容…</div>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span>
+        </div>
+
+        <div class="s3-group is-err">
+          <div class="s3-ghead">
+            <b>错误</b><span class="n">6</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <div class="s3-item err"><span class="tag err">错误</span><span class="s3-title">AI 连接测试失败</span><span class="s3-time">刚刚</span></div>
+          <div class="s3-item err"><span class="tag err">错误</span><span class="s3-title">AI 连接测试失败</span><span class="s3-time">2 分钟前</span></div>
+          <div class="s3-item err"><span class="tag err">错误</span><span class="s3-title">云端同步失败</span><span class="s3-time">12 分钟前</span></div>
+          <div class="s3-item err"><span class="tag err">错误</span><span class="s3-title">AI 连接测试失败</span><span class="s3-time">3 小时前</span></div>
+          <div class="s3-item err"><span class="tag err">错误</span><span class="s3-title">备份上传失败</span><span class="s3-time">5 小时前</span></div>
+          <div class="s3-item err"><span class="tag err">错误</span><span class="s3-title">书签箱写入失败</span><span class="s3-time">昨天</span></div>
+        </div>
+
+        <div class="s3-group">
+          <div class="s3-ghead">
+            <b style="color:#5b6472;">警告</b><span class="n" style="background:#a05a00;">1</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <div class="s3-item warn"><span class="tag warn">警告</span><span class="s3-title">书签箱有待审批建议</span><span class="s3-time">1 小时前</span></div>
+        </div>
+
+        <div class="s3-collapsed">
+          <b>信息</b><span class="n">5</span>
+          <span class="preview">WebDAV 连接测试成功 · 云端同步完成 · 备份创建成功…</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+        </div>
+
+        <div class="footer-hint">分组顺序固定：错误 → 警告 → 信息</div>
+      </div>
+    </div>
+    <div class="note"><b>要点：</b>直接回答「重点在哪」——打开页面看到的全是错误，信息类默认折叠成一行摘要。<em>代价是时间顺序被打散</em>，排查「某时刻前后发生了什么」需要展开信息组。</div>
+  </div>
+
+  <!-- ================= 风格 4 · 卡片瘦身 ================= -->
+  <div class="plan">
+    <div class="plan-label">
+      <b>风格 4 · 卡片瘦身 + 左侧色条</b>
+      <div class="metric"><i class="hot">单条 56px</i><i class="hot">首屏 8 条</i><i>头部 141px</i></div>
+      <span>保留现在的卡片形态，去掉整块红底与时间线，改用 3px 左侧色条 + 极淡底色标级别</span>
+    </div>
+    <div class="phone">
+      <div class="app-head">
+        <div class="app-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h5"/></svg></div>
+        <div><div class="app-name">Shelvo</div><div class="app-slogan">让书签整理更简单</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg>AI 设置</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg>备份与恢复</div>
+        <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>系统日志</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">系统日志</div>
+            <div class="card-note">保留 14 天 · 上限 100 条</div>
+          </div>
+          <button class="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1.6 1.6 0 0 0 1.6 1.4h6.8A1.6 1.6 0 0 0 17 20l1-13M9 7V4h6v3"/></svg>清空</button>
+        </div>
+
+        <div style="margin-top:9px; display:flex; align-items:center; gap:6px;">
+          <div class="chips">
+            <span class="chip err"><b>6</b>错误</span>
+            <span class="chip warn"><b>1</b>警告</span>
+            <span class="chip on"><b>12</b>全部</span>
+          </div>
+          <span class="sync-at">同步于 2 小时前</span>
+        </div>
+
+        <div class="search-row" style="margin-top:7px;">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>搜索日志内容…</div>
+          <span class="select">类型<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span>
+        </div>
+
+        <div class="s4-list">
+          <div class="s4-card err">
+            <div class="s4-line1"><span class="tag err">错误</span><span class="s4-title">AI 连接测试失败</span><span class="s4-time">刚刚</span></div>
+            <div class="s4-ex">22:20:24 · 连接失败：AI 请求失败：上游返回 502</div>
+          </div>
+          <div class="s4-card info">
+            <div class="s4-line1"><span class="tag info">信息</span><span class="s4-title">WebDAV 连接测试成功</span><span class="s4-time">刚刚</span></div>
+            <div class="s4-ex">22:20:15 · 延迟 962ms</div>
+          </div>
+          <div class="s4-card err">
+            <div class="s4-line1"><span class="tag err">错误</span><span class="s4-title">AI 连接测试失败</span><span class="s4-time">2 分钟前</span></div>
+            <div class="s4-ex">22:18:54 · 连接失败：AI 请求失败：上游返回 502</div>
+          </div>
+          <div class="s4-card err">
+            <div class="s4-line1"><span class="tag err">错误</span><span class="s4-title">云端同步失败</span><span class="s4-time">12 分钟前</span></div>
+            <div class="s4-ex">22:09:03 · WebDAV 返回 507，云端空间不足</div>
+          </div>
+          <div class="s4-card info">
+            <div class="s4-line1"><span class="tag info">信息</span><span class="s4-title">云端同步完成</span><span class="s4-time">32 分钟前</span></div>
+            <div class="s4-ex">21:49:12 · 上传 2 项，下载 0 项</div>
+          </div>
+          <div class="s4-card warn">
+            <div class="s4-line1"><span class="tag warn">警告</span><span class="s4-title">书签箱有待审批建议</span><span class="s4-time">1 小时前</span></div>
+            <div class="s4-ex">21:20:44 · 3 条建议超过 30 分钟未处理</div>
+          </div>
+          <div class="s4-card info">
+            <div class="s4-line1"><span class="tag info">信息</span><span class="s4-title">备份创建成功</span><span class="s4-time">2 小时前</span></div>
+            <div class="s4-ex">20:34:25 · backup_1783856065066.json · 72 KB</div>
+          </div>
+          <div class="s4-card err">
+            <div class="s4-line1"><span class="tag err">错误</span><span class="s4-title">AI 连接测试失败</span><span class="s4-time">3 小时前</span></div>
+            <div class="s4-ex">19:41:02 · 连接失败：未配置 API Key</div>
+          </div>
+        </div>
+        <div class="footer-hint">点任意一条展开完整报文</div>
+      </div>
+    </div>
+    <div class="note"><b>要点：</b>观感最接近现状，改动集中在「去红底、去时间线、压两行」。<em>红色由面缩到点</em>：只有色条、标签与标题是红的，底色几乎看不出，密集出现错误时不会变成一片红墙。</div>
+  </div>
+
+</div>
+</body>
+</html>

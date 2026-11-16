@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>系统日志 · 五种排版风格</title>
+<style>
+:root{
+  --bg:#f4f7fb; --fg:#0f172a; --card:#fff; --muted:#f1f5f9; --line:#e2e8f0;
+  --sub:#5a6474; --dim:#66707f; --primary:#3a67e4; --primary-weak:#e8efff;
+  --err:#c02626; --err-bg:#fdecec; --warn:#a05a00; --warn-bg:#fdf3e3; --ok:#15803d;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--fg); padding:28px 22px 60px; -webkit-font-smoothing:antialiased;
+}
+.doc{max-width:1840px;margin:0 auto 26px}
+.doc h1{margin:0 0 8px;font-size:24px;letter-spacing:-.2px}
+.doc p{margin:0;font-size:13.5px;line-height:1.75;color:var(--sub)}
+.cmp{margin:18px 0 0;border-collapse:collapse;font-size:13px;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(30,40,80,.06);width:100%}
+.cmp th,.cmp td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp th{background:var(--muted);font-weight:700;font-size:12.5px;color:var(--sub);white-space:nowrap}
+.cmp tr:last-child td{border-bottom:none}
+.cmp b{color:var(--fg)}
+.grid{display:flex;gap:26px;flex-wrap:wrap;justify-content:flex-start;max-width:1840px;margin:0 auto}
+.col{width:390px;flex:0 0 auto}
+.col>h2{margin:0 0 6px;font-size:16px}
+.col>.meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.col>.meta i{font-style:normal;font-size:11.5px;padding:3px 8px;border-radius:999px;background:#fff;color:var(--sub);border:1px solid var(--line)}
+.col>.meta i.hot{background:var(--primary-weak);color:#2a56c6;border-color:#cfdcff;font-weight:700}
+.col>.note{margin:14px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
+.col>.note b{color:var(--fg)}
+
+/* 手机框 */
+.phone{background:var(--bg);border:1px solid #dbe3ef;border-radius:26px;overflow:hidden;box-shadow:0 6px 24px rgba(30,40,80,.10)}
+.appbar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;background:var(--bg)}
+.logo{width:34px;height:34px;border-radius:50%;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800}
+.appbar .t{font-size:16px;font-weight:800;letter-spacing:-.2px;line-height:1.2}
+.appbar .s{font-size:11.5px;color:var(--dim);margin-top:2px}
+.tabs{display:flex;gap:2px;padding:0 10px 10px;overflow:hidden;background:var(--bg)}
+.tab{display:flex;align-items:center;gap:5px;padding:8px 9px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--sub);white-space:nowrap}
+.tab.on{background:#fff;color:var(--fg);box-shadow:0 1px 3px rgba(30,40,80,.10)}
+.page{padding:0 12px 16px}
+
+/* 通用零件 */
+.card{background:var(--card);border-radius:16px;padding:13px;box-shadow:0 1px 4px rgba(30,40,80,.06)}
+.cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.cardtitle{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.cardsub{font-size:11.5px;color:var(--dim);margin-top:3px}
+.clear{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px}
+.searchrow{display:flex;gap:6px;margin-top:10px}
+.search{flex:1;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12.5px;color:var(--dim);background:#fff}
+.sel{border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12.5px;color:var(--sub);background:#fff;white-space:nowrap}
+.chips{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.chip{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--muted);color:var(--sub)}
+.chip.on{background:var(--primary-weak);color:#2a56c6}
+.chip.err{background:var(--err-bg);color:var(--err)}
+
+/* 1 表格式 */
+.tbl{width:100%;border-collapse:collapse;margin-top:11px;font-size:12.5px;table-layout:fixed}
+.tbl thead th{
+  font-size:11px;font-weight:700;color:var(--dim);text-align:left;padding:0 0 6px;border-bottom:1px solid var(--line);
+  letter-spacing:.02em;
+}
+.tbl thead th.c{text-align:center}
+.tbl tbody td{padding:9px 0;border-bottom:1px solid #eef2f8;vertical-align:middle}
+.tbl tbody tr:nth-child(even){background:#fafcff}
+.tbl tbody tr:last-child td{border-bottom:none}
+.tbl .t{font-family:var(--mono);font-size:11.5px;color:var(--dim);width:58px;white-space:nowrap}
+.tbl .lv{width:52px;text-align:center}
+.tbl .msg{color:var(--fg);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvtag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.02em;padding:2px 5px;border-radius:5px;white-space:nowrap}
+.lvtag.i{background:var(--muted);color:var(--sub)}
+.lvtag.w{background:var(--warn-bg);color:var(--warn)}
+.lvtag.e{background:var(--err-bg);color:var(--err)}
+
+/* 2 分组卡 */
+.group{margin-top:11px}
+.ghead{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--dim);padding:0 2px 6px}
+.ghead span{font-weight:600}
+.grow{display:flex;gap:9px;padding:10px 0;border-top:1px solid #eef2f8;align-items:flex-start}
+.grow:first-of-type{border-top:none}
+.gbar{width:3px;border-radius:2px;align-self:stretch;background:#dbe3ef;flex:0 0 auto}
+.gbar.e{background:#e05757}.gbar.w{background:#d99a2b}
+.gbody{flex:1;min-width:0}
+.gmsg{font-size:13px;font-weight:600;line-height:1.45;color:var(--fg)}
+.gmeta{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:3px}
+
+/* 3 关注优先 */
+.attention{margin-top:11px;border-radius:12px;background:#fff;border:1px solid #f3d6d6;overflow:hidden}
+.ahead{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:#fdf4f4;font-size:12px;font-weight:800;color:var(--err)}
+.ahead em{font-style:normal;font-weight:600;font-size:11px;color:#a05a5a}
+.aitem{padding:10px 11px;border-top:1px solid #f7e4e4}
+.aitem .m{font-size:12.5px;font-weight:700;color:#7a1f1f;line-height:1.45}
+.aitem .x{font-size:11.5px;color:#8a5b5b;margin-top:3px;line-height:1.5}
+.aitem .t{font-family:var(--mono);font-size:10.5px;color:#a97b7b;margin-top:4px}
+.sect{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 4px;font-size:11.5px;font-weight:700;color:var(--dim)}
+.oitem{display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #eef2f8}
+.oitem:last-child{border-bottom:none}
+.odot{width:6px;height:6px;border-radius:50%;background:#c3ccdb;flex:0 0 auto}
+.odot.w{background:#d99a2b}
+.omsg{flex:1;min-width:0;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.otime{font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:0 0 auto}
+
+/* 4 通栏列表 */
+.plainhead{display:flex;gap:6px;align-items:center;padding:0 2px 10px}
+.plainlist{background:var(--card);border-radius:16px;box-shadow:0 1px 4px rgba(30,40,80,.06);overflow:hidden}
+.prow{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid #f1f4f9}
+.prow:last-child{border-bottom:none}
+.pstripe{width:3px;align-self:stretch;border-radius:2px;background:#dbe3ef;flex:0 0 auto;margin:-3px 0}
+.pstripe.e{background:#e05757}.pstripe.w{background:#d99a2b}
+.ptext{flex:1;min-width:0}
+.pmsg{font-size:12.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.psub{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:2px}
+.pfoot{padding:10px 13px;background:#fafcff;font-size:11px;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
+
+/* 5 主从 */
+.mrow{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;border-radius:11px}
+.mrow.on{background:var(--primary-weak)}
+.mrow .mt{font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:0 0 auto;padding-top:1px}
+.mrow .mm{flex:1;min-width:0;font-size:12.5px;line-height:1.45;font-weight:600;color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.detail{background:var(--card);border-radius:16px;box-shadow:0 1px 4px rgba(30,40,80,.06);padding:13px}
+.back{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--sub);margin-bottom:10px}
+.dtitle{font-size:14px;font-weight:800;line-height:1.5;color:#7a1f1f}
+.dmeta{display:flex;gap:8px;align-items:center;margin:9px 0 12px;flex-wrap:wrap}
+.dmeta span{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.dbody{font-size:12.5px;line-height:1.8;color:var(--sub);background:#fafcff;border:1px solid var(--line);border-radius:11px;padding:11px;font-family:var(--mono);word-break:break-all}
+.dact{display:flex;gap:8px;margin-top:12px}
+.dbtn{flex:1;text-align:center;font-size:12.5px;font-weight:700;padding:9px;border-radius:11px;background:var(--muted);color:var(--fg)}
+.dbtn.p{background:var(--primary);color:#fff}
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <h1>系统日志 · 五种排版风格</h1>
+  <p>同一份数据（12 条：5 错误 / 1 警告 / 6 信息）、同一套色板，只改<b>排版结构</b>。数据字段只有「级别 / 时间 / 一句话」，所以每种风格都必须在一行里把这三件事交代清楚。下表的高度为浏览器实测，一屏条数按真机 844px 视口、204px 应用壳计算。</p>
+  <table class="cmp">
+    <thead><tr><th>风格</th><th>排版结构</th><th>单条高度</th><th>一屏可见</th><th>头部</th><th>最适合的场景</th><th>代价</th></tr></thead>
+    <tbody>
+      <tr><td><b>1 表格式</b></td><td>表头 + 三列对齐（时间 / 级别 / 内容），斑马纹</td><td>38px</td><td>12 条</td><td>165px</td><td>扫时间、扫级别，桌面端最自然</td><td>手机端列窄，长消息必然截断</td></tr>
+      <tr><td><b>2 分组卡</b></td><td>按「今天 / 昨天」分组，组头计数，组内细线分隔</td><td>59px</td><td>8 条</td><td>165px</td><td>按时间回看，找「几点出的问题」</td><td>分组标题吃掉垂直空间</td></tr>
+      <tr><td><b>3 关注优先</b></td><td>上半「需要关注」卡（错误带详情），下半「其他事件」单行流</td><td>93px + 34px</td><td>2 关注 + 8 其他</td><td>145px</td><td>日常巡检：只看有没有事</td><td>信息类事件被折叠，回看要展开</td></tr>
+      <tr><td><b>4 通栏列表</b></td><td>无卡片、无表头，整宽行 + 左侧色条 + 右侧时间</td><td>59px</td><td>10 条</td><td>40px</td><td>长列表连续滚动，最省视觉噪音</td><td>没有表头，级别靠色条识别</td></tr>
+      <tr><td><b>5 主从详情</b></td><td>列表 → 点开进入详情视图（完整消息 + 复制）</td><td>56px</td><td>9 条</td><td>108px</td><td>长错误要读全文、要复制给他人</td><td>多一层导航，看细节要点击</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="grid">
+
+  <!-- 1 表格式 -->
+  <article class="col">
+    <h2>风格 1 · 表格式</h2>
+    <div class="meta"><i class="hot">单条 38px</i><i class="hot">一屏 12 条</i><i>头部 165px</i></div>
+    <div class="phone">
+      <div class="appbar"><div class="logo">≡</div><div><div class="t">Shelvo</div><div class="s">让书签整理更简单</div></div></div>
+      <div class="tabs"><div class="tab">AI 设置</div><div class="tab">备份与恢复</div><div class="tab on">系统日志</div></div>
+      <div class="page">
+        <div class="card">
+          <div class="cardhead">
+            <div><div class="cardtitle">系统日志</div><div class="cardsub">保留 14 天 · 上限 100 条</div></div>
+            <div class="clear">清空</div>
+          </div>
+          <div class="searchrow"><div class="search">🔍 搜索日志内容…</div><div class="sel">全部级别</div></div>
+          <div class="chips"><div class="chip err on">5 错误</div><div class="chip">1 警告</div><div class="chip">12 全部</div></div>
+          <table class="tbl">
+            <thead><tr><th class="t">时间</th><th class="c" style="width:52px">级别</th><th>内容</th></tr></thead>
+            <tbody>
+              <tr><td class="t">22:20:24</td><td class="lv"><span class="lvtag e">ERROR</span></td><td class="msg">AI 连接测试失败：AI 请求失败：上游返回 502</td></tr>
+              <tr><td class="t">22:20:15</td><td class="lv"><span class="lvtag i">INFO</span></td><td class="msg">WebDAV 连接测试成功，延迟 962ms</td></tr>
+              <tr><td class="t">22:18:54</td><td class="lv"><span class="lvtag e">ERROR</span></td><td class="msg">AI 连接测试失败：AI 请求失败：上游返回 502</td></tr>
+              <tr><td class="t">22:09:03</td><td class="lv"><span class="lvtag e">ERROR</span></td><td class="msg">云端同步失败：WebDAV 返回 507，云端空间不足</td></tr>
+              <tr><td class="t">21:49:12</td><td class="lv"><span class="lvtag i">INFO</span></td><td class="msg">云端同步完成，上传 2 项，下载 0 项</td></tr>
+              <tr><td class="t">21:20:44</td><td class="lv"><span class="lvtag w">WARN</span></td><td class="msg">书签箱有待审批建议，3 条建议超过 30 分钟未处理</td></tr>
+              <tr><td class="t">20:34:25</td><td class="lv"><span class="lvtag i">INFO</span></td><td class="msg">创建了新的备份快照：backup_1783856065066.json · 72 KB</td></tr>
+              <tr><td class="t">19:41:02</td><td class="lv"><span class="lvtag e">ERROR</span></td><td class="msg">AI 连接测试失败：未配置 API Key</td></tr>
+              <tr><td class="t">18:12:30</td><td class="lv"><span class="lvtag i">INFO</span></td><td class="msg">引擎已启动，书签快照 132 条</td></tr>
+              <tr><td class="t">17:34:17</td><td class="lv"><span class="lvtag i">INFO</span></td><td class="msg">云端同步完成，上传 0 项，下载 4 项</td></tr>
+              <tr><td class="t">16:02:08</td><td class="lv"><span class="lvtag e">ERROR</span></td><td class="msg">自动整理失败：AI 返回内容无法解析为建议</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>要点：</b>把「时间 / 级别 / 内容」做成真正的三列，眼睛可以只扫一列。桌面端几乎不用改就是表格；手机端靠单行截断保住行高，点行展开全文。</p>
+  </article>
+
+  <!-- 2 分组卡 -->
+  <article class="col">
+    <h2>风格 2 · 分组卡</h2>
+    <div class="meta"><i class="hot">单条 59px</i><i class="hot">一屏 8 条</i><i>头部 165px</i></div>
+    <div class="phone">
+      <div class="appbar"><div class="logo">≡</div><div><div class="t">Shelvo</div><div class="s">让书签整理更简单</div></div></div>
+      <div class="tabs"><div class="tab">AI 设置</div><div class="tab">备份与恢复</div><div class="tab on">系统日志</div></div>
+      <div class="page">
+        <div class="card">
+          <div class="cardhead">
+            <div><div class="cardtitle">系统日志</div><div class="cardsub">保留 14 天 · 上限 100 条</div></div>
+            <div class="clear">清空</div>
+          </div>
+          <div class="chips" style="margin-top:10px"><div class="chip err on">5 错误</div><div class="chip">1 警告</div><div class="chip">12 全部</div></div>
+          <div class="searchrow"><div class="search">🔍 搜索日志内容…</div><div class="sel">全部级别</div></div>
+          <div class="group">
+            <div class="ghead">今天 · 11月16日 <span>10 条</span></div>
+            <div class="grow"><div class="gbar e"></div><div class="gbody"><div class="gmsg">AI 连接测试失败：AI 请求失败：上游返回 502</div><div class="gmeta">22:20:24 · 错误</div></div></div>
+            <div class="grow"><div class="gbar"></div><div class="gbody"><div class="gmsg">WebDAV 连接测试成功，延迟 962ms</div><div class="gmeta">22:20:15 · 信息</div></div></div>
+            <div class="grow"><div class="gbar e"></div><div class="gbody"><div class="gmsg">云端同步失败：WebDAV 返回 507，云端空间不足</div><div class="gmeta">22:09:03 · 错误</div></div></div>
+            <div class="grow"><div class="gbar"></div><div class="gbody"><div class="gmsg">云端同步完成，上传 2 项，下载 0 项</div><div class="gmeta">21:49:12 · 信息</div></div></div>
+            <div class="grow"><div class="gbar w"></div><div class="gbody"><div class="gmsg">书签箱有待审批建议，3 条超过 30 分钟未处理</div><div class="gmeta">21:20:44 · 警告</div></div></div>
+            <div class="grow"><div class="gbar"></div><div class="gbody"><div class="gmsg">创建了新的备份快照：backup_1783856065066.json</div><div class="gmeta">20:34:25 · 信息</div></div></div>
+            <div class="grow"><div class="gbar e"></div><div class="gbody"><div class="gmsg">AI 连接测试失败：未配置 API Key</div><div class="gmeta">19:41:02 · 错误</div></div></div>
+            <div class="grow"><div class="gbar"></div><div class="gbody"><div class="gmsg">引擎已启动，书签快照 132 条</div><div class="gmeta">18:12:30 · 信息</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>要点：</b>分组标题承担了「日期」这件事，单条就不必再重复日期，信息密度反而更高；色条只在左边缘，红不再糊满整块。</p>
+  </article>
+
+  <!-- 3 关注优先 -->
+  <article class="col">
+    <h2>风格 3 · 关注优先</h2>
+    <div class="meta"><i class="hot">关注 93px · 其他 34px</i><i class="hot">一屏 2 + 8</i><i>头部 145px</i></div>
+    <div class="phone">
+      <div class="appbar"><div class="logo">≡</div><div><div class="t">Shelvo</div><div class="s">让书签整理更简单</div></div></div>
+      <div class="tabs"><div class="tab">AI 设置</div><div class="tab">备份与恢复</div><div class="tab on">系统日志</div></div>
+      <div class="page">
+        <div class="card">
+          <div class="cardhead">
+            <div><div class="cardtitle">系统日志</div><div class="cardsub">保留 14 天 · 上限 100 条</div></div>
+            <div class="clear">清空</div>
+          </div>
+          <div class="searchrow"><div class="search">🔍 搜索日志内容…</div><div class="sel">全部</div></div>
+          <div class="attention">
+            <div class="ahead">需要关注 6 <em>最近 22:20</em></div>
+            <div class="aitem">
+              <div class="m">AI 连接测试失败：上游返回 502</div>
+              <div class="x">连续 3 次失败，最近一次 22:20。检查供应商地址与密钥后重试。</div>
+              <div class="t">22:20:24</div>
+            </div>
+            <div class="aitem">
+              <div class="m">云端同步失败：云端空间不足（507）</div>
+              <div class="x">WebDAV 服务端拒绝写入。清理远端空间或更换目录后重试。</div>
+              <div class="t">22:09:03</div>
+            </div>
+          </div>
+          <div class="sect"><span>其他事件</span><span style="font-weight:600">查看全部 12 条</span></div>
+          <div class="oitem"><div class="odot"></div><div class="omsg">WebDAV 连接测试成功，延迟 962ms</div><div class="otime">22:20</div></div>
+          <div class="oitem"><div class="odot"></div><div class="omsg">云端同步完成，上传 2 项，下载 0 项</div><div class="otime">21:49</div></div>
+          <div class="oitem"><div class="odot w"></div><div class="omsg">书签箱有待审批建议，3 条超过 30 分钟</div><div class="otime">21:20</div></div>
+          <div class="oitem"><div class="odot"></div><div class="omsg">创建了新的备份快照 72 KB</div><div class="otime">20:34</div></div>
+          <div class="oitem"><div class="odot"></div><div class="omsg">引擎已启动，书签快照 132 条</div><div class="otime">18:12</div></div>
+          <div class="oitem"><div class="odot"></div><div class="omsg">云端同步完成，上传 0 项，下载 4 项</div><div class="otime">17:34</div></div>
+          <div class="oitem"><div class="odot"></div><div class="omsg">自动整理已应用 12 条建议</div><div class="otime">16:02</div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>要点：</b>把「有没有事」和「发生了什么」分成两段：错误带一句处置建议，其余压成单行。日常打开这一页只看上半部分就够了。</p>
+  </article>
+
+  <!-- 4 通栏列表 -->
+  <article class="col">
+    <h2>风格 4 · 通栏列表</h2>
+    <div class="meta"><i class="hot">单条 59px</i><i class="hot">一屏 10 条</i><i>头部 40px</i></div>
+    <div class="phone">
+      <div class="appbar"><div class="logo">≡</div><div><div class="t">Shelvo</div><div class="s">让书签整理更简单</div></div></div>
+      <div class="tabs"><div class="tab">AI 设置</div><div class="tab">备份与恢复</div><div class="tab on">系统日志</div></div>
+      <div class="page">
+        <div class="plainhead">
+          <div class="search" style="flex:1">🔍 搜索</div>
+          <div class="sel">全部级别</div>
+          <div class="clear">清空</div>
+        </div>
+        <div class="plainlist">
+          <div class="prow"><div class="pstripe e"></div><div class="ptext"><div class="pmsg">AI 连接测试失败：AI 请求失败：上游返回 502</div><div class="psub">22:20:24 · 错误</div></div></div>
+          <div class="prow"><div class="pstripe"></div><div class="ptext"><div class="pmsg">WebDAV 连接测试成功，延迟 962ms</div><div class="psub">22:20:15 · 信息</div></div></div>
+          <div class="prow"><div class="pstripe e"></div><div class="ptext"><div class="pmsg">云端同步失败：WebDAV 返回 507，云端空间不足</div><div class="psub">22:09:03 · 错误</div></div></div>
+          <div class="prow"><div class="pstripe"></div><div class="ptext"><div class="pmsg">云端同步完成，上传 2 项，下载 0 项</div><div class="psub">21:49:12 · 信息</div></div></div>
+          <div class="prow"><div class="pstripe w"></div><div class="ptext"><div class="pmsg">书签箱有待审批建议，3 条超过 30 分钟未处理</div><div class="psub">21:20:44 · 警告</div></div></div>
+          <div class="prow"><div class="pstripe"></div><div class="ptext"><div class="pmsg">创建了新的备份快照：backup_1783856065066.json</div><div class="psub">20:34:25 · 信息</div></div></div>
+          <div class="prow"><div class="pstripe e"></div><div class="ptext"><div class="pmsg">AI 连接测试失败：未配置 API Key</div><div class="psub">19:41:02 · 错误</div></div></div>
+          <div class="prow"><div class="pstripe"></div><div class="ptext"><div class="pmsg">引擎已启动，书签快照 132 条</div><div class="psub">18:12:30 · 信息</div></div></div>
+          <div class="prow"><div class="pstripe"></div><div class="ptext"><div class="pmsg">云端同步完成，上传 0 项，下载 4 项</div><div class="psub">17:34:17 · 信息</div></div></div>
+          <div class="prow"><div class="pstripe e"></div><div class="ptext"><div class="pmsg">自动整理失败：AI 返回内容无法解析为建议</div><div class="psub">16:02:08 · 错误</div></div></div>
+          <div class="pfoot">保留 14 天 · 上限 100 条 · 已显示 10 / 12 条</div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>要点：</b>头部压到只剩一行工具栏，标题交给 tab 本身；列表去掉卡片边框，只留行间细线，视觉噪音最低。桌面端就是一张普通长列表，不需要额外适配。</p>
+  </article>
+
+  <!-- 5 主从详情 -->
+  <article class="col">
+    <h2>风格 5 · 主从详情</h2>
+    <div class="meta"><i class="hot">单条 56px</i><i class="hot">一屏 9 条</i><i>头部 108px</i></div>
+    <div class="phone">
+      <div class="appbar"><div class="logo">≡</div><div><div class="t">Shelvo</div><div class="s">让书签整理更简单</div></div></div>
+      <div class="tabs"><div class="tab">AI 设置</div><div class="tab">备份与恢复</div><div class="tab on">系统日志</div></div>
+      <div class="page">
+        <div class="card">
+          <div class="cardhead">
+            <div><div class="cardtitle">系统日志</div><div class="cardsub">12 条 · 5 错误</div></div>
+            <div class="clear">清空</div>
+          </div>
+          <div class="searchrow"><div class="search">🔍 搜索日志内容…</div><div class="sel">全部</div></div>
+          <div style="margin-top:10px">
+            <div class="mrow on"><div class="mt">22:20</div><div class="mm">AI 连接测试失败：AI 请求失败：上游返回 502</div></div>
+            <div class="mrow"><div class="mt">22:20</div><div class="mm">WebDAV 连接测试成功，延迟 962ms</div></div>
+            <div class="mrow"><div class="mt">22:09</div><div class="mm">云端同步失败：WebDAV 返回 507，云端空间不足</div></div>
+            <div class="mrow"><div class="mt">21:49</div><div class="mm">云端同步完成，上传 2 项，下载 0 项</div></div>
+            <div class="mrow"><div class="mt">21:20</div><div class="mm">书签箱有待审批建议，3 条超过 30 分钟未处理</div></div>
+            <div class="mrow"><div class="mt">20:34</div><div class="mm">创建了新的备份快照：backup_1783856065066.json</div></div>
+            <div class="mrow"><div class="mt">19:41</div><div class="mm">AI 连接测试失败：未配置 API Key</div></div>
+            <div class="mrow"><div class="mt">18:12</div><div class="mm">引擎已启动，书签快照 132 条</div></div>
+          </div>
+        </div>
+        <div class="detail" style="margin-top:12px">
+          <div class="back">‹ 返回列表</div>
+          <div class="dtitle">AI 连接测试失败：AI 请求失败：上游返回 502</div>
+          <div class="dmeta"><span class="lvtag e">ERROR</span><span>2026-11-16 22:20:24</span></div>
+          <div class="dbody">POST https://api.example.com/v1/chat/completions → 502 Bad Gateway<br>供应商：自定义 · 模型：glm-4.6<br>耗时 1.24s · 重试 0 次</div>
+          <div class="dact"><div class="dbtn">复制详情</div><div class="dbtn p">去 AI 设置</div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>要点：</b>列表只留「时间 + 两行摘要」，完整消息、状态码、供应商、复制与跳转都放进详情。手机端详情是全屏视图，桌面端则变成左右两栏。</p>
+  </article>
+
+</div>
+</body>
+</html>

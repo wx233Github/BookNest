@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>同步中心 · 状态反馈 方案 A / 方案 C</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --primary:#3a67e4; --primary-soft:#e8efff;
+    --fg:#0f172a; --muted:#5a6474; --muted-bg:#f1f5f9;
+    --border:#e2e8f0; --card:#fff; --destructive:#ef4444;
+    --success:hsl(142 70% 45%); --warning:hsl(38 92% 50%);
+    --bg:#f4f7fb;
+  }
+  body {
+    font-family:-apple-system,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;
+    background:#e7eaf2; color:var(--fg); padding:30px 16px 60px;
+  }
+  .page-title { text-align:center; font-size:20px; font-weight:800; margin-bottom:6px; }
+  .page-sub { text-align:center; font-size:13px; color:#5b6472; margin-bottom:26px; line-height:1.65; }
+  .page-sub b { color:#111827; }
+
+  .plans { display:flex; gap:28px; justify-content:center; flex-wrap:wrap; align-items:flex-start; }
+  .plan { width:390px; max-width:100%; }
+  .plan-label { text-align:center; margin-bottom:10px; }
+  .plan-label b { font-size:15px; }
+  .plan-label span { display:block; font-size:12px; color:#5b6472; margin-top:3px; line-height:1.6; }
+
+  .phone {
+    position:relative; background:var(--bg); border-radius:26px; padding:14px 14px 18px;
+    box-shadow:0 10px 30px rgba(30,40,80,.15);
+  }
+  /* 方案 C 的浮层要压在内容之上，底部留出浮层高度，避免看起来像页面的一部分 */
+  .phone--overlay { padding-bottom:78px; }
+  /* 顶部 app 头与 tab 栏（与真机一致，只做上下文） */
+  .app-head { display:flex; align-items:center; gap:10px; padding:4px 4px 12px; }
+  .app-logo { width:38px; height:38px; border-radius:12px; background:#1b2a4a; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .app-logo svg { width:20px; height:20px; }
+  .app-name { font-size:17px; font-weight:800; }
+  .app-slogan { font-size:11px; color:var(--muted); margin-top:1px; }
+  .tabs { display:flex; gap:8px; padding:0 0 14px; overflow:hidden; }
+  .tab {
+    display:inline-flex; align-items:center; gap:6px; padding:8px 13px; flex-shrink:0;
+    border-radius:999px; font-size:14px; color:var(--muted); white-space:nowrap;
+  }
+  .tab.active { background:#fff; font-weight:700; color:#111827; box-shadow:0 2px 6px rgba(30,40,80,.09); }
+  .tab svg { width:15px; height:15px; }
+
+  .card { background:var(--card); border-radius:18px; padding:16px; box-shadow:0 1px 4px rgba(30,40,80,.05); }
+  .sc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .sc-title { font-size:16px; font-weight:700; }
+  .sc-sub { font-size:13.5px; color:var(--muted); margin-top:5px; }
+  .check { color:var(--success); font-size:19px; font-weight:700; line-height:1; }
+
+  .stats { display:grid; grid-template-columns:1fr 1fr; margin-top:14px; border-radius:12px; background:#f4f6fa; }
+  .stat { padding:12px 16px; }
+  .stat + .stat { border-left:1px solid var(--border); }
+  .stat b { font-size:20px; font-weight:600; display:block; }
+  .stat b.blue { color:var(--primary); }
+  .stat span { font-size:12px; color:var(--muted); display:block; margin-top:4px; }
+
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    border-radius:10px; font-size:14px; font-weight:600; border:none; cursor:pointer;
+    padding:0 16px; height:44px; width:100%;
+    transition:background .18s, color .18s, border-color .18s;
+  }
+  .btn svg { width:16px; height:16px; flex-shrink:0; }
+  .btn-outline { background:#fff; border:1px solid var(--border); color:var(--fg); }
+  .btn-outline.is-busy { color:var(--muted); }
+  .btn-outline.is-ok { background:hsl(142 70% 45% / .09); border-color:hsl(142 70% 45% / .35); color:hsl(142 60% 30%); }
+  .btn-outline.is-fail { background:hsl(0 84.2% 60.2% / .08); border-color:hsl(0 84.2% 60.2% / .35); color:#c02626; }
+  .spinner { width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .hint { font-size:12px; line-height:1.6; margin-top:8px; }
+  .hint.fail { color:#c02626; }
+
+  .guard { display:flex; align-items:flex-start; gap:8px; margin-top:14px; border-radius:12px; background:#f4f6fa; padding:10px 12px; }
+  .guard svg { width:16px; height:16px; color:var(--success); flex-shrink:0; margin-top:1px; }
+  .guard b { font-size:13px; font-weight:600; display:block; }
+  .guard span { font-size:12px; color:var(--muted); display:block; margin-top:3px; }
+
+  .more { display:flex; align-items:center; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); font-size:13.5px; font-weight:600; color:var(--muted); }
+  .more svg { width:16px; height:16px; }
+
+  /* ===== 全局 toast（方案 C） ===== */
+  .toast-wrap { position:absolute; left:0; right:0; bottom:16px; display:flex; justify-content:center; padding:0 20px; }
+  .toast {
+    display:flex; align-items:center; gap:8px; width:100%;
+    background:#1c2434; color:#fff; border-radius:12px; padding:11px 14px;
+    box-shadow:0 10px 26px rgba(15,23,42,.32); font-size:13px; font-weight:600;
+  }
+  .toast svg { width:15px; height:15px; flex-shrink:0; }
+  .toast.ok svg { color:#4ade80; }
+  .toast.fail { background:#2b1416; }
+  .toast.fail svg { color:#f87171; }
+  .toast .t-sub { display:block; font-size:12px; font-weight:400; color:rgba(255,255,255,.62); margin-top:2px; }
+  .toast .t-body { min-width:0; }
+
+  /* ===== 三态对照 ===== */
+  .states { margin-top:14px; background:#fff; border-radius:16px; padding:14px; box-shadow:0 1px 4px rgba(30,40,80,.05); }
+  .states-title { font-size:12px; font-weight:700; color:#374151; margin-bottom:10px; }
+  .state-row { display:flex; align-items:center; gap:10px; }
+  .state-row + .state-row { margin-top:9px; padding-top:9px; border-top:1px dashed var(--border); }
+  .state-tag { width:44px; flex-shrink:0; font-size:12px; color:var(--muted); }
+  .state-demo { flex:1; min-width:0; }
+  .state-demo .btn { height:38px; font-size:13px; }
+  .state-demo .toast { font-size:12px; padding:9px 12px; }
+
+  .note {
+    margin-top:16px; font-size:12px; color:#3f4756; line-height:1.75;
+    background:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 1px 4px rgba(30,40,80,.05);
+  }
+  .note b { color:#111827; }
+  .note code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; background:#f1f3f9; padding:1px 4px; border-radius:4px; }
+</style>
+</head>
+<body>
+<div class="page-title">同步中心 · 状态反馈两个方案</div>
+<div class="page-sub">
+  同一个页面、同一份数据，差异只在 <b>「检查同步状态」的结果说在哪里</b>；<br>
+  按钮、统计、同步保护块三处完全一致，方便直接对比
+</div>
+
+<div class="plans">
+
+  <!-- ================= 方案 A ================= -->
+  <div class="plan">
+    <div class="plan-label">
+      <b>方案 A · 状态并入按钮</b>
+      <span>按钮文案与图标随状态变化，页面上不再新增一行；成功 4 秒后复原，失败常驻可重试</span>
+    </div>
+    <div class="phone">
+      <div class="app-head">
+        <div class="app-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h5"/></svg></div>
+        <div><div class="app-name">Shelvo</div><div class="app-slogan">让书签整理更简单</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>同步中心</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 10h-1.3A6.5 6.5 0 0 0 5 12a6.5 6.5 0 0 0 11.7 4H18a4 4 0 0 0 0-8Z"/></svg>云端同步设置</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg>AI 设置</div>
+      </div>
+
+      <div class="card">
+        <div class="sc-head">
+          <div>
+            <div class="sc-title">同步正常</div>
+            <div class="sc-sub">本地与云端没有差异</div>
+          </div>
+          <span class="check">✓</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b class="blue">132</b><span>本地书签</span></div>
+          <div class="stat"><b>151</b><span>云端书签</span></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <!-- 成功态：文案与图标一起变，4 秒后回落到「检查同步状态」 -->
+          <button class="btn btn-outline is-ok">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            同步状态已刷新
+          </button>
+        </div>
+
+        <div class="guard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <div><b>同步保护已开启</b><span>同步前自动创建云端备份。</span></div>
+        </div>
+
+        <div class="more">更多同步操作
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="states">
+      <div class="states-title">按钮三态</div>
+      <div class="state-row">
+        <span class="state-tag">检查中</span>
+        <div class="state-demo">
+          <button class="btn btn-outline is-busy"><span class="spinner"></span>正在检查同步状态…</button>
+        </div>
+      </div>
+      <div class="state-row">
+        <span class="state-tag">成功</span>
+        <div class="state-demo">
+          <button class="btn btn-outline is-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>同步状态已刷新</button>
+        </div>
+      </div>
+      <div class="state-row">
+        <span class="state-tag">失败</span>
+        <div class="state-demo">
+          <button class="btn btn-outline is-fail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16v.01"/></svg>检查失败 · 点此重试</button>
+          <div class="hint fail">检查同步状态失败，详细信息见系统日志。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>为什么这样改：</b>「检查同步状态」是一次性动作，结果天然属于按钮本身。把文案写进按钮，读到的是「我点了什么 → 结果如何」这一条线，不再出现按钮和下方一行绿字的割裂。失败态额外给一行小字，是因为错误需要解释，不能只靠红色。<br>
+      <b>代价：</b>按钮宽度不变，最长文案「正在检查同步状态…」在 390px 下刚好不换行。
+    </div>
+  </div>
+
+  <!-- ================= 方案 C ================= -->
+  <div class="plan">
+    <div class="plan-label">
+      <b>方案 C · 全局 toast</b>
+      <span>按钮保持原样，结果以浮层提示出现，约 3 秒自动消失；失败态带说明行</span>
+    </div>
+    <div class="phone phone--overlay">
+      <div class="app-head">
+        <div class="app-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 6h14M5 12h9M5 18h5"/></svg></div>
+        <div><div class="app-name">Shelvo</div><div class="app-slogan">让书签整理更简单</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>同步中心</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 10h-1.3A6.5 6.5 0 0 0 5 12a6.5 6.5 0 0 0 11.7 4H18a4 4 0 0 0 0-8Z"/></svg>云端同步设置</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg>AI 设置</div>
+      </div>
+
+      <div class="card">
+        <div class="sc-head">
+          <div>
+            <div class="sc-title">同步正常</div>
+            <div class="sc-sub">本地与云端没有差异</div>
+          </div>
+          <span class="check">✓</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b class="blue">132</b><span>本地书签</span></div>
+          <div class="stat"><b>151</b><span>云端书签</span></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <!-- 按钮保持原文案，不承载结果 -->
+          <button class="btn btn-outline">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+            检查同步状态
+          </button>
+        </div>
+
+        <div class="guard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <div><b>同步保护已开启</b><span>同步前自动创建云端备份。</span></div>
+        </div>
+
+        <div class="more">更多同步操作
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </div>
+
+      <!-- 浮层提示：贴在屏幕底部，3 秒后淡出 -->
+      <div class="toast-wrap">
+        <div class="toast ok">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          <span class="t-body">同步状态已刷新</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="states">
+      <div class="states-title">浮层三态</div>
+      <div class="state-row">
+        <span class="state-tag">检查中</span>
+        <div class="state-demo">
+          <div class="toast"><span class="spinner" style="width:13px;height:13px;border-color:rgba(255,255,255,.85);border-top-color:transparent;"></span><span class="t-body">正在检查同步状态…</span></div>
+        </div>
+      </div>
+      <div class="state-row">
+        <span class="state-tag">成功</span>
+        <div class="state-demo">
+          <div class="toast ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span class="t-body">同步状态已刷新</span></div>
+        </div>
+      </div>
+      <div class="state-row">
+        <span class="state-tag">失败</span>
+        <div class="state-demo">
+          <div class="toast fail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16v.01"/></svg><span class="t-body">检查同步状态失败<span class="t-sub">详细信息见系统日志</span></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>为什么值得考虑：</b>toast 是这套页面里唯一能承载「操作结果」又不占版面位置的地方，一次接入后，备份创建、恢复、删除、清空日志都能复用同一条通道，页面里就不必每处都留一行反馈。<br>
+      <b>代价：</b>需要新增一层全局提示容器与队列；toast 浮在内容之上，真机上会盖住页面底部（滚到底时的操作区尤其明显），所以失败态必须常驻或可点开日志，不能 3 秒就消失。
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
