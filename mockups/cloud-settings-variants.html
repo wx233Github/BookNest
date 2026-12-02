@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云端同步设置 · 三版结构对比</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--muted-foreground:215.4 16.3% 46.9%;--border:214.3 32% 91%;--input:214.3 32% 91%;--bg:210 40% 97%;--warning:38 92% 50%;--fg:222 47% 11%;}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef5;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 16px 36px}
+.lead{max-width:1216px;margin:0 auto 20px}
+.lead h1{font-size:17px;font-weight:800;margin:0 0 8px}
+.lead p{margin:0;font-size:12.5px;line-height:1.7;color:#475569}
+.lead b{color:hsl(var(--fg))}
+.wrap{display:flex;gap:18px;align-items:flex-start;justify-content:center;flex-wrap:wrap;max-width:1216px;margin:0 auto}
+.col{width:390px;flex:none}
+.cap{font-size:13px;font-weight:800;color:#475569;margin:0 0 8px 2px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:11.5px;margin-top:3px;line-height:1.6}
+/* 手机框：内部滚动，吸底/吸顶按钮才有意义 */
+.phone{position:relative;display:flex;flex-direction:column;width:100%;height:780px;background:hsl(var(--bg));border-radius:20px;border:1px solid #d5dee9;box-shadow:0 2px 10px rgba(30,40,80,.06);overflow:hidden}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px}
+.footer{flex:none;padding:10px 12px 12px;background:#fff;border-top:1px solid hsl(var(--border));box-shadow:0 -2px 8px rgba(30,40,80,.04)}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 3px rgba(30,40,80,.07)}
+.card+.card{margin-top:12px}
+.title{font-size:16px;font-weight:800;margin:0 0 14px}
+.sect{border-top:1px solid hsl(var(--border));margin-top:15px;padding-top:14px}
+.sect h3{font-size:11.5px;font-weight:800;color:hsl(var(--muted-foreground));margin:0 0 10px;letter-spacing:.05em}
+.sect.first{border-top:none;margin-top:0;padding-top:0}
+.f{display:block;margin-top:12px}
+.f:first-child{margin-top:0}
+.lb{font-size:12px;font-weight:600;color:hsl(var(--muted-foreground));display:block;margin-bottom:6px}
+.in,.sel{display:flex;align-items:center;height:36px;width:100%;border:1px solid hsl(var(--input));background:hsl(var(--bg));border-radius:6px;padding:0 11px;font-size:13.5px}
+.in .val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dots{letter-spacing:2px;font-size:14px}
+.hint{font-size:11.5px;color:hsl(var(--muted-foreground));margin:6px 0 0;line-height:1.55}
+.sel{justify-content:space-between;gap:8px}
+.sel .chev{color:hsl(var(--muted-foreground));font-size:11px;flex:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{width:36px;height:20px;border-radius:999px;background:hsl(var(--muted));position:relative;flex:none}
+.sw.on{background:hsl(var(--primary))}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.25)}
+.sw.on::after{transform:translateX(16px)}
+.swrow{display:flex;align-items:flex-start;gap:12px;padding:10px 0}
+.swrow+.swrow{border-top:1px solid hsl(var(--border)/.65)}
+.st{font-size:13.5px;font-weight:600;line-height:1.35}
+.sd{font-size:11.5px;color:hsl(var(--muted-foreground));line-height:1.55;margin-top:3px}
+.sub{margin:6px 0 2px 48px;padding:8px 0 2px 12px;border-left:2px solid hsl(var(--border))}
+.subtitle{font-size:11px;font-weight:800;color:hsl(var(--warning));letter-spacing:.03em;margin:0 0 8px}
+.off{opacity:.55}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;border-radius:8px;font-size:13px;font-weight:700;border:none;cursor:pointer;padding:0 14px}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.btn.outline{background:#fff;border:1px solid hsl(var(--border));color:#334155}
+.btn.muted{background:hsl(var(--muted)/.6);color:hsl(var(--muted-foreground));border:1px solid hsl(var(--border))}
+.btn.block{width:100%;height:38px}
+.enc{border:1px solid hsl(var(--border));border-radius:12px;padding:13px;margin-top:4px}
+.encrow{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.enct{font-size:13.5px;font-weight:600}
+.encd{font-size:11.5px;color:hsl(var(--muted-foreground));line-height:1.55;margin-top:3px}
+.topbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 12px;background:#fff;border-bottom:1px solid hsl(var(--border))}
+
+.topbar span{font-size:13.5px;font-weight:800}
+.fold{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid hsl(var(--border)/.65);padding:13px 0;cursor:pointer}
+.foldt{font-size:13.5px;font-weight:600}
+.folds{font-size:11.5px;color:hsl(var(--muted-foreground));margin-top:3px;line-height:1.5}
+.fold .chev{color:hsl(var(--muted-foreground));font-size:15px;flex:none}
+.note{font-size:11.5px;color:#94a3b8;margin:9px 2px 0;line-height:1.65}
+svg.i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:860px){.col{width:100%;max-width:410px;margin:0 auto}.phone{height:740px}}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>云端同步设置 · 三版结构对比</h1>
+  <p>三版都修掉同样三件事：<b>开关行改整行</b>（不再和输入框挤两列，消除 30px 错位）、<b>父开关关闭时子项置灰并标出原因</b>（延迟/只提示不再假装可编辑）、<b>「启用加密」文字区留出开关位置</b>（不再压字）。差别只在结构：怎么分组、保存按钮放哪。框内可滚动，按钮是真实固定行为。</p>
+</div>
+
+<div class="wrap">
+
+  <!-- ================= 1 ================= -->
+  <div class="col">
+    <p class="cap">1 · 分区式长卡<small>一张卡，分区标题+分隔线切四段；开关全整行；保存吸底</small></p>
+    <div class="phone">
+      <div class="scroll">
+      <div class="card">
+        <h2 class="title">云端同步设置</h2>
+
+        <div class="sect first">
+          <h3>连接</h3>
+          <div class="swrow"><div class="sw on"></div><div><div class="st">启用云同步</div><div class="sd">关闭后仅保留本地整理与备份能力。</div></div></div>
+          <div class="f" style="margin-top:10px"><span class="lb">同步地址 (WebDAV)</span><div class="in"><span class="val">https://dav.jianguoyun.com/dav/测试</span></div><p class="hint">建议填写完整的 WebDAV 根目录地址。</p></div>
+          <div class="f"><span class="lb">用户名</span><div class="in"><span class="val">424199603@qq.com</span></div></div>
+          <div class="f"><span class="lb">密码</span><div class="in"><span class="val dots">•••••••••••••••</span></div></div>
+          <div class="f"><span class="lb">认证方式</span><div class="sel"><span>基础认证 (Basic)</span><span class="chev">▾</span></div></div>
+          <div class="f"><button class="btn outline block"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>测试连接</button><p class="hint">测的是当前填写的值，不需要先保存。</p></div>
+        </div>
+
+        <div class="sect">
+          <h3>自动同步</h3>
+          <div class="swrow"><div class="sw"></div><div><div class="st">基于时间的同步</div><div class="sd">开启后会按设定间隔定期运行同步。</div></div></div>
+          <div class="swrow"><div class="sw on"></div><div><div class="st">启动时同步</div><div class="sd">浏览器启动后按当前同步策略执行一次同步。</div></div></div>
+          <div class="swrow"><div class="sw"></div><div><div class="st">变更时同步</div><div class="sd">本地书签变更后，自动按当前同步策略同步一次。</div></div></div>
+          <div class="sub">
+            <p class="subtitle">以下两项依赖「变更时同步」</p>
+            <div class="f off"><span class="lb">变更同步延迟（秒）</span><div class="in"><span class="val">10</span></div></div>
+            <div class="f off"><span class="lb">只提示不同步</span><div class="sd">自动触发只检查差异并提示待同步项，不落盘。</div></div>
+          </div>
+          <div class="f"><span class="lb">同步策略</span><div class="sel"><span>合并本地与云端更改（推荐）</span><span class="chev">▾</span></div><p class="hint">手动、启动时、变更时同步都按这个策略执行。</p></div>
+          <div class="f grid2">
+            <div><span class="lb">同步间隔（分钟）</span><div class="in off"><span class="val">60</span></div></div>
+            <div><span class="lb">备份保留上限</span><div class="in"><span class="val">10</span></div></div>
+          </div>
+        </div>
+
+        <div class="sect">
+          <h3>安全</h3>
+          <div class="swrow"><div class="sw on"></div><div><div class="st">同步安全保护</div><div class="sd">单次要删除或新增超过 20% 时暂停，等你手动确认，避免误删。</div></div></div>
+        </div>
+
+        <div class="sect">
+          <h3>加密</h3>
+          <div class="encrow" style="margin-top:4px"><div><div class="enct">启用加密</div><div class="encd">云端数据将以 AES-256-GCM 加密后存储。</div></div><div class="sw"></div></div>
+        </div>
+      </div>
+      </div>
+      <div class="footer"><button class="btn muted block">保存设置</button></div>
+    </div>
+    <p class="note">滚动时保存按钮一直贴在框底，改完立刻可点。</p>
+  </div>
+
+  <!-- ================= 2 ================= -->
+  <div class="col">
+    <p class="cap">2 · 折叠分组<small>只展开「连接」，其余折叠成一行小结 + 当前值</small></p>
+    <div class="phone">
+      <div class="scroll">
+      <div class="card">
+        <h2 class="title">云端同步设置</h2>
+
+        <div class="swrow" style="padding-top:0"><div class="sw on"></div><div><div class="st">启用云同步</div><div class="sd">关闭后仅保留本地整理与备份能力。</div></div></div>
+
+        <div class="sect">
+          <h3>连接</h3>
+          <div class="f"><span class="lb">同步地址 (WebDAV)</span><div class="in"><span class="val">https://dav.jianguoyun.com/dav/测试</span></div></div>
+          <div class="f"><span class="lb">用户名</span><div class="in"><span class="val">424199603@qq.com</span></div></div>
+          <div class="f"><span class="lb">密码</span><div class="in"><span class="val dots">•••••••••••••••</span></div></div>
+          <div class="f"><span class="lb">认证方式</span><div class="sel"><span>基础认证 (Basic)</span><span class="chev">▾</span></div></div>
+          <div class="f"><button class="btn outline block"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>测试连接</button><p class="hint">测的是当前填写的值，不需要先保存。</p></div>
+        </div>
+
+        <div class="sect">
+          <div class="fold"><div><div class="foldt">自动同步</div><div class="folds">定时关闭 · 启动时同步 · 变更时不同步</div></div><span class="chev">▸</span></div>
+          <div class="fold"><div><div class="foldt">策略与间隔</div><div class="folds">合并同步 · 每 60 分钟</div></div><span class="chev">▸</span></div>
+          <div class="fold"><div><div class="foldt">安全</div><div class="folds">安全保护已开启 · 备份保留 10 份</div></div><span class="chev">▸</span></div>
+          <div class="fold"><div><div class="foldt">加密</div><div class="folds">未开启</div></div><span class="chev">▸</span></div>
+        </div>
+      </div>
+      </div>
+      <div class="footer"><button class="btn muted block">保存设置</button></div>
+    </div>
+    <p class="note">不展开也知道当前状态；代价是改自动化设置要多点一次。</p>
+  </div>
+
+  <!-- ================= 3 ================= -->
+  <div class="col">
+    <p class="cap">3 · 拆两张卡 + 顶部保存<small>连接 / 自动化分开，保存按钮吸顶</small></p>
+    <div class="phone">
+      <div class="topbar"><span>云端同步设置</span><button class="btn primary" style="height:32px">保存设置</button></div>
+      <div class="scroll">
+        <div class="card">
+          <h3 style="font-size:11.5px;font-weight:800;color:hsl(var(--muted-foreground));margin:0 0 10px;letter-spacing:.05em">云端连接</h3>
+          <div class="swrow" style="padding-top:0"><div class="sw on"></div><div><div class="st">启用云同步</div><div class="sd">关闭后仅保留本地整理与备份能力。</div></div></div>
+          <div class="f"><span class="lb">同步地址 (WebDAV)</span><div class="in"><span class="val">https://dav.jianguoyun.com/dav/测试</span></div><p class="hint">建议填写完整的 WebDAV 根目录地址。</p></div>
+          <div class="f"><span class="lb">用户名</span><div class="in"><span class="val">424199603@qq.com</span></div></div>
+          <div class="f"><span class="lb">密码</span><div class="in"><span class="val dots">•••••••••••••••</span></div></div>
+          <div class="f"><span class="lb">认证方式</span><div class="sel"><span>基础认证 (Basic)</span><span class="chev">▾</span></div></div>
+          <div class="encrow" style="margin-top:14px;padding-top:13px;border-top:1px solid hsl(var(--border))"><div><div class="enct">启用加密</div><div class="encd">云端数据将以 AES-256-GCM 加密后存储。</div></div><div class="sw"></div></div>
+          <div class="f"><button class="btn outline block"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>测试连接</button><p class="hint">测的是当前填写的值，不需要先保存。</p></div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size:11.5px;font-weight:800;color:hsl(var(--muted-foreground));margin:0 0 10px;letter-spacing:.05em">自动同步</h3>
+          <div class="swrow" style="padding-top:0"><div class="sw"></div><div><div class="st">基于时间的同步</div><div class="sd">按设定间隔定期运行。</div></div></div>
+          <div class="swrow"><div class="sw on"></div><div><div class="st">启动时同步</div><div class="sd">浏览器启动后执行一次同步。</div></div></div>
+          <div class="swrow"><div class="sw"></div><div><div class="st">变更时同步</div><div class="sd">本地书签变更后自动同步一次。</div></div></div>
+          <div class="sub">
+            <p class="subtitle">以下两项依赖「变更时同步」</p>
+            <div class="f off"><span class="lb">变更同步延迟（秒）</span><div class="in"><span class="val">10</span></div></div>
+            <div class="f off"><span class="lb">只提示不同步</span></div>
+          </div>
+          <div class="f"><span class="lb">同步策略</span><div class="sel"><span>合并本地与云端更改（推荐）</span><span class="chev">▾</span></div></div>
+          <div class="f grid2">
+            <div><span class="lb">同步间隔（分钟）</span><div class="in off"><span class="val">60</span></div></div>
+            <div><span class="lb">备份保留上限</span><div class="in"><span class="val">10</span></div></div>
+          </div>
+          <div class="swrow" style="margin-top:6px"><div class="sw on"></div><div><div class="st">同步安全保护</div><div class="sd">单次要删除或新增超过 20% 时暂停确认。</div></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">「连接」和「自动化」彻底分开；保存按钮常驻顶部。</p>
+  </div>
+
+</div>
+</body></html>
