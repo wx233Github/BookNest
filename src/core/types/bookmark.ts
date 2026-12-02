@@ -1,6 +1,12 @@
 import type { Platform } from './platform';
 
-export type BookmarkRoot = 'toolbar' | 'other' | 'mobile';
+/**
+ * 参与同步的书签根。
+ *
+ * 'menu' 只有 Firefox 有（书签菜单），Chrome 系没有等价根，写入时回退到其他根；
+ * 单列一桶是为了不和「其他书签」混成同一棵树——两棵真实根合并会互相覆盖、同路径条目被去重丢掉。
+ */
+export type BookmarkRoot = 'toolbar' | 'other' | 'mobile' | 'menu';
 
 export interface BookmarkBindingState {
   version: number;

@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   LAST_BACKUP: 'lastBackup',
   BACKUP_METADATA_LIST: 'backupMetadataList',
   LOCAL_BOOKMARKS: 'localBookmarks',
+  SYNC_BASELINE: 'syncBaseline',
   DEVICE_ID: 'deviceId',
   LOGS: 'logs',
   SUGGESTIONS: 'suggestions',

@@ -5,9 +5,17 @@ export type CompareStatus = 'in_sync' | 'remote_ahead' | 'local_ahead' | 'confli
 
 export interface CompareResult {
   status: CompareStatus;
+  /** 本地节点总数（含文件夹） */
   localCount: number;
+  /** 云端节点总数（含文件夹） */
   remoteCount: number;
+  /** 本地纯书签数（不含文件夹），用于展示口径与本地统计一致 */
+  localBookmarkCount?: number;
+  /** 云端纯书签数（不含文件夹），用于展示口径与本地统计一致 */
+  remoteBookmarkCount?: number;
   differences: DiffItem[];
+  /** 本次比对顺带读到的云端 manifest，供展示层复用，避免再发一次 WebDAV 请求 */
+  remoteManifest?: SyncManifest | null;
 }
 
 export type DiffType = 'added' | 'modified' | 'deleted';
@@ -18,6 +26,8 @@ export interface DiffItem {
   localVersion?: Bookmark;
   remoteVersion?: Bookmark;
   summary?: string;
+  /** 该差异是「本地删除了、云端仍保留」的条目（基于上次同步基线判断） */
+  deletedLocally?: boolean;
 }
 
 export type ConflictType = 'both_modified' | 'deleted_remote' | 'deleted_local' | 'moved_different_folder' | 'folder_modified';
@@ -63,11 +73,21 @@ export interface SyncProgress {
   total: number;
 }
 
+/** 本次同步真实做了什么：日志要能说清新增/更新/删除，而不是只报总数 */
+export interface SyncChangeSummary {
+  added: number;
+  modified: number;
+  deleted: number;
+}
+
 export interface SyncResult {
   success: boolean;
   pushed: number;
   pulled: number;
   conflicts: SyncConflict[];
+  summary?: SyncChangeSummary;
+  /** 本次写入后的纯书签总数（不含文件夹）：同步成功即两端一致，界面用它替代可能过期的快照计数 */
+  bookmarkCount?: number;
   errors?: string[];
   progress?: SyncProgress;
 }

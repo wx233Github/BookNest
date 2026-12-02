@@ -3,6 +3,7 @@ import type { BackupConfig, SettingsData } from '../types/settings';
 import type { AutoOrganizeRecentFolder, AutoOrganizeSuggestion } from '../types/auto-organize';
 import type { ActionableSuggestion } from '../types/suggestion';
 import type { TaskResultsState } from '../types/task-results';
+import type { ExtensionLogMeta } from '@/lib/logs';
 import { STORAGE_KEYS } from '../../platforms/shared/storage-keys';
 import {
   createEmptyTaskResults,
@@ -13,7 +14,7 @@ import {
 } from '../../platforms/shared/normalize';
 import { pruneLogs } from '../../lib/logs';
 
-type LogEntry = { id: string; at: string; message: string; level: 'info' | 'warning' | 'error' };
+type LogEntry = { id: string; at: string; message: string; level: 'info' | 'warning' | 'error'; meta?: ExtensionLogMeta };
 
 /**
  * 各浏览器存储 API 的最小差异面：读、写、清空，外加设备 id 前缀。
@@ -81,6 +82,20 @@ export class BaseStorageAdapter implements StorageAdapter {
 
   async setLocalBookmarks(bookmarks: Record<string, unknown>): Promise<void> {
     await this.driver.write({ [STORAGE_KEYS.LOCAL_BOOKMARKS]: bookmarks });
+  }
+
+  async getSyncBaseline(): Promise<Record<string, unknown> | null> {
+    const result = await this.driver.read(STORAGE_KEYS.SYNC_BASELINE);
+    return (result[STORAGE_KEYS.SYNC_BASELINE] as Record<string, unknown>) ?? null;
+  }
+
+  async setSyncBaseline(baseline: Record<string, unknown>): Promise<void> {
+    await this.driver.write({ [STORAGE_KEYS.SYNC_BASELINE]: baseline });
+  }
+
+  /** 写 null 即视为没有基线：本地书签被整体换掉后旧基线不再成立 */
+  async clearSyncBaseline(): Promise<void> {
+    await this.driver.write({ [STORAGE_KEYS.SYNC_BASELINE]: null });
   }
 
   async getDeviceId(): Promise<string> {

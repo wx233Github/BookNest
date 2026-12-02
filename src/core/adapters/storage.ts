@@ -18,6 +18,12 @@ export interface StorageAdapter {
   
   getLocalBookmarks(): Promise<Record<string, unknown> | null>;
   setLocalBookmarks(bookmarks: Record<string, unknown>): Promise<void>;
+
+  /** 上次成功同步的基线快照（用于三向合并识别删除）；可选，测试假适配器可不实现 */
+  getSyncBaseline?(): Promise<Record<string, unknown> | null>;
+  setSyncBaseline?(baseline: Record<string, unknown>): Promise<void>;
+  /** 本地书签被整体改写（清空、导入、恢复）后必须清掉旧基线，否则会被读成整批删除 */
+  clearSyncBaseline?(): Promise<void>;
   
   getDeviceId(): Promise<string>;
   
@@ -38,6 +44,6 @@ export interface StorageAdapter {
   getTaskResults(): Promise<TaskResultsState>;
   setTaskResults(results: TaskResultsState): Promise<void>;
   clearTaskResults(): Promise<void>;
-  
+
   clear(): Promise<void>;
 }

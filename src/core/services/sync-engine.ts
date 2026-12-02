@@ -1,14 +1,19 @@
 import type { Bookmark } from '../types/bookmark';
-import type { CompareResult, DiffItem, SyncResult, SyncProgress } from '../types/sync';
+import type { CompareResult, DiffItem, SyncManifest, SyncResult, SyncChangeSummary, SyncProgress } from '../types/sync';
 import type { StorageAdapter } from '../adapters/storage';
 import type { BookmarkAdapter } from '../adapters/bookmark';
 import { ManifestManager } from '../webdav/manifest';
 import { ConflictResolver } from './conflict-resolver';
 import {
   buildLocalBookmarkSnapshot,
+  canonicalizeBookmarks,
+  isLeafBookmark,
   normalizeRemoteBookmarks,
 } from './bookmark-sync-utils';
-import { applySnapshotToLocal } from './bookmark-snapshot-apply';
+import { applySnapshotToLocal, type SnapshotApplyOptions } from './bookmark-snapshot-apply';
+import { mergeWithBaseline, resolveBaselineForRemote, type SyncBaseline } from './sync-baseline';
+import { checkSyncSafety, SyncSafetyError } from './sync-safety';
+import { computeBookmarksChecksum } from './bookmark-checksum';
 
 export class SyncEngine {
   private storage: StorageAdapter;
@@ -34,39 +39,68 @@ export class SyncEngine {
     this.deviceId = await this.storage.getDeviceId();
   }
   
-  async compare(): Promise<CompareResult> {
-    const localBookmarks = await this.getLocalBookmarks();
-    const remoteBookmarks = await this.manifestManager.loadBookmarks();
+  /**
+   * 比对本地与云端。
+   *
+   * manifest 可由调用方传入：判断「云端快照是否变过」本来就先读了它，
+   * 再读一次只是白白多一个往返。local 同理，用于复用调用方已算好的本地快照。
+   */
+  async compare(options?: { manifest?: SyncManifest | null; local?: Bookmark[] }): Promise<CompareResult> {
+    const [localBookmarks, remoteBookmarks, manifest] = await Promise.all([
+      options?.local ? Promise.resolve(options.local) : this.getLocalBookmarks(),
+      this.manifestManager.loadBookmarks(),
+      options?.manifest !== undefined ? Promise.resolve(options.manifest) : this.loadRemoteManifest(),
+    ]);
+    const baseline = await this.loadBaseline().catch(() => null);
 
     if (remoteBookmarks === null) {
       return {
         status: 'remote_missing',
         localCount: localBookmarks.length,
         remoteCount: 0,
+        localBookmarkCount: localBookmarks.filter(isLeafBookmark).length,
+        remoteBookmarkCount: 0,
         differences: localBookmarks.map((bookmark) => ({
           type: 'added' as const,
           bookmark,
-          summary: this.describeDiff('added', bookmark),
+          summary: this.describeDiff(bookmark),
         })),
+        remoteManifest: manifest,
       };
     }
 
     this.assertBookmarkArray(remoteBookmarks, 'compare');
     const normalizedRemoteBookmarks = normalizeRemoteBookmarks(remoteBookmarks);
-    
-    const localIds = new Set(localBookmarks.map(b => b.id));
-    const remoteById = new Map(normalizedRemoteBookmarks.map(b => [b.id, b]));
+
+    // 同一条书签在不同来源标识不稳定：本地快照存稳定 uuid（id），云端条目可能是另一个 uuid + 本地 id（localId）。
+    // 用「id + localId」双键匹配，避免把同一书签误判成「云端独有」。
+    const keysOf = (bookmark: Bookmark): string[] => [bookmark.id, bookmark.localId].filter((value): value is string => Boolean(value));
+    const baselineKeys = new Set((baseline?.bookmarks ?? []).flatMap(keysOf));
+    const localKeys = new Set(localBookmarks.flatMap(keysOf));
+    const remoteByKey = new Map<string, Bookmark>();
+    for (const bookmark of normalizedRemoteBookmarks) {
+      for (const key of keysOf(bookmark)) remoteByKey.set(key, bookmark);
+    }
+    const findRemote = (bookmark: Bookmark): Bookmark | undefined => {
+      for (const key of keysOf(bookmark)) {
+        const hit = remoteByKey.get(key);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const remoteMatchesBaseline = (bookmark: Bookmark): boolean => keysOf(bookmark).some((key) => baselineKeys.has(key));
+    const remoteExistsLocal = (bookmark: Bookmark): boolean => keysOf(bookmark).some((key) => localKeys.has(key));
     
     const differences: DiffItem[] = [];
     
     for (const local of localBookmarks) {
-      const remote = remoteById.get(local.id);
+      const remote = findRemote(local);
       
       if (!remote) {
         differences.push({
           type: 'added',
           bookmark: local,
-          summary: this.describeDiff('added', local)
+          summary: this.describeDiff(local)
         });
       } else if (this.hasChanges(local, remote)) {
         differences.push({
@@ -80,12 +114,16 @@ export class SyncEngine {
     }
     
     for (const remote of normalizedRemoteBookmarks) {
-      if (!localIds.has(remote.id)) {
+      if (!remoteExistsLocal(remote)) {
+        const deletedLocally = remoteMatchesBaseline(remote);
         differences.push({
           type: 'deleted',
           bookmark: remote,
           remoteVersion: remote,
-          summary: this.describeDiff('deleted', remote)
+          deletedLocally,
+          summary: deletedLocally
+            ? `本地已删除，云端仍保留；${this.describePath(remote)}`
+            : this.describeDiff(remote)
         });
       }
     }
@@ -104,18 +142,44 @@ export class SyncEngine {
     
     return {
       status,
+      remoteManifest: manifest,
       localCount: localBookmarks.length,
       remoteCount: normalizedRemoteBookmarks.length,
+      localBookmarkCount: localBookmarks.filter(isLeafBookmark).length,
+      remoteBookmarkCount: normalizedRemoteBookmarks.filter(isLeafBookmark).length,
       differences
     };
   }
   
+  /** 云端 manifest（很小）：用来判断云端快照是否变过，避免每次都下载整份快照 */
+  async loadRemoteManifest(): Promise<SyncManifest | null> {
+    return this.manifestManager.loadManifest().catch(() => null);
+  }
+
+  /**
+   * 本地快照与内容指纹一次取回。
+   *
+   * 首屏既要指纹（判断能否复用上次比对）又要书签本身（万一要真比对），
+   * 分两次拿会把整棵树走两遍，在手机上这一遍就是上百毫秒。
+   */
+  async getLocalState(): Promise<{ bookmarks: Bookmark[]; checksum: string }> {
+    const bookmarks = await this.getLocalBookmarks();
+    return { bookmarks, checksum: computeBookmarksChecksum(bookmarks) };
+  }
+
+  /** 比较所在位置用父路径而不是父 id：不同设备的父文件夹 id 本来就不一样，用 id 比会误报「位置变更」 */
+  private sameParentPath(local: Bookmark, remote: Bookmark): boolean {
+    const localPath = (local.parentPath ?? []).join('\u0001');
+    const remotePath = (remote.parentPath ?? []).join('\u0001');
+    return localPath === remotePath;
+  }
+
   private hasChanges(local: Bookmark, remote: Bookmark): boolean {
     if ((local.type ?? 'bookmark') !== (remote.type ?? 'bookmark')) {
       return true;
     }
 
-    if (local.title !== remote.title || local.parentId !== remote.parentId) {
+    if (local.title !== remote.title || !this.sameParentPath(local, remote)) {
       return true;
     }
 
@@ -128,38 +192,60 @@ export class SyncEngine {
     );
   }
 
-  private describeDiff(type: 'added' | 'deleted', bookmark: Bookmark): string {
-    const noun = (bookmark.type ?? 'bookmark') === 'folder' ? '文件夹' : '书签';
-    return type === 'added' ? `新增${noun}：${bookmark.title}` : `远端缺少${noun}：${bookmark.title}`;
+  /** 位置短语：根目录 / 「EVE / 游戏」 */
+  private describePath(bookmark: Bookmark): string {
+    const path = bookmark.parentPath ?? [];
+    return path.length > 0 ? `「${path.join(' / ')}」` : '根目录';
   }
 
+  private describeDiff(bookmark: Bookmark): string {
+    return `位置：${this.describePath(bookmark)}`;
+  }
+
+  /**
+   * 把「改了什么」说成人话：带上改动前后的内容，而不是只给一个「已修改」。
+   * local 是当前本地版本，remote 是云端版本，统一表述为「云端 → 本地」的变化。
+   */
   private describeModification(local: Bookmark, remote: Bookmark): string {
     const isFolder = (local.type ?? 'bookmark') === 'folder' || (remote.type ?? 'bookmark') === 'folder';
     const changes: string[] = [];
 
     if ((local.type ?? 'bookmark') !== (remote.type ?? 'bookmark')) {
-      changes.push('节点类型变更');
+      const toFolder = (local.type ?? 'bookmark') === 'folder';
+      changes.push(toFolder ? '云端是书签，本地已改为文件夹' : '云端是文件夹，本地已改为书签');
     }
     if (local.title !== remote.title) {
-      changes.push('标题已修改');
+      const remoteTitle = remote.title || '（无名称）';
+      const localTitle = local.title || '（无名称）';
+      changes.push(`${isFolder ? '文件夹名' : '名称'}由「${remoteTitle}」改为「${localTitle}」`);
     }
-    if (local.parentId !== remote.parentId) {
-      changes.push(isFolder ? '文件夹位置已变更' : '位置已变更');
+    let moved = false;
+    if (!this.sameParentPath(local, remote)) {
+      changes.push(`移动至${this.describePath(local)}`);
+      moved = true;
     }
     if (!isFolder && local.url !== remote.url) {
-      changes.push('链接已修改');
+      changes.push('链接地址已修改');
     }
 
-    return changes.length > 0 ? changes.join(' · ') : (isFolder ? '文件夹有更新' : '书签有更新');
+    // 移动文案里已写出目的地，不再重复追加位置
+    if (moved) return changes.join('；');
+    return changes.length > 0
+      ? `${changes.join('；')}；位置：${this.describePath(local)}`
+      : `位置：${this.describePath(local)}`;
   }
   
-  async push(): Promise<SyncResult> {
+  async push(onProgress?: (progress: SyncProgress) => void): Promise<SyncResult> {
     const localBookmarks = await this.getLocalBookmarks();
+    const total = localBookmarks.length;
+    onProgress?.({ phase: 'preparing', processed: 0, total });
     const remoteBookmarks = await this.manifestManager.loadBookmarks();
 
     if (remoteBookmarks === null) {
       await this.manifestManager.saveBookmarks(localBookmarks);
-      await this.updateManifest(localBookmarks.length);
+      await this.updateManifest(localBookmarks);
+      await this.storage.setLastSyncTime(new Date().toISOString());
+      await this.saveBaseline(localBookmarks);
 
       return {
         success: true,
@@ -172,70 +258,118 @@ export class SyncEngine {
     this.assertBookmarkArray(remoteBookmarks, 'push');
     const normalizedRemoteBookmarks = normalizeRemoteBookmarks(remoteBookmarks);
     
+    // 方案 B（云端唯一规范树）：上传永远「以本地为准整体覆盖云端」，
+    // 云端旧数据里的重复文件夹/两套根不会通过合并再次进入规范树。
     const conflicts = this.detectConflicts(localBookmarks, normalizedRemoteBookmarks);
-    
-    if (conflicts.length > 0) {
-      const resolved = await this.conflictResolver.resolveAuto(conflicts);
-      
-      const merged = this.mergeBookmarks(localBookmarks, normalizedRemoteBookmarks, resolved);
-      await this.manifestManager.saveBookmarks(merged);
-      
-      await this.updateManifest(merged.length);
-      
-      return {
-        success: true,
-        pushed: localBookmarks.length,
-        pulled: 0,
-        conflicts
-      };
-    }
-    
+    // 上传是一次网络往返，没有可计数的推进：这里只报「开始上传」，
+    // 进度条由界面走不确定态动画（以前这里用空转循环假装推进，进度会先蹦到 100% 再停在半路）。
+    onProgress?.({ phase: 'processing', processed: 0, total });
     await this.manifestManager.saveBookmarks(localBookmarks);
-    await this.updateManifest(localBookmarks.length);
+    await this.updateManifest(localBookmarks);
     await this.storage.setLastSyncTime(new Date().toISOString());
-    
+    await this.saveBaseline(localBookmarks);
+
     return {
       success: true,
       pushed: localBookmarks.length,
       pulled: 0,
-      conflicts: []
+      conflicts,
+      bookmarkCount: localBookmarks.filter((bookmark) => bookmark.url).length,
     };
   }
 
-  async merge(onProgress?: (progress: SyncProgress) => void): Promise<SyncResult> {
+  async merge(onProgress?: (progress: SyncProgress) => void, options?: { enforceSafety?: boolean }): Promise<SyncResult> {
+    // 阶段口径就是真实动作：preparing=读云端快照，processing=上传/写本地，finalizing=收尾。
+    // 以前下载整份快照的那几秒里一个进度事件都没有，界面只能卡在第一个阶段上。
+    onProgress?.({ phase: 'preparing', processed: 0, total: 0 });
     const localBookmarks = await this.getLocalBookmarks();
     const remoteBookmarks = await this.manifestManager.loadBookmarks();
 
     if (remoteBookmarks === null) {
+      onProgress?.({ phase: 'processing', processed: 0, total: localBookmarks.filter((bookmark) => bookmark.url).length });
       await this.manifestManager.saveBookmarks(localBookmarks);
-      await this.updateManifest(localBookmarks.length);
+      await this.updateManifest(localBookmarks);
+      await this.saveBaseline(localBookmarks);
       return {
         success: true,
         pushed: localBookmarks.length,
         pulled: 0,
         conflicts: [],
+        summary: { added: localBookmarks.length, modified: 0, deleted: 0 },
+        bookmarkCount: localBookmarks.filter((bookmark) => bookmark.url).length,
       };
     }
 
     this.assertBookmarkArray(remoteBookmarks, 'push');
     const normalizedRemoteBookmarks = normalizeRemoteBookmarks(remoteBookmarks);
-    const conflicts = this.detectConflicts(localBookmarks, normalizedRemoteBookmarks);
-    const resolutions = await this.conflictResolver.resolveAuto(conflicts);
-    const merged = this.mergeBookmarks(localBookmarks, normalizedRemoteBookmarks, resolutions);
 
+    // 三向合并：以「上次成功同步的基线」为共同祖先，才能识别并传播删除。
+    // 没有基线（首次合并）时退回旧的两方并集，避免误删。
+    const baseline = await this.loadBaseline();
+    let merged: Bookmark[];
+    let conflicts: import('../types/sync').SyncConflict[];
+    let summary: SyncChangeSummary;
+
+    if (baseline) {
+      const outcome = mergeWithBaseline({
+        local: localBookmarks,
+        remote: normalizedRemoteBookmarks,
+        baseline: baseline.bookmarks,
+      });
+      // 安全保护必须按「云端/本地的删除与新增」总量判断：基线法会先把删除写到云端，
+      // 本地净变化可能是 0，若只看本地前后数量，误删云端就绕过了保护。
+      if (options?.enforceSafety) {
+        const check = checkSyncSafety({
+          beforeCount: baseline.bookmarks.length,
+          deletions: outcome.deletedRemotely + outcome.deletedLocally,
+          additions: outcome.added,
+        });
+        if (check.blocked) throw new SyncSafetyError(check);
+      }
+      merged = canonicalizeBookmarks(outcome.bookmarks);
+      conflicts = outcome.conflicts;
+      summary = {
+        added: outcome.added,
+        modified: outcome.modified,
+        deleted: outcome.deletedRemotely + outcome.deletedLocally,
+      };
+    } else {
+      conflicts = this.detectConflicts(localBookmarks, normalizedRemoteBookmarks);
+      const resolutions = await this.conflictResolver.resolveAuto(conflicts);
+      merged = this.mergeBookmarks(localBookmarks, normalizedRemoteBookmarks, resolutions);
+      const localIds = new Set(localBookmarks.map((bookmark) => bookmark.id));
+      summary = {
+        added: normalizedRemoteBookmarks.filter((bookmark) => !localIds.has(bookmark.id)).length,
+        modified: conflicts.length,
+        deleted: 0,
+      };
+    }
+
+    // 合并结果算出来了：先把总数告诉界面（此时还在上传，进度条仍是不确定态）
+    onProgress?.({ phase: 'preparing', processed: 0, total: merged.length });
+    // 上传合并结果也是「写入」阶段；总数用纯书签口径，和卡片上的本地/云端数字一致
+    const mergedBookmarkCount = merged.filter((bookmark) => bookmark.url).length;
+    onProgress?.({ phase: 'processing', processed: 0, total: mergedBookmarkCount });
     await this.manifestManager.saveBookmarks(merged);
-    await this.updateManifest(merged.length);
-    await this.applyToLocal(merged, onProgress);
+    await this.updateManifest(merged);
+    await this.applyToLocal(merged, onProgress, 'merge', {
+      deleteMissing: Boolean(baseline),
+      // 有基线时安全阈值已在上面按基线口径校验过，避免二次按本地净变化误判。
+      enforceSafety: Boolean(options?.enforceSafety) && !baseline,
+    });
+    await this.saveBaseline(merged);
 
     return {
       success: true,
       pushed: merged.length,
       pulled: merged.length,
       conflicts,
+      summary,
+      bookmarkCount: mergedBookmarkCount,
     };
   }
   
-  async pull(onProgress?: (progress: SyncProgress) => void): Promise<SyncResult> {
+  async pull(onProgress?: (progress: SyncProgress) => void, options?: { enforceSafety?: boolean }): Promise<SyncResult> {
     const localBookmarks = await this.getLocalBookmarks();
     const remoteBookmarks = await this.manifestManager.loadBookmarks();
 
@@ -246,30 +380,23 @@ export class SyncEngine {
     this.assertBookmarkArray(remoteBookmarks, 'pull');
     const normalizedRemoteBookmarks = normalizeRemoteBookmarks(remoteBookmarks);
     
+    // 方案 B（云端唯一规范树）：下载到本地永远是「以云端为准整体重建」，
+    // 不再把本地独有条目合并回本地结果，否则上一次错误同步留下的两套根会再次混进来。
     const conflicts = this.detectConflicts(normalizedRemoteBookmarks, localBookmarks);
-    
-    if (conflicts.length > 0) {
-      const resolved = await this.conflictResolver.resolveAuto(conflicts);
-      
-      const merged = this.mergeBookmarks(normalizedRemoteBookmarks, localBookmarks, resolved);
-      await this.applyToLocal(merged, onProgress);
-      
-      return {
-        success: true,
-        pushed: 0,
-        pulled: merged.length,
-        conflicts
-      };
-    }
-    
-    await this.applyToLocal(normalizedRemoteBookmarks, onProgress);
+    await this.applyToLocal(normalizedRemoteBookmarks, onProgress, 'mirror', { enforceSafety: options?.enforceSafety });
     await this.storage.setLastSyncTime(new Date().toISOString());
+    // 镜像重建后本地条目会被重新创建（id 可能变化），因此以「重建后的真实本地书签」作为基线，
+    // 否则下次比对会拿旧 id 对比，误判成云端独有 / 本地新增。
+    const rebuiltLocal = await this.getLocalBookmarks();
+    await this.updateManifest(rebuiltLocal);
+    await this.saveBaseline(rebuiltLocal);
     
     return {
       success: true,
       pushed: 0,
       pulled: normalizedRemoteBookmarks.length,
-      conflicts: []
+      conflicts,
+      bookmarkCount: rebuiltLocal.filter((bookmark) => bookmark.url).length,
     };
   }
   
@@ -349,21 +476,56 @@ export class SyncEngine {
   
   private async getLocalBookmarks(): Promise<Bookmark[]> {
     const tree = await this.bookmarkAdapter.getTree();
-    const snapshot = buildLocalBookmarkSnapshot(tree, await this.storage.getLocalBookmarks(), 'chrome');
-    await this.storage.setLocalBookmarks(snapshot.bindings as unknown as Record<string, unknown>);
-    return snapshot.bookmarks;
+    const storedBindings = await this.storage.getLocalBookmarks();
+    const snapshot = buildLocalBookmarkSnapshot(tree, storedBindings, 'chrome');
+    // 只读比较不写 storage：写入会触发页面的 storage 监听，进而再跑一轮远端比对（多两次 WebDAV 往返）
+    if (JSON.stringify(storedBindings) !== JSON.stringify(snapshot.bindings)) {
+      await this.storage.setLocalBookmarks(snapshot.bindings as unknown as Record<string, unknown>);
+    }
+    return canonicalizeBookmarks(snapshot.bookmarks);
   }
   
-  private async applyToLocal(bookmarks: Bookmark[], onProgress?: (progress: SyncProgress) => void): Promise<void> {
+  private async applyToLocal(
+    bookmarks: Bookmark[],
+    onProgress?: (progress: SyncProgress) => void,
+    mode: 'merge' | 'mirror' = 'merge',
+    options?: Pick<SnapshotApplyOptions, 'deleteMissing' | 'enforceSafety'>,
+  ): Promise<void> {
     await applySnapshotToLocal({
       bookmarkAdapter: this.bookmarkAdapter,
       storage: this.storage,
       bookmarks,
+      mode,
+      deleteMissing: options?.deleteMissing,
+      enforceSafety: options?.enforceSafety,
       onProgress,
     });
   }
 
-  private async updateManifest(bookmarkCount: number): Promise<void> {
+  /** 读取上次成功同步的基线；缺失、格式不对或不属于当前云端时返回 null */
+  private async loadBaseline(): Promise<SyncBaseline | null> {
+    const raw = await this.storage.getSyncBaseline?.();
+    if (!raw) return null;
+    const value = raw as unknown as SyncBaseline;
+    if (value.version !== 1 || !Array.isArray(value.bookmarks)) return null;
+    const settings = await this.storage.getSettings?.().catch(() => null);
+    return resolveBaselineForRemote(value, settings?.webdav?.baseUrl);
+  }
+
+  /** 每次成功同步后写回基线，供下次三向合并识别删除 */
+  private async saveBaseline(bookmarks: Bookmark[]): Promise<void> {
+    if (!this.storage.setSyncBaseline) return;
+    const settings = await this.storage.getSettings?.().catch(() => null);
+    const baseline: SyncBaseline = {
+      version: 1,
+      syncedAt: new Date().toISOString(),
+      baseUrl: settings?.webdav?.baseUrl?.trim() || undefined,
+      bookmarks: canonicalizeBookmarks(bookmarks),
+    };
+    await this.storage.setSyncBaseline(baseline as unknown as Record<string, unknown>);
+  }
+
+  private async updateManifest(bookmarks: Bookmark[]): Promise<void> {
     const manifest = (await this.manifestManager.loadManifest()) ?? {
       version: '1.0',
       schemaVersion: 'v2',
@@ -376,7 +538,9 @@ export class SyncEngine {
     
     manifest.lastModified = new Date().toISOString();
     manifest.schemaVersion = 'v2';
-    manifest.bookmarkCount = bookmarkCount;
+    manifest.bookmarkCount = bookmarks.length;
+    // 内容指纹：下一次比对只要发现它没变，就可以跳过整份快照的下载
+    manifest.checksum = computeBookmarksChecksum(bookmarks);
     
     const existingDeviceIndex = manifest.devices.findIndex(d => d.id === this.deviceId);
     if (existingDeviceIndex >= 0) {

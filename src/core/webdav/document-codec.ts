@@ -1,4 +1,4 @@
-import type { Bookmark } from '../types/bookmark';
+import type { Bookmark, BookmarkRoot } from '../types/bookmark';
 import type { BackupMetadata } from '../types/backup';
 import type { SyncManifest } from '../types/sync';
 
@@ -53,6 +53,8 @@ function decodeJsonContent(content: string, label: string): DecodedDocument<unkn
   };
 }
 
+const BOOKMARK_ROOTS: readonly BookmarkRoot[] = ['toolbar', 'other', 'mobile', 'menu'];
+
 function isBookmark(value: unknown): value is Bookmark {
   return isRecord(value)
     && typeof value.id === 'string'
@@ -61,7 +63,7 @@ function isBookmark(value: unknown): value is Bookmark {
     && typeof value.url === 'string'
     && (typeof value.parentId === 'string' || value.parentId === null)
     && (typeof value.localId === 'string' || typeof value.localId === 'undefined')
-    && (typeof value.root === 'undefined' || value.root === 'toolbar' || value.root === 'other' || value.root === 'mobile')
+    && (typeof value.root === 'undefined' || BOOKMARK_ROOTS.includes(value.root as BookmarkRoot))
     && (typeof value.parentPath === 'undefined' || (Array.isArray(value.parentPath) && value.parentPath.every((segment) => typeof segment === 'string')))
     && typeof value.createdAt === 'string'
     && typeof value.modifiedAt === 'string'

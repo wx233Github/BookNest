@@ -3,9 +3,11 @@ import { FirefoxStorageAdapter, FirefoxBookmarkAdapter, FirefoxNetworkAdapter } 
 import { WebDAVClient, ManifestManager } from '../src/core/webdav';
 import { SyncEngine, BackupManager, ConflictResolver, generateAutoOrganizeSuggestion } from '../src/core/services';
 import { appendLogEntry } from '../src/lib/logs';
+import { writeSyncRuntime } from '../src/lib/sync-runtime';
 import { isFirefoxWebExtensionEnvironment } from '../src/lib/extension-host';
 import { getRuntimePlatformState, isAndroidPlatform } from '../src/lib/runtime-platform';
 import { shouldCreateSyncBackup } from '../src/lib/sync-backup-policy';
+import type { SyncProgress } from '../src/core/types/sync';
 
 const storageAdapter = isFirefoxWebExtensionEnvironment() ? new FirefoxStorageAdapter() : new ChromeStorageAdapter();
 const bookmarkAdapter = isFirefoxWebExtensionEnvironment() ? new FirefoxBookmarkAdapter() : new ChromeBookmarkAdapter();
@@ -194,6 +196,7 @@ const scheduleAlarms = async () => {
   }
 };
 
+// 同步运行状态写入 storage，选项页据此显示「同步中」进度（后台 service worker 与页面不共享内存）
 const runSync = async (forcedAction?: 'push' | 'pull' | 'merge') => {
   if (syncPromise) {
     return syncPromise;
@@ -222,6 +225,24 @@ const runSyncLocked = async (forcedAction?: 'push' | 'pull' | 'merge') => {
     conflictResolver.setStrategy(settings.general?.syncStrategy ?? 'merge');
 
     const compare = await syncEngine!.compare();
+
+    // 没有任何差异时直接返回：不跑同步、也不写日志，避免自动同步把日志刷屏
+    if (compare.differences.length === 0) {
+      chrome.action.setBadgeText({ text: '' });
+      writeSyncRuntime({ syncing: false });
+      return;
+    }
+
+    // 只提示不同步：自动触发只检查差异并提示，绝不落盘
+    if (settings.general?.notifyOnlyMode && !forcedAction) {
+      const pending = compare.differences.length;
+      if (pending > 0) {
+        await pushBackgroundLog(`检测到 ${pending} 项待同步（只提示模式，未自动同步）`, 'info');
+        chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
+        chrome.action.setBadgeText({ text: String(pending) });
+      }
+      return;
+    }
     if (settings.general?.backupOnSync && shouldCreateSyncBackup(compare)) {
       const backup = await backupManager!.createBackup('同步前自动备份');
       if (!backup.success) {
@@ -235,14 +256,38 @@ const runSyncLocked = async (forcedAction?: 'push' | 'pull' | 'merge') => {
         ? 'pull'
         : 'merge');
 
-    if (action === 'push') {
-      await syncEngine!.push();
-    } else if (action === 'pull') {
-      await syncEngine!.pull();
-    } else {
-      await syncEngine!.merge();
-    }
+    const startedAt = Date.now();
+    const onProgress = (p: SyncProgress) =>
+      writeSyncRuntime({ syncing: true, action, phase: p.phase, processed: p.processed, total: p.total, startedAt });
+    writeSyncRuntime({ syncing: true, action, phase: 'preparing', processed: 0, total: 0, startedAt });
+
+    // 安全保护按设置开关：一次删除/新增超过 20% 就暂停，等用户手动确认
+    const enforceSafety = settings.general?.syncSafetyEnabled !== false;
+    const result = action === 'push'
+      ? (writeSyncRuntime({ syncing: true, action, phase: 'processing', processed: 0, total: 0, startedAt }), await syncEngine!.push())
+      : action === 'pull'
+        ? await syncEngine!.pull(onProgress, { enforceSafety })
+        : await syncEngine!.merge(onProgress, { enforceSafety });
+    const durationMs = Date.now() - startedAt;
+    writeSyncRuntime({ syncing: false, action, durationMs, lastDurationMs: durationMs, finishedAt: new Date().toISOString() });
+    // 自动同步是后台行为，必须留痕：成功也写一条 info，否则用户看不到它跑过。
+    const count = action === 'pull' ? result.pulled : result.pushed;
+    const label = action === 'push'
+      ? '已上传本地变更到云端'
+      : action === 'pull'
+        ? '已从云端下载最新书签'
+        : '已合并云端更改';
+    await pushBackgroundLog(`自动同步完成：${label}（共 ${count} 项）`);
   } catch (error) {
+    writeSyncRuntime({ syncing: false });
+    if (error instanceof Error && error.name === 'SyncSafetyError') {
+      console.warn('[Sync] 自动同步已暂停（安全保护）:', error.message);
+      await pushBackgroundLog(`自动同步已暂停：${error.message}`, 'warning');
+      chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
+      chrome.action.setBadgeText({ text: '!' });
+      setTimeout(() => chrome.action.setBadgeText({ text: '' }), 8000);
+      return;
+    }
     console.error('[Sync] 自动同步失败:', error);
     chrome.action.setBadgeBackgroundColor({ color: '#ef4444' });
     chrome.action.setBadgeText({ text: '!' });
@@ -250,15 +295,21 @@ const runSyncLocked = async (forcedAction?: 'push' | 'pull' | 'merge') => {
   }
 };
 
-const scheduleAutoPush = () => {
+// 变更触发的同步：延迟可配置（默认 10 秒），与定时同步相互独立；
+// 触发后按当前同步策略执行（不再固定只推送）。
+const scheduleAutoPush = async () => {
   if (autoPushTimer) {
     clearTimeout(autoPushTimer);
   }
 
+  const settings = await storageAdapter.getSettings();
+  const rawDelay = Number(settings?.general?.autoSyncDelaySeconds ?? 10);
+  const delayMs = Math.min(Math.max(Number.isFinite(rawDelay) ? rawDelay : 10, 1), 300) * 1000;
+
   autoPushTimer = setTimeout(() => {
     autoPushTimer = null;
-    void runSync('push');
-  }, 2000);
+    void runSync();
+  }, delayMs);
 };
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {

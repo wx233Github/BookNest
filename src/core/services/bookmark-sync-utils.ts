@@ -53,33 +53,126 @@ export const buildBookmarkMatchSignature = (bookmark: Pick<Bookmark, 'title' | '
   return `${normalizedUrl}::${normalizedTitle}`;
 };
 
-export const normalizeRemoteBookmarks = (bookmarks: Bookmark[]): Bookmark[] => {
-  return bookmarks.map((bookmark) => ({
+const normalizeBookmarkShape = (bookmark: Bookmark): Bookmark => ({
+  ...bookmark,
+  type: bookmark.type ?? 'bookmark',
+  root: bookmark.root ?? 'other',
+  parentPath: bookmark.parentPath ?? [],
+});
+
+const buildSnapshotEntryKey = (bookmark: Bookmark): string => {
+  const path = (bookmark.parentPath ?? []).map((segment) => encodeURIComponent(segment)).join('/');
+  const title = encodeURIComponent(bookmark.title);
+  // 文件夹只需「根 + 父路径 + 名称」定位；书签再加上链接，避免同名不同链接被误删
+  return bookmark.type === 'folder'
+    ? `f:${bookmark.root}:${path}:${title}`
+    : `b:${bookmark.root}:${path}:${title}:${encodeURIComponent(bookmark.url ?? '')}`;
+};
+
+/**
+ * 把一份快照收敛成「每个位置只有一个条目」的规范树。
+ *
+ * 旧版本同步会因根目录识别错误反复建树，云端因此堆出同名同路径的重复文件夹与重复书签；
+ * 这些冗余条目在重建本地时会让同一路径被创建多次，先建的那份变成空文件夹。
+ *
+ * 注意：去重键必须带 root。同一书签同时存在于书签栏和移动设备书签是合法的用户状态，
+ * 曾经按跨根去重会让它被当成冗余而静默删掉一份，这里不再做跨根合并。
+ * 顺序按父路径深度升序稳定输出，保证父文件夹先于子项。
+ */// 浏览器内置/固定文件夹的跨浏览器别名。Quetta 把「设为主页」的书签放在
+// 书签栏下一个不可删除的「启始页」文件夹里，Chrome 系同一位置叫「Quick Access」。
+// 统一成规范名后，一边是「启始页」、另一边是「Quick Access」也能对上同一个文件夹。
+const BUILTIN_FOLDER_ALIAS_GROUPS: readonly string[][] = [
+  ['启始页', '起始页', 'quick access', '快速访问', '快速存取'],
+];
+export const BUILTIN_FOLDER_CANONICAL_TITLE = 'Quick Access';
+
+export const isBuiltinFolderTitle = (title: string): boolean => {
+  const key = title.trim().toLowerCase();
+  return BUILTIN_FOLDER_ALIAS_GROUPS.some((group) => group.includes(key));
+};
+
+/** 把内置文件夹别名统一成规范名，其它标题原样返回 */
+export const canonicalBuiltinFolderTitle = (title: string): string =>
+  isBuiltinFolderTitle(title) ? BUILTIN_FOLDER_CANONICAL_TITLE : title;
+
+/** 该条目是否就是内置文件夹，或位于内置文件夹内部（用于关闭开关时整体排除） */
+export const isInsideBuiltinFolder = (bookmark: Bookmark): boolean =>
+  (isFolderBookmark(bookmark) && isBuiltinFolderTitle(bookmark.title))
+  || (bookmark.parentPath ?? []).some((segment) => isBuiltinFolderTitle(segment));
+
+export const canonicalizeBookmarks = (bookmarks: Bookmark[]): Bookmark[] => {
+  const seen = new Set<string>();
+  const unique: Bookmark[] = [];
+
+  const aliased = bookmarks.map(normalizeBookmarkShape).map((bookmark) => ({
     ...bookmark,
-    type: bookmark.type ?? 'bookmark',
-    root: bookmark.root ?? 'other',
-    parentPath: bookmark.parentPath ?? [],
+    title: isFolderBookmark(bookmark) ? canonicalBuiltinFolderTitle(bookmark.title) : bookmark.title,
+    parentPath: (bookmark.parentPath ?? []).map(canonicalBuiltinFolderTitle),
   }));
+
+  for (const bookmark of aliased) {
+    const normalized = normalizeBookmarkShape(bookmark);
+    const key = buildSnapshotEntryKey(normalized);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    unique.push(normalized);
+  }
+
+  return unique
+    .map((bookmark, index) => ({ bookmark, index }))
+    .sort((a, b) => {
+      const aDepth = a.bookmark.parentPath?.length ?? 0;
+      const bDepth = b.bookmark.parentPath?.length ?? 0;
+      if (aDepth !== bDepth) {
+        return aDepth - bDepth;
+      }
+      const aFolder = isFolderBookmark(a.bookmark) ? 0 : 1;
+      const bFolder = isFolderBookmark(b.bookmark) ? 0 : 1;
+      if (aFolder !== bFolder) {
+        return aFolder - bFolder;
+      }
+      return a.index - b.index;
+    })
+    .map((entry) => entry.bookmark);
+};
+
+export const normalizeRemoteBookmarks = (bookmarks: Bookmark[]): Bookmark[] => {
+  return canonicalizeBookmarks(bookmarks);
 };
 
 export const isFolderBookmark = (bookmark: Bookmark) => bookmark.type === 'folder';
 export const isLeafBookmark = (bookmark: Bookmark) => bookmark.type !== 'folder';
 
-const detectRootBucket = (node: BookmarkNode, index: number): BookmarkRoot => {
+/**
+ * 判断一个根节点属于哪个同步桶。
+ * 只按 id 与标题识别（Chrome 桌面 / Android / 狐猴等浏览器根目录命名各不相同），
+ * 识别不出的根（如「阅读清单」）返回 null，表示不参与书签同步，避免污染其他根。
+ */
+const detectRootBucket = (node: BookmarkNode): BookmarkRoot | null => {
   const normalizedTitle = node.title.trim().toLowerCase();
 
   if (
     node.id === '1'
-    || node.id === 'toolbar_____' 
-    || /bookmark(s)? bar|书签栏|toolbar|favorites bar/.test(normalizedTitle)
+    || node.id === 'toolbar_____'
+    || /bookmark(s)? bar|书签栏|工具栏|toolbar|favorites bar/.test(normalizedTitle)
   ) {
     return 'toolbar';
   }
 
+  // Firefox 的「书签菜单」是独立于「其他书签」的一棵真实根，必须单独成桶
+  if (
+    node.id === 'menu________'
+    || /书签菜单|bookmarks menu/.test(normalizedTitle)
+  ) {
+    return 'menu';
+  }
+
   if (
     node.id === '2'
-    || node.id === 'menu________'
-    || /other bookmarks|其他书签|bookmarks menu|menu/.test(normalizedTitle)
+    || node.id === 'unfiled_____'
+    || /other bookmarks|其他书签|未分类书签|unfiled/.test(normalizedTitle)
   ) {
     return 'other';
   }
@@ -87,20 +180,23 @@ const detectRootBucket = (node: BookmarkNode, index: number): BookmarkRoot => {
   if (
     node.id === '3'
     || node.id === 'mobile______'
-    || /mobile bookmarks|移动书签|mobile/.test(normalizedTitle)
+    || /mobile bookmarks|移动设备书签|移动书签|设备书签|mobile/.test(normalizedTitle)
   ) {
     return 'mobile';
   }
 
-  if (index === 0) return 'toolbar';
-  if (index === 1) return 'other';
-  if (index === 2) return 'mobile';
-  return 'other';
+  // 未识别的根（如阅读清单）不参与同步
+  return null;
 };
+
+/** 供外部判断某节点是否为参与同步的书签根（书签栏/其他书签/移动设备书签），非书签根返回 null */
+export const getBookmarkRootKind = (node: BookmarkNode): BookmarkRoot | null => detectRootBucket(node);
 
 const getRootEntries = (nodes: BookmarkNode[]) => {
   const rootNodes = nodes.length === 1 && nodes[0].children ? nodes[0].children : nodes;
-  return rootNodes.map((node, index) => ({ root: detectRootBucket(node, index), node }));
+  return rootNodes
+    .map((node) => ({ root: detectRootBucket(node), node }))
+    .filter((entry): entry is { root: BookmarkRoot; node: BookmarkNode } => entry.root !== null);
 };
 
 export const buildLocalBookmarkSnapshot = (
@@ -175,7 +271,7 @@ export const buildFolderIndex = (nodes: BookmarkNode[]): FolderIndex => {
   const traverse = (items: BookmarkNode[], root: BookmarkRoot, parentPath: string[]) => {
     for (const node of items) {
       if (!node.url) {
-        const nextPath = [...parentPath, node.title];
+        const nextPath = [...parentPath, canonicalBuiltinFolderTitle(node.title)];
         folderKeyToLocalId.set(buildFolderKey(root, nextPath), node.id);
         if (node.children) {
           traverse(node.children, root, nextPath);
@@ -193,13 +289,29 @@ export const buildFolderIndex = (nodes: BookmarkNode[]): FolderIndex => {
   return { rootIds, folderKeyToLocalId };
 };
 
+/** 目标设备缺少对应根（如 Android 分身没有「书签栏」）时，按优先级落到已有根，避免写进错误的根 */
+export const resolveRootId = (folderIndex: FolderIndex, root: BookmarkRoot): string | undefined => {
+  const preference: Record<BookmarkRoot, BookmarkRoot[]> = {
+    toolbar: ['toolbar', 'mobile', 'other'],
+    mobile: ['mobile', 'toolbar', 'other'],
+    other: ['other', 'mobile', 'toolbar'],
+    // Chrome 系没有「书签菜单」，内容落到其他书签，不新建同名容器文件夹
+    menu: ['menu', 'other', 'mobile', 'toolbar'],
+  };
+  for (const candidate of preference[root]) {
+    const id = folderIndex.rootIds[candidate];
+    if (id) return id;
+  }
+  return undefined;
+};
+
 export const ensureFolderPath = async (
   bookmarkAdapter: BookmarkAdapter,
   folderIndex: FolderIndex,
   root: BookmarkRoot,
   parentPath: string[],
 ): Promise<string | undefined> => {
-  let currentParentId = folderIndex.rootIds[root] ?? folderIndex.rootIds.other;
+  let currentParentId = resolveRootId(folderIndex, root);
   if (!currentParentId) {
     return undefined;
   }
