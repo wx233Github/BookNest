@@ -9,6 +9,7 @@ import {
   normalizeRemoteBookmarks,
 } from './bookmark-sync-utils';
 import { applySnapshotToLocal } from './bookmark-snapshot-apply';
+import { computeBookmarksChecksum } from './bookmark-checksum';
 
 export class BackupManager {
   private storage: StorageAdapter;
@@ -34,12 +35,13 @@ export class BackupManager {
   async createBackup(label?: string): Promise<BackupResult> {
     try {
       const bookmarks = await this.getAllBookmarks();
-      const checksum = this.calculateChecksum(bookmarks);
+      const checksum = computeBookmarksChecksum(bookmarks);
       const backupId = `backup_${Date.now()}`;
       const metadata: BackupMetadata = {
         id: backupId,
         timestamp: new Date().toISOString(),
         bookmarkCount: bookmarks.length,
+        folderCount: bookmarks.filter((bookmark) => bookmark.type === 'folder').length,
         checksum,
         deviceId: this.deviceId,
         label,
@@ -99,7 +101,7 @@ export class BackupManager {
     }
   }
 
-  async listBackups(): Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean }[]> {
+  async listBackups(): Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean; bookmarkCount?: number; folderCount?: number }[]> {
     return this.manifestManager.listBackups();
   }
 
@@ -120,17 +122,6 @@ export class BackupManager {
     return snapshot.bookmarks;
   }
 
-  private calculateChecksum(bookmarks: Bookmark[]): string {
-    const content = JSON.stringify(bookmarks);
-    let hash = 0;
-    for (let i = 0; i < content.length; i++) {
-      const char = content.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash;
-    }
-    return Math.abs(hash).toString(16);
-  }
-
   private async applyBookmarksToLocal(
     bookmarks: Bookmark[],
     onProgress?: (progress: SyncProgress) => void
@@ -139,7 +130,10 @@ export class BackupManager {
       bookmarkAdapter: this.bookmarkAdapter,
       storage: this.storage,
       bookmarks,
+      mode: 'mirror',
       onProgress,
     });
+    // 恢复是整体替换本地书签树：旧基线不再描述当前本地，留着会被下次合并读成「整批删除」
+    await this.storage.clearSyncBaseline?.();
   }
 }

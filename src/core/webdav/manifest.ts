@@ -6,6 +6,9 @@ import { WebDAVRequestError } from './client';
 export const MANIFEST_FILENAME = 'manifest.json';
 export const BOOKMARKS_FILENAME = 'bookmarks.json';
 export const BACKUPS_DIR = 'backups';
+/** 备份目录内的列表索引：存在它就不必为列备份下载每一份快照 */
+export const BACKUP_INDEX_FILENAME = 'index.json';
+const BACKUP_INDEX_PATH = `${BACKUPS_DIR}/${BACKUP_INDEX_FILENAME}`;
 
 export const selectBackupsForCleanup = (
   backups: Array<{ filename: string; permanent?: boolean }>,
@@ -58,22 +61,66 @@ export class ManifestManager {
     await this.documentStore.writeBookmarks(BOOKMARKS_FILENAME, bookmarks);
   }
   
-  async listBackups(): Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean }[]> {
+  async listBackups(): Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean; bookmarkCount?: number; folderCount?: number }[]> {
     return this.readOrFallback('列出备份失败:', [], async () => {
-      const files = await this.client.listFiles(BACKUPS_DIR);
-      const listed = files
-        .filter(f => f.name.endsWith('.json'))
-        .map(async (f) => {
-          const backup = await this.documentStore.readBackup(`${BACKUPS_DIR}/${f.name}`, `备份文件 ${f.name}`);
-          return {
-            filename: f.name,
-            createdAt: backup?.metadata.timestamp || f.lastModified || new Date().toISOString(),
-            size: f.size,
-            permanent: backup?.metadata.permanent === true,
-          };
+      const files = (await this.client.listFiles(BACKUPS_DIR))
+        .filter((file) => file.name.endsWith('.json') && file.name !== BACKUP_INDEX_FILENAME);
+      const entries = new Map(
+        (((await this.documentStore.readBackupIndex(BACKUP_INDEX_PATH)) ?? [])).map((entry) => [entry.filename, entry]),
+      );
+      let dirty = false;
+
+      // 索引里没有的文件（老版本备份、别的设备写的）读一次补齐，之后就只读索引不再下载快照
+      for (const file of files) {
+        if (entries.has(file.name)) continue;
+
+        const backup = await this.documentStore.readBackup(`${BACKUPS_DIR}/${file.name}`, `备份文件 ${file.name}`);
+        if (!backup) continue;
+
+        entries.set(file.name, {
+          filename: file.name,
+          createdAt: backup.metadata.timestamp || file.lastModified || new Date().toISOString(),
+          permanent: backup.metadata.permanent === true,
+          bookmarkCount: backup.metadata.bookmarkCount,
+          folderCount: backup.metadata.folderCount,
         });
-      return (await Promise.all(listed)).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        dirty = true;
+      }
+
+      // 索引里有、云端已经没了的条目顺手清掉
+      const existing = new Set(files.map((file) => file.name));
+      for (const filename of [...entries.keys()]) {
+        if (existing.has(filename)) continue;
+        entries.delete(filename);
+        dirty = true;
+      }
+
+      const sizeByFilename = new Map(files.map((file) => [file.name, file.size]));
+      const list = [...entries.values()]
+        .map((entry) => ({ ...entry, size: sizeByFilename.get(entry.filename) }))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      if (dirty) {
+        await this.writeBackupIndex(list);
+      }
+
+      return list;
     });
+  }
+
+  /** 索引只是缓存：写失败不影响备份本身，下次列备份回填即可 */
+  private async writeBackupIndex(entries: Array<{ filename: string; createdAt: string; permanent?: boolean; bookmarkCount?: number; folderCount?: number }>): Promise<void> {
+    try {
+      await this.documentStore.writeBackupIndex(BACKUP_INDEX_PATH, entries.map((entry) => ({
+        filename: entry.filename,
+        createdAt: entry.createdAt,
+        permanent: entry.permanent,
+        bookmarkCount: entry.bookmarkCount,
+        folderCount: entry.folderCount,
+      })));
+    } catch (error) {
+      console.warn('[ManifestManager] 写入备份索引失败:', error);
+    }
   }
   
   async downloadBackup(filename: string): Promise<Bookmark[]> {
@@ -87,16 +134,27 @@ export class ManifestManager {
   
   async deleteBackup(filename: string): Promise<void> {
     await this.client.deleteFile(`${BACKUPS_DIR}/${filename}`);
+
+    const index = await this.documentStore.readBackupIndex(BACKUP_INDEX_PATH);
+    if (index?.some((entry) => entry.filename === filename)) {
+      await this.writeBackupIndex(index.filter((entry) => entry.filename !== filename));
+    }
   }
   
   async cleanOldBackups(retention: number): Promise<number> {
     const backups = await this.listBackups();
     const toDelete = selectBackupsForCleanup(backups, retention);
-    
-    for (const backup of toDelete) {
-      await this.deleteBackup(backup.filename);
+    if (toDelete.length === 0) {
+      return 0;
     }
-    
+
+    // 逐个删文件后一次性回写索引：每删一份就改一次索引会把请求数又堆回去
+    const deleted = new Set(toDelete.map((backup) => backup.filename));
+    for (const filename of deleted) {
+      await this.client.deleteFile(`${BACKUPS_DIR}/${filename}`);
+    }
+    await this.writeBackupIndex(backups.filter((backup) => !deleted.has(backup.filename)));
+
     return toDelete.length;
   }
 
@@ -111,6 +169,11 @@ export class ManifestManager {
       ...backup,
       metadata: { ...backup.metadata, permanent },
     });
+
+    const index = await this.documentStore.readBackupIndex(BACKUP_INDEX_PATH);
+    if (index?.some((entry) => entry.filename === filename)) {
+      await this.writeBackupIndex(index.map((entry) => (entry.filename === filename ? { ...entry, permanent } : entry)));
+    }
   }
 
   async saveBackup(bookmarks: Bookmark[], metadata: BackupMetadata): Promise<void> {
