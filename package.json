@@ -7,13 +7,14 @@
     "dev": "vite",
     "build:ui": "vite build && node scripts/fix-ui-build.mjs",
     "build": "npm run build:ui && node scripts/build-dist.cjs",
-    "build:mv3zip": "npm run build && node scripts/build-mv3-zip.cjs",
+    "build:mv3zip": "npm run build && node scripts/build-mv3-zip.cjs && node scripts/build-mv3-crx.cjs",
     "build:android-chromium": "npm run build && node scripts/build-android-chromium-dist.cjs && node scripts/build-android-chromium-zip.cjs",
     "build:firefox": "npm run build && node scripts/build-firefox-dist.cjs && node scripts/build-xpi.cjs",
     "sign:firefox": "node scripts/sign-firefox-xpi.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npx --yes tsx --test src/lib/__tests__/*.test.ts",
-    "verify:dist": "node scripts/verify-dist.cjs"
+    "verify:dist": "node scripts/verify-dist.cjs",
+    "build:mv3crx": "node scripts/build-mv3-crx.cjs"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.8",
