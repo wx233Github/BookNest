@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { Loader2, Save } from 'lucide-react';
 import { optionsBackupMeta, optionsConfirmText, optionsNavItems } from '@/lib/app-config';
 import { cn } from '@/lib/utils';
 import { formatToastText } from '@/lib/toast-queue';
@@ -17,6 +19,7 @@ export function OptionsPage(props: OptionsPageProps) {
   const {
     activeTab,
     activeTabButtonRef,
+    activeTabMeta,
     backupConfirm,
     backupDialogError,
     backupSubmitting,
@@ -27,13 +30,34 @@ export function OptionsPage(props: OptionsPageProps) {
     confirmSyncPush,
     confirmSyncPull,
     data,
+    handleSave,
     inboxDisableConfirm,
+    pageSave,
     requestTabChange,
     restoreProgress,
     setBackupDialogError,
     syncPushConfirm,
     syncPullConfirm,
   } = page;
+
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // 换 tab 回到顶部：移动端是整页滚动，长页停在中间会让新页面看起来缺了开头
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
+
+  // 整页只有一个保存动作：按钮状态与页头提示都来自同一处
+  const saveButton = (
+    <Button size="sm" className="shrink-0" onClick={handleSave} disabled={pageSave.disabled}>
+      {pageSave.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+      {pageSave.label}
+    </Button>
+  );
+  const saveHint = pageSave.hint ? (
+    <span className={cn('shrink-0 text-xs font-semibold', pageSave.hintToneClassName)}>{pageSave.hint}</span>
+  ) : null;
 
   return (
       <div className="min-h-screen bg-muted text-foreground lg:min-h-screen lg:h-auto">
@@ -69,31 +93,54 @@ export function OptionsPage(props: OptionsPageProps) {
             <div className="mb-3 flex items-center gap-3 px-1 text-sm font-semibold text-foreground/80">
               <BrandMark compact />
             </div>
-            <div className="options-tab-scroll -mx-1 overflow-x-auto pb-1">
-              <nav className="flex min-w-max items-center gap-2 px-1">
-                {optionsNavItems.map((item) => (
-                  <Button
-                    key={item.id}
-                    ref={activeTab === item.id ? activeTabButtonRef : undefined}
-                    onClick={() => requestTabChange(item.id)}
-                    variant="ghost"
-                    size="sm"
-                    className={cn(
-                      'h-9 shrink-0 rounded-full border px-3 text-sm font-semibold',
-                      activeTab === item.id
-                        ? 'border-border bg-card text-foreground shadow-sm'
-                        : 'border-transparent bg-background/70 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                    )}
-                  >
-                    <item.icon className="mr-1.5 h-4 w-4" />
-                    {item.label}
-                  </Button>
-                ))}
-              </nav>
+            {/* 导航与保存合成一条吸顶块：滚多远都能换 tab、能保存，且不额外占高度 */}
+            <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-muted/95 px-2 py-2 backdrop-blur">
+              <div className="flex items-center gap-2">
+                <div className="options-tab-scroll min-w-0 flex-1 overflow-x-auto pb-0.5">
+                  <nav className="flex min-w-max items-center gap-2 px-1 pr-5">
+                    {optionsNavItems.map((item) => (
+                      <Button
+                        key={item.id}
+                        ref={activeTab === item.id ? activeTabButtonRef : undefined}
+                        onClick={() => requestTabChange(item.id)}
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          'h-9 shrink-0 rounded-full border px-3 text-sm font-semibold',
+                          activeTab === item.id
+                            ? 'border-border bg-card text-foreground shadow-sm'
+                            : 'border-transparent bg-background/70 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                        )}
+                      >
+                        <item.icon className="mr-1.5 h-4 w-4" />
+                        {item.label}
+                      </Button>
+                    ))}
+                  </nav>
+                </div>
+                {saveButton}
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2 px-1">
+                <span className="truncate text-[15px] font-semibold text-foreground">{activeTabMeta.title}</span>
+                {saveHint}
+              </div>
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-visible pt-4 lg:overflow-y-auto">
+          {/* 桌面页头：标题取自 tab 配置，右侧是整页唯一的保存入口 */}
+          <header className="mb-1 hidden items-start justify-between gap-4 pb-4 lg:flex">
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-foreground">{activeTabMeta.title}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{activeTabMeta.description}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              {saveHint}
+              {saveButton}
+            </div>
+          </header>
+
+          <div ref={contentRef} className="min-h-0 flex-1 overflow-visible pt-4 lg:overflow-y-auto">
+
           {activeTab === 'dashboard' ? <DashboardTab page={page} /> : null}
 
           {activeTab === 'cloud' ? <CloudTab page={page} /> : null}

@@ -14,7 +14,6 @@ import {
   Plus,
   RefreshCw,
   ScanSearch,
-  Save,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -207,6 +206,9 @@ export const optionsDashboardMeta = {
 
 export const optionsCloudFieldMeta = {
   sectionTitle: '云端同步设置',
+  /** 卡片内分区小标题（页头已显示 tab 名，卡内不再重复） */
+  connectionSectionTitle: '云端连接',
+  automationSectionTitle: '自动同步',
   enableSync: {
     title: '启用云端同步',
     description: '关闭后仅保留本地整理与备份能力。',
@@ -230,10 +232,12 @@ export const optionsCloudFieldMeta = {
   syncStrategyLabel: '同步策略',
   syncStrategyPlaceholder: '选择同步策略',
   syncStrategyOptions: [
-    { value: 'merge', label: '始终将本地更改与其他浏览器的更改合并（推荐）' },
-    { value: 'pull_remote', label: '始终撤消本地更改并从其他浏览器下载更改' },
-    { value: 'push_local', label: '始终上传本地更改并撤销来自其他浏览器的更改' },
+    { value: 'merge', label: '合并本地与云端更改（推荐）' },
+    { value: 'pull_remote', label: '以云端为准，覆盖本地' },
+    { value: 'push_local', label: '以本地为准，覆盖云端' },
   ],
+  /** 依赖块的标题：两个子项只在「变更时同步」开启时生效 */
+  dependentBlockLabel: '以下两项依赖「变更时同步」',
   autoPushOnChangeLabel: '变更时同步',
   autoPushOnChangeDescription: '本地书签变更后，自动按当前同步策略同步一次（与定时同步相互独立）',
   autoSyncDelayLabel: '变更同步延迟',
@@ -243,7 +247,6 @@ export const optionsCloudFieldMeta = {
   syncIntervalLabel: '同步间隔 (分钟)',
   retentionLabel: '备份保留上限',
   testButtonLabel: '测试连接',
-  saveButtonLabel: '保存设置',
   authOptions: [
     { value: 'basic', label: '基础认证 (Basic)' },
     { value: 'bearer', label: '令牌认证 (Bearer)' },
@@ -449,20 +452,30 @@ export type OptionsFormFieldSchema =
       disabled?: boolean;
     };
 
+/**
+ * 表单行所属的分区。页面按顺序把同一分区的行放进同一张卡：
+ * 'dependent' 表示这一行依赖上一个开关，需要缩进并置灰呈现。
+ */
+export type OptionsFormSection = 'connection' | 'automation' | 'dependent';
+
 export type OptionsFormRowSchema =
   | {
       kind: 'field';
+      section?: OptionsFormSection;
       field: OptionsFormFieldSchema;
     }
   | {
       kind: 'group';
+      section?: OptionsFormSection;
       columns: 'grid-cols-2' | 'grid-cols-3';
       fields: ReadonlyArray<OptionsFormFieldSchema>;
     };
 
 export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
+  // ---------- 连接 ----------
   {
     kind: 'field',
+    section: 'connection',
     field: {
       kind: 'switch',
       path: 'webdav.enabled',
@@ -472,6 +485,7 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
   },
   {
     kind: 'field',
+    section: 'connection',
     field: {
       kind: 'input',
       path: 'webdav.baseUrl',
@@ -480,16 +494,31 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
       placeholder: 'https://dav.example.com/bookmarks/',
     },
   },
+  // 用户名/密码各占整行：并排时只剩 130px，邮箱会被截成「424199603@q」，连不上时无法核对
   {
-    kind: 'group',
-    columns: 'grid-cols-2',
-    fields: [
-      { kind: 'input', path: 'webdav.username', label: optionsCloudFieldMeta.usernameLabel, placeholder: 'Bearer 认证下可留空' },
-      { kind: 'input', path: 'webdav.password', label: optionsCloudFieldMeta.passwordLabel, inputType: 'password', placeholder: '输入密码或令牌' },
-    ],
+    kind: 'field',
+    section: 'connection',
+    field: {
+      kind: 'input',
+      path: 'webdav.username',
+      label: optionsCloudFieldMeta.usernameLabel,
+      placeholder: 'Bearer 认证下可留空',
+    },
   },
   {
     kind: 'field',
+    section: 'connection',
+    field: {
+      kind: 'input',
+      path: 'webdav.password',
+      label: optionsCloudFieldMeta.passwordLabel,
+      inputType: 'password',
+      placeholder: '输入密码或令牌',
+    },
+  },
+  {
+    kind: 'field',
+    section: 'connection',
     field: {
       kind: 'select',
       path: 'webdav.authType',
@@ -498,52 +527,68 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
       options: optionsCloudFieldMeta.authOptions,
     },
   },
+
+  // ---------- 自动同步 ----------
+  // 开关不再与输入框并排：两者垂直对齐规则不同，同一行会错开 30px
   {
-    kind: 'group',
-    columns: 'grid-cols-2',
-    fields: [
-      {
-        kind: 'switch',
-        path: 'general.scheduledSyncEnabled',
-        title: optionsCloudFieldMeta.scheduledSyncLabel,
-        description: optionsCloudFieldMeta.scheduledSyncDescription,
-      },
-      {
-        kind: 'switch',
-        path: 'general.syncSafetyEnabled',
-        title: optionsCloudFieldMeta.syncSafetyLabel,
-        description: optionsCloudFieldMeta.syncSafetyDescription,
-      },
-      {
-        kind: 'switch',
-        path: 'webdav.autoPull',
-        title: optionsCloudFieldMeta.autoPullLabel,
-        description: optionsCloudFieldMeta.autoPullDescription,
-      },
-      {
-        kind: 'switch',
-        path: 'general.autoPushOnChange',
-        title: optionsCloudFieldMeta.autoPushOnChangeLabel,
-        description: optionsCloudFieldMeta.autoPushOnChangeDescription,
-      },
-      {
-        kind: 'input',
-        path: 'general.autoSyncDelaySeconds',
-        label: optionsCloudFieldMeta.autoSyncDelayLabel,
-        description: optionsCloudFieldMeta.autoSyncDelayDescription,
-        placeholder: '10',
-        inputType: 'number',
-      },
-      {
-        kind: 'switch',
-        path: 'general.notifyOnlyMode',
-        title: optionsCloudFieldMeta.notifyOnlyLabel,
-        description: optionsCloudFieldMeta.notifyOnlyDescription,
-      },
-    ],
+    kind: 'field',
+    section: 'automation',
+    field: {
+      kind: 'switch',
+      path: 'general.scheduledSyncEnabled',
+      title: optionsCloudFieldMeta.scheduledSyncLabel,
+      description: optionsCloudFieldMeta.scheduledSyncDescription,
+    },
   },
   {
     kind: 'field',
+    section: 'automation',
+    field: {
+      kind: 'switch',
+      path: 'webdav.autoPull',
+      title: optionsCloudFieldMeta.autoPullLabel,
+      description: optionsCloudFieldMeta.autoPullDescription,
+    },
+  },
+  {
+    kind: 'field',
+    section: 'automation',
+    field: {
+      kind: 'switch',
+      path: 'general.autoPushOnChange',
+      title: optionsCloudFieldMeta.autoPushOnChangeLabel,
+      description: optionsCloudFieldMeta.autoPushOnChangeDescription,
+    },
+  },
+
+  // ---------- 依赖「变更时同步」的两项 ----------
+  {
+    kind: 'field',
+    section: 'dependent',
+    field: {
+      kind: 'input',
+      path: 'general.autoSyncDelaySeconds',
+      label: optionsCloudFieldMeta.autoSyncDelayLabel,
+      description: optionsCloudFieldMeta.autoSyncDelayDescription,
+      placeholder: '10',
+      inputType: 'number',
+    },
+  },
+  {
+    kind: 'field',
+    section: 'dependent',
+    field: {
+      kind: 'switch',
+      path: 'general.notifyOnlyMode',
+      title: optionsCloudFieldMeta.notifyOnlyLabel,
+      description: optionsCloudFieldMeta.notifyOnlyDescription,
+    },
+  },
+
+  // ---------- 自动同步（续） ----------
+  {
+    kind: 'field',
+    section: 'automation',
     field: {
       kind: 'select',
       path: 'general.syncStrategy',
@@ -554,6 +599,7 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
   },
   {
     kind: 'group',
+    section: 'automation',
     columns: 'grid-cols-2',
     fields: [
       {
@@ -573,6 +619,16 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
         max: 100,
       },
     ],
+  },
+  {
+    kind: 'field',
+    section: 'automation',
+    field: {
+      kind: 'switch',
+      path: 'general.syncSafetyEnabled',
+      title: optionsCloudFieldMeta.syncSafetyLabel,
+      description: optionsCloudFieldMeta.syncSafetyDescription,
+    },
   },
 ];
 
@@ -709,6 +765,8 @@ export const optionsFeedbackText = {
     savedPartial: '设置已保存，但服务启动失败',
     error: '保存失败',
     dirty: '',
+    /** 页头旁边的一行提示：有未保存的改动 */
+    dirtyHint: '有未保存的修改',
     synced: '',
     aiReady: '',
   },
@@ -849,7 +907,6 @@ export const optionsSectionSchemas: Record<OptionsTabId, OptionsSectionSchema> =
     title: optionsCloudFieldMeta.sectionTitle,
     footerActions: [
       { key: 'testWebdav', label: optionsCloudFieldMeta.testButtonLabel, icon: Wifi, variant: 'outline', size: 'sm' },
-      { key: 'saveCloud', label: optionsCloudFieldMeta.saveButtonLabel, icon: Save, size: 'sm' },
     ],
   },
   ai: {
@@ -857,14 +914,12 @@ export const optionsSectionSchemas: Record<OptionsTabId, OptionsSectionSchema> =
     title: optionsAiFieldMeta.sectionTitle,
     footerActions: [
       { key: 'testAi', label: optionsAiFieldMeta.testButtonLabel, icon: Wifi, variant: 'outline', size: 'sm' },
-      { key: 'saveAi', label: optionsAiFieldMeta.saveButtonLabel, icon: Save, size: 'sm' },
     ],
   },
   backup: {
     tab: 'backup',
     title: optionsBackupMeta.sectionTitle,
     headerActions: [{ key: 'createBackup', label: optionsBackupMeta.createButtonLabel, icon: Plus, size: 'sm' }],
-    footerActions: [{ key: 'saveBackup', label: optionsCloudFieldMeta.saveButtonLabel, icon: Save, size: 'sm' }],
   },
   logs: {
     tab: 'logs',

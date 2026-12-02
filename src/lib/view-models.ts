@@ -1,5 +1,7 @@
 import {
   type OptionsActionSchema,
+  type OptionsFormRowSchema,
+  type OptionsFormSection,
   logLevelLabels,
   optionsSectionSchemas,
   optionsFeedbackText,
@@ -541,12 +543,7 @@ export const getOptionsActionFeedback = ({
  * 这里收成一份纯函数，页面只提供状态与处理器映射。
  */
 export type SectionActionBinding = {
-  /** 保存动作对应的按钮 key */
-  saveKey: string;
-  saveState: 'idle' | 'saving' | 'saved' | 'saved_partial' | 'error';
-  /** 表单是否有未保存改动（AI 分区传「是否有待保存改动」） */
-  isDirty: boolean;
-  /** 测试连接动作（可选）：其状态与「当前是否可测试」 */
+  /** 测试连接动作：其状态与「当前是否可测试」 */
   test?: { key: string; state: 'idle' | 'testing' | 'success' | 'error' | 'stale'; ready: boolean };
   /** 按 key 覆盖按钮点击行为 */
   handlers?: Record<string, (() => void) | undefined>;
@@ -555,25 +552,26 @@ export type SectionActionBinding = {
 export type BoundSectionAction = OptionsActionSchema & {
   onClick?: () => void;
   loading?: boolean;
-  status?: 'success' | 'error';
   disabled?: boolean;
 };
 
+/**
+ * 分区内按钮的绑定规则：目前只剩「测试连接」需要由状态驱动加载与禁用。
+ * 保存已提升为页头动作（见 getPageSaveAction），分区不再各管一个保存按钮。
+ */
 export const bindSectionActions = (
   actions: ReadonlyArray<OptionsActionSchema & { onClick?: () => void }>,
   binding: SectionActionBinding,
 ): BoundSectionAction[] =>
   actions.map((action) => {
     const isTest = binding.test?.key === action.key;
-    const isSave = action.key === binding.saveKey;
-    const busy = isTest ? binding.test?.state === 'testing' : binding.saveState === 'saving';
+    const busy = isTest && binding.test?.state === 'testing';
 
     return {
       ...action,
       onClick: binding.handlers?.[action.key] ?? action.onClick,
       loading: busy,
-      status: isSave && binding.saveState === 'saved' ? ('success' as const) : isSave && binding.saveState === 'error' ? ('error' as const) : undefined,
-      disabled: isTest ? busy || !binding.test?.ready : busy || !binding.isDirty,
+      disabled: isTest ? busy || !binding.test?.ready : false,
     };
   });
 
@@ -755,4 +753,89 @@ export const getReviewStageCards = (
       icon: item.cardIcon,
     };
   });
+};
+
+/** 表单行按分区连续分组：同一分区的连续行放进同一张卡 */
+export type OptionsFormRowGroup = {
+  section: OptionsFormSection;
+  rows: ReadonlyArray<OptionsFormRowSchema>;
+};
+
+/**
+ * 把表单 schema 按 `section` 切成连续分组。
+ *
+ * 只合并相邻的同分区行：`dependent` 行必须夹在它依赖的开关后面，
+ * 按集合归并会把依赖块整块挪到卡片末尾，与它依赖的开关隔开。
+ */
+export const groupOptionsFormRows = (rows: ReadonlyArray<OptionsFormRowSchema>): OptionsFormRowGroup[] => {
+  const groups: { section: OptionsFormSection; rows: OptionsFormRowSchema[] }[] = [];
+  for (const row of rows) {
+    const section = row.section ?? 'connection';
+    const last = groups[groups.length - 1];
+    if (last && last.section === section) {
+      last.rows.push(row);
+    } else {
+      groups.push({ section, rows: [row] });
+    }
+  }
+  return groups;
+};
+
+/**
+ * 云端设置里单个字段是否可编辑。
+ *
+ * 依赖关系必须在界面上表达出来，否则用户会在父开关关闭时继续填写，
+ * 以为改动生效了。规则集中在这里，页面不再手写一长串 if。
+ */
+export const resolveCloudFieldDisabled = (
+  path: string,
+  state: { webdavEnabled: boolean; scheduledSyncEnabled: boolean; autoPushOnChange: boolean },
+): boolean => {
+  if (path === 'webdav.enabled') return false;
+  if (!state.webdavEnabled) return true;
+  // 间隔只对「基于时间的同步」有意义
+  if (path === 'general.syncIntervalMinutes') return !state.scheduledSyncEnabled;
+  // 延迟与只提示只对「变更时同步」有意义
+  if (path === 'general.autoSyncDelaySeconds' || path === 'general.notifyOnlyMode') return !state.autoPushOnChange;
+  return false;
+};
+
+/** 页头的保存按钮：整页一个动作，各分区不再各挂一个 */
+export type PageSaveAction = {
+  label: string;
+  disabled: boolean;
+  loading: boolean;
+  hint: string | null;
+  hintToneClassName: string;
+};
+
+export const getPageSaveAction = ({
+  saveState,
+  isDirty,
+}: {
+  saveState: 'idle' | 'saving' | 'saved' | 'saved_partial' | 'error';
+  isDirty: boolean;
+}): PageSaveAction => {
+  const loading = saveState === 'saving';
+  const label = loading ? optionsFeedbackText.saveState.saving : saveState === 'saved' || saveState === 'saved_partial' ? '已保存' : '保存设置';
+
+  const hint = saveState === 'error'
+    ? { text: optionsFeedbackText.saveState.error, tone: 'text-destructive' }
+    : saveState === 'saved_partial'
+      ? { text: optionsFeedbackText.saveState.savedPartial, tone: 'text-[hsl(var(--warning))]' }
+      : saveState === 'saved'
+        ? { text: optionsFeedbackText.saveState.saved, tone: 'text-success' }
+        : loading
+          ? { text: optionsFeedbackText.saveState.saving, tone: 'text-muted-foreground' }
+          : isDirty
+            ? { text: optionsFeedbackText.saveState.dirtyHint, tone: 'text-[hsl(var(--warning))]' }
+            : null;
+
+  return {
+    label,
+    disabled: loading || !isDirty,
+    loading,
+    hint: hint?.text ?? null,
+    hintToneClassName: hint?.tone ?? 'text-muted-foreground',
+  };
 };

@@ -90,6 +90,9 @@
   .options-tab-scroll {
     scrollbar-width: none;
     -ms-overflow-style: none;
+    /* 右侧渐隐：提示这一行还能往右滑，否则后面的 tab 等于藏起来 */
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
   }
 
   .options-tab-scroll::-webkit-scrollbar {

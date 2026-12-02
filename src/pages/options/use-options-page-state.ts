@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultSettings } from '@/lib/dashboard-defaults';
 import { getActiveAiProfile, getActiveAiProvider, normalizeAiSettings, switchAiProvider, updateAiProfile } from '@/lib/ai-settings';
 import { getAiDraftState } from '@/lib/ai-draft-state';
-import { optionsBackupMeta, aiProviderMeta, optionsCloudFieldMeta, optionsFeedbackText, optionsLogsMeta, optionsToastText, optionsNavItems, type OptionsTabId } from '@/lib/app-config';
+import { optionsBackupMeta, aiProviderMeta, optionsCloudFieldMeta, optionsFeedbackText, optionsLogsMeta, optionsTabMeta, optionsToastText, optionsNavItems, type OptionsTabId } from '@/lib/app-config';
 import { extensionApi, type ConnectionTestResult } from '@/lib/extension';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
 import type { AIProvider } from '@/core/types/settings';
 import type { ConfigBackupScope } from '@/core/types/config-backup';
 import type { ConfigBackupImportSummary } from '@/lib/config-backup-entry-actions';
 import type { SyncProgress } from '@/core/types/sync';
-import type { OptionsFieldPath } from '@/lib/app-config';
-import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
+import type { OptionsFieldPath, OptionsFormFieldSchema } from '@/lib/app-config';
+import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, getPageSaveAction, resolveCloudFieldDisabled, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
 import { getSyncCenterDetailItems, getSyncCenterViewModel } from '@/lib/sync-center-view-model';
 import { LOG_RETENTION_DAYS, MAX_LOG_COUNT } from '@/lib/logs';
 import { BUILD_STAMP, getExtensionVersion } from '@/lib/build-stamp';
@@ -620,62 +620,38 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     if (!activeProfile.model?.trim()) return false;
     return true;
   }, [activeProvider, activeProfile.baseUrl, activeProfile.apiKey, activeProfile.model, providerMeta.supported]);
-  const computedCloudFormSchema = useMemo(
-    () =>
-      cloudFormSchema.map((row) => {
-        if (row.kind === 'field') {
-          return {
-            ...row,
-            field: {
-              ...row.field,
-              disabled: row.field.path === 'webdav.enabled' ? false : !draft.webdav.enabled,
-            },
-          };
-        }
-
-        return {
-          ...row,
-          fields: row.fields.map((field) => {
-            if (field.path === 'webdav.username') {
-              return {
-                ...field,
-                label: draft.webdav.authType === 'bearer' ? optionsCloudFieldMeta.tokenLabel : optionsCloudFieldMeta.usernameLabel,
-                description: draft.webdav.authType === 'bearer' ? 'Bearer 模式下可留空。' : field.description,
-                disabled: !draft.webdav.enabled,
-              };
-            }
-
-            if (field.path === 'webdav.password') {
-              return {
-                ...field,
-                label: draft.webdav.authType === 'bearer' ? optionsCloudFieldMeta.tokenLabel : optionsCloudFieldMeta.passwordLabel,
-                disabled: !draft.webdav.enabled,
-              };
-            }
-
-            if (field.path === 'general.syncStrategy') {
-              return {
-                ...field,
-                disabled: !draft.webdav.enabled || !draft.general.scheduledSyncEnabled,
-              };
-            }
-
-            if (field.path === 'general.syncIntervalMinutes') {
-              return {
-                ...field,
-                disabled: !draft.webdav.enabled || !draft.general.scheduledSyncEnabled,
-              };
-            }
-
-            return {
-              ...field,
-              disabled: !draft.webdav.enabled,
-            };
-          }),
-        };
-      }),
-    [cloudFormSchema, draft.general.scheduledSyncEnabled, draft.webdav.enabled, draft.webdav.authType]
+  // 「变更时同步」关闭时，延迟与只提示两项必须置灰：改了对行为没有任何影响
+  const cloudDisabledState = useMemo(
+    () => ({
+      webdavEnabled: draft.webdav.enabled,
+      scheduledSyncEnabled: draft.general.scheduledSyncEnabled,
+      autoPushOnChange: draft.general.autoPushOnChange,
+    }),
+    [draft.webdav.enabled, draft.general.scheduledSyncEnabled, draft.general.autoPushOnChange]
   );
+  const computedCloudFormSchema = useMemo(() => {
+    const bearer = draft.webdav.authType === 'bearer';
+    const withState = (field: OptionsFormFieldSchema): OptionsFormFieldSchema => {
+      const disabled = resolveCloudFieldDisabled(field.path, cloudDisabledState);
+      // Bearer 模式下「用户名/密码」改叫令牌，避免用户在两套叫法之间猜
+      if (field.path === 'webdav.username') {
+        return {
+          ...field,
+          label: bearer ? optionsCloudFieldMeta.tokenLabel : optionsCloudFieldMeta.usernameLabel,
+          description: bearer ? 'Bearer 模式下可留空。' : field.description,
+          disabled,
+        };
+      }
+      if (field.path === 'webdav.password') {
+        return { ...field, label: bearer ? optionsCloudFieldMeta.tokenLabel : optionsCloudFieldMeta.passwordLabel, disabled };
+      }
+      return { ...field, disabled };
+    };
+
+    return cloudFormSchema.map((row) => (row.kind === 'field'
+      ? { ...row, field: withState(row.field) }
+      : { ...row, fields: row.fields.map(withState) }));
+  }, [cloudFormSchema, cloudDisabledState, draft.webdav.authType]);
   const computedAiFormSchema = useMemo(
     () =>
       aiFormSchema.map((row) => {
@@ -1012,14 +988,14 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     }
   };
 
-  /** 各分区按钮下方的可见反馈：连接测试结果优先于保存状态 */
+  /** 分区内只显示连接测试结果：保存状态已上移到页头，同一件事不在两处出现 */
   const cloudFeedback = getOptionsActionFeedback({
     testState: webdavTest.state,
     testMessage: webdavTest.message,
-    saveState,
-    isDirty,
   });
-  const backupSaveFeedback = getOptionsActionFeedback({ saveState, isDirty });
+  /** 页头保存按钮：整页一个动作，各分区不再各挂一个 */
+  const pageSave = getPageSaveAction({ saveState, isDirty });
+  const activeTabMeta = optionsTabMeta[activeTab];
   const syncCheckFeedback = getSyncCheckFeedback(syncCheckState);
 
 
@@ -1043,7 +1019,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     backupLoadSeq,
     backupRefreshPhase,
     backupRefreshTimers,
-    backupSaveFeedback,
     backupSection,
     backupSubmitting,
     restoreProgress,
@@ -1067,6 +1042,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     cloudFeedback,
     cloudFormSchema,
     cloudSection,
+    pageSave,
+    activeTabMeta,
     computedAiFormSchema,
     computedCloudFormSchema,
     confirmBackupAction,

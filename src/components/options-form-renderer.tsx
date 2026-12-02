@@ -1,9 +1,9 @@
 import type { OptionsActionSchema, OptionsFormFieldSchema, OptionsFormRowSchema } from '@/lib/app-config';
 import type { SettingsData } from '@/lib/dashboard-types';
 import { getOptionsFieldValue, updateSettingsByPath } from '@/lib/view-models';
-import { AlertCircle, Check, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from '@/components/ui/field';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -20,7 +20,6 @@ type BoundAction = OptionsActionSchema & {
   disabled?: boolean;
   loading?: boolean;
   title?: string;
-  status?: 'success' | 'error';
 };
 
 function renderFormField(
@@ -44,18 +43,20 @@ function renderFormField(
   };
 
   if (field.kind === 'switch') {
+    // 开关行不能用会换行的 FieldRow：长说明会把文字挤到开关下一行，标题跟着掉到左边
     return (
-      <FieldRow key={field.path} className="justify-start gap-3">
+      <div key={field.path} className="flex items-start gap-3">
         <Switch
+          className="mt-0.5 shrink-0"
           checked={Boolean(resolveFieldValue(settings, field.path))}
           onCheckedChange={handleFieldChange}
           disabled={field.disabled}
         />
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-foreground/85">{field.title}</div>
           <div className="text-xs text-muted-foreground">{field.description}</div>
         </div>
-      </FieldRow>
+      </div>
     );
   }
 
@@ -155,7 +156,7 @@ export function OptionsActionButtons({ actions }: { actions: ReadonlyArray<Bound
           disabled={action.disabled || action.loading || !action.onClick}
           title={action.disabled && !action.loading ? (action.title ?? action.disabledHint) : action.title}
         >
-          {action.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.status === 'success' ? <Check className="h-3.5 w-3.5 text-success" /> : action.status === 'error' ? <AlertCircle className="h-3.5 w-3.5 text-destructive" /> : <action.icon className={action.disabled ? 'h-3.5 w-3.5 text-muted-foreground/70' : 'h-3.5 w-3.5'} />} {action.label}
+          {action.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <action.icon className={action.disabled ? 'h-3.5 w-3.5 text-muted-foreground/70' : 'h-3.5 w-3.5'} />} {action.label}
         </Button>
       ))}
     </>

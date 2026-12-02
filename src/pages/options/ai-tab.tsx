@@ -18,7 +18,6 @@ export function AiTab({ page }: { page: OptionsPageState }) {
     getAiFieldValue,
     handleAiFieldChange,
     handleAiSettingsChange,
-    handleSave,
     handleTestAi,
     handleUndoAiChanges,
     hasAiPendingChanges,
@@ -33,7 +32,6 @@ export function AiTab({ page }: { page: OptionsPageState }) {
 <SectionCard>
   <div ref={aiSectionRef}>
     <OptionsAiSection
-      title={aiSection.title}
       settings={displayedAiSettings}
       schema={computedAiFormSchema}
       onSettingsChange={handleAiSettingsChange}
@@ -53,7 +51,6 @@ export function AiTab({ page }: { page: OptionsPageState }) {
       onUndoAiChanges={handleUndoAiChanges}
       aiFeedback={aiFeedback}
       onTestAi={handleTestAi}
-      onSave={handleSave}
     />
   </div>
 </SectionCard>

@@ -6,13 +6,11 @@ import { CONFIG_BACKUP_SCOPES } from '@/lib/config-backup';
 import { ConfirmPopover } from '@/components/ui/confirm-popover';
 import { useToast } from '@/components/ui/toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { bindSectionActions } from '@/lib/view-models';
 import { cn, formatClock } from '@/lib/utils';
 import { formatToastText } from '@/lib/toast-queue';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
 import { SectionTable } from '@/components/section-table';
-import { OptionsActionFeedback } from '@/components/options-action-feedback';
 import { OptionsActionButtons } from '@/components/options-form-renderer';
 import { BackupActionButtons } from '@/components/backup-action-buttons';
 import { TableCell, TableRow } from '@/components/ui/table';
@@ -54,7 +52,6 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
     backupLastUpdatedAt,
     backupLoadError,
     backupRefreshPhase,
-    backupSaveFeedback,
     backupSection,
     cloudActionsDisabledTitle,
     cloudBackups,
@@ -74,7 +71,6 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
     handleRestoreClick,
     handleToggleBackupPermanent,
     isCloudReady,
-    isDirty,
     latestBackupFilename,
     loadCloudBackups,
     loading,
@@ -82,7 +78,6 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
     removingBackupFilename,
     requestTabChange,
     restoredBackupFilename,
-    saveState,
   } = page;
 
   return (
@@ -259,18 +254,11 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
       disabled={!draft.webdav.enabled}
     />
   </div>
-  <div className="flex justify-end">
-    <OptionsActionButtons
-      actions={bindSectionActions(backupSection.footerActions, { saveKey: 'saveBackup', saveState, isDirty })}
-    />
-  </div>
   {backupFeedback ? (
     <div className={cn('mt-2 text-xs font-medium', backupFeedback.tone === 'success' ? 'text-success' : 'text-destructive')}>
       {backupFeedback.message}
     </div>
-  ) : (
-    <OptionsActionFeedback message={backupSaveFeedback.message} toneClassName={backupSaveFeedback.toneClassName} className="mt-2" />
-  )}
+  ) : null}
   {!isCloudReady ? (
     <div className="mt-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
       请先完成 WebDAV 配置，再创建、恢复或删除备份。

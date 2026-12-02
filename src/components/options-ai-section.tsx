@@ -21,7 +21,6 @@ type ProviderMeta = {
 };
 
 export function OptionsAiSection({
-  title,
   settings,
   schema,
   onSettingsChange,
@@ -41,9 +40,7 @@ export function OptionsAiSection({
   onUndoAiChanges,
   aiFeedback,
   onTestAi,
-  onSave,
 }: {
-  title: string;
   settings: SettingsData;
   schema: ReadonlyArray<OptionsFormRowSchema>;
   onSettingsChange: (nextSettings: SettingsData) => void;
@@ -63,7 +60,6 @@ export function OptionsAiSection({
   onUndoAiChanges: () => void;
   aiFeedback: AiFeedback;
   onTestAi: () => void;
-  onSave: () => void;
 }) {
   /** 按钮下方的可见反馈：保存/撤销结果优先于连接测试结果 */
   const aiActionFeedback = getOptionsActionFeedback({
@@ -77,7 +73,6 @@ export function OptionsAiSection({
 
   return (
     <>
-      <div className="mb-4 text-base font-semibold text-foreground">{title}</div>
       <div className="space-y-4 text-sm">
         <OptionsFormRenderer
           settings={settings}
@@ -126,11 +121,8 @@ export function OptionsAiSection({
           <OptionsActionButtons
             actions={[
               ...bindSectionActions(footerActions, {
-                saveKey: 'saveAi',
-                saveState,
-                isDirty: hasAiPendingChanges,
                 test: { key: 'testAi', state: aiTest.state, ready: isAiTestReady },
-                handlers: { testAi: onTestAi, saveAi: onSave },
+                handlers: { testAi: onTestAi },
               }),
               ...(shouldShowUndoAiChanges
                 ? [{
