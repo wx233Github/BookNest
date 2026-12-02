@@ -114,19 +114,11 @@
     animation: progress-flow 1.8s linear infinite;
   }
 
+  /* 不确定进度：整条从左往右跑，而不是一条静止的 1/3 实心条（那样读起来像卡在 33%） */
   .progress-flow-indeterminate {
-    position: relative;
-    overflow: hidden;
-    transform: translateX(0);
+    animation: progress-flow-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
-  .progress-flow-indeterminate::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12));
-    animation: progress-flow 1.2s linear infinite;
-  }
 }
 
 @keyframes progress-flow {
@@ -136,6 +128,32 @@
 
   100% {
     transform: translateX(140%);
+  }
+}
+
+@keyframes progress-flow-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+/* 减少动态偏好：无限流光、旋转与入场动画一律停掉，保留静态色块 */
+@media (prefers-reduced-motion: reduce) {
+  .progress-flow-bar::after,
+  .progress-flow-indeterminate {
+    animation: none !important;
+  }
+
+  .progress-flow-indeterminate {
+    width: 100% !important;
+  }
+
+  .animate-spin {
+    animation: none !important;
   }
 }
 

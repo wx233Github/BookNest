@@ -24,6 +24,7 @@ const createBookmarkAdapter = (tree: BookmarkTreeNode[]): BookmarkAdapter => ({
 
 const createStorageAdapter = (queue: AutoOrganizeSuggestion[]): StorageAdapter => ({
   getSettings: async () => defaultSettings,
+  getDeviceId: async () => 'device-1',
   setSettings: async () => {},
   getBackupConfig: async () => ({
     retention: 10,
@@ -37,7 +38,6 @@ const createStorageAdapter = (queue: AutoOrganizeSuggestion[]): StorageAdapter =
   setLastBackupTime: async () => {},
   getLocalBookmarks: async () => null,
   setLocalBookmarks: async () => {},
-  getDeviceId: async () => 'device-1',
   getLogs: async () => [],
   setLogs: async () => {},
   clearLogs: async () => {},

@@ -1,15 +1,4 @@
 import type { BackupResult } from '@/core/types/backup';
-import type { DashboardData } from '@/lib/dashboard-types';
-
-export const mapBackupListToDashboard = (
-  backups: { filename: string; createdAt: string; size?: number; permanent?: boolean }[]
-): DashboardData['backups'] =>
-  backups.map((f) => ({
-    id: f.filename,
-    createdAt: f.createdAt,
-    size: f.size,
-    ...(f.permanent === undefined ? {} : { permanent: f.permanent }),
-  }));
 
 export const resolveCreateBackupOutcome = (
   result: BackupResult,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createDashboardLoader } from '../dashboard-loader';
+import { writeCachedCompare } from '../compare-cache';
 import { createMockDashboardData, defaultSettings } from '../dashboard-defaults';
 import type { CompareResult, SyncManifest } from '@/core/types/sync';
 import type { DashboardData } from '../dashboard-types';
@@ -36,7 +37,6 @@ test('createDashboardLoader 会加载 dashboard 数据并写回 compare', async 
     localChange: { change: 2, period: '刚刚' },
     syncState: { lastSyncedAt: 'sync-time' },
     logs: [{ id: 'log-1', at: '2026-04-11T00:00:00.000Z', message: 'log', level: 'info' }],
-    backups: [{ id: 'b1', createdAt: '2026-04-11T00:00:00.000Z', size: 1 }],
     settings,
     taskResults: { brokenLinks: null, duplicateBookmarks: null },
     suggestions: [],
@@ -50,14 +50,16 @@ test('createDashboardLoader 会加载 dashboard 数据并写回 compare', async 
     },
     getBookmarkCount: async () => 11,
     getBookmarkChange: async () => ({ change: 2, period: '刚刚' }),
-    loadBackups: async () => [{ id: 'b1', createdAt: '2026-04-11T00:00:00.000Z', reason: 'manual', snapshot: { counts: { bookmarks: 1 } } }],
     getLastSyncTime: async () => 'sync-time',
     getLogs: async () => [{ id: 'log-1', at: '2026-04-11T00:00:00.000Z', message: 'log', level: 'info' }],
     getSuggestions: async () => [],
     loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
     hasConfiguredWebdav: (value) => value === settings,
-    getSyncEngine: () => ({ compare: async () => compareResult }),
-    getManifestManager: () => ({ loadManifest: async () => remoteManifest }),
+    getSyncEngine: () => ({
+      compare: async () => compareResult,
+      loadRemoteManifest: async () => createManifest(),
+      getLocalState: async () => ({ bookmarks: [], checksum: 'local-1' }),
+    }),
     buildCompare: (payload) => {
       calls.push(`buildCompare:${payload.compareResult?.status ?? 'fallback'}`);
       return builtCompare;
@@ -71,7 +73,6 @@ test('createDashboardLoader 会加载 dashboard 数据并写回 compare', async 
       assert.equal(payload.bookmarkCount, 11);
       assert.deepEqual(payload.bookmarkChange, { change: 2, period: '刚刚' });
       assert.equal(payload.lastSync, 'sync-time');
-      assert.deepEqual(payload.backups, [{ id: 'b1', createdAt: '2026-04-11T00:00:00.000Z', reason: 'manual', snapshot: { counts: { bookmarks: 1 } } }]);
       assert.deepEqual(payload.logs, [{ id: 'log-1', at: '2026-04-11T00:00:00.000Z', message: 'log', level: 'info' }]);
       assert.deepEqual(payload.suggestions, []);
       assert.deepEqual(payload.settings, { ...settings, cloned: true });
@@ -109,14 +110,12 @@ test('createDashboardLoader 无 syncEngine 时回退到默认 compare，并在�
     },
     getBookmarkCount: async () => 0,
     getBookmarkChange: async () => ({ change: 0, period: '今天' }),
-    loadBackups: async () => [],
     getLastSyncTime: async () => null,
     getLogs: async () => [],
     getSuggestions: async () => [],
     loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
     hasConfiguredWebdav: () => true,
     getSyncEngine: () => null,
-    getManifestManager: () => ({ loadManifest: async () => createManifest() }),
     buildCompare: (payload) => {
       assert.equal(payload.settings, null);
       assert.equal(payload.compareResult, undefined);
@@ -132,7 +131,6 @@ test('createDashboardLoader 无 syncEngine 时回退到默认 compare，并在�
         snapshot: { counts: { bookmarks: payload.bookmarkCount } },
         localChange: payload.bookmarkChange,
         syncState: { lastSyncedAt: payload.lastSync },
-        backups: payload.backups,
         logs: payload.logs,
         suggestions: payload.suggestions,
         taskResults: payload.taskResults,
@@ -163,14 +161,16 @@ test('createDashboardLoader compare 异常时会上报并回退', async () => {
     initializeServices: async () => {},
     getBookmarkCount: async () => 1,
     getBookmarkChange: async () => ({ change: 0, period: '今天' }),
-    loadBackups: async () => [],
     getLastSyncTime: async () => null,
     getLogs: async () => [],
     getSuggestions: async () => [],
     loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
     hasConfiguredWebdav: () => true,
-    getSyncEngine: () => ({ compare: async () => { throw new Error('boom'); } }),
-    getManifestManager: () => null,
+    getSyncEngine: () => ({
+      compare: async () => { throw new Error('boom'); },
+      loadRemoteManifest: async () => null,
+      getLocalState: async () => ({ bookmarks: [], checksum: 'local-1' }),
+    }),
     buildCompare: (payload) => {
       assert.equal(payload.compareResult, undefined);
       return fallbackCompare;
@@ -182,7 +182,6 @@ test('createDashboardLoader compare 异常时会上报并回退', async () => {
       snapshot: { counts: { bookmarks: payload.bookmarkCount } },
       localChange: payload.bookmarkChange,
       syncState: { lastSyncedAt: payload.lastSync },
-      backups: payload.backups,
       logs: payload.logs,
       suggestions: payload.suggestions,
       taskResults: payload.taskResults,
@@ -202,63 +201,6 @@ test('createDashboardLoader compare 异常时会上报并回退', async () => {
   assert.match(String(compareErrors[0]), /boom/);
 });
 
-test('createDashboardLoader 远端 manifest 读取失败时不触发 compare 错误并回退 remoteManifest 为 null', async () => {
-  const compareErrors: unknown[] = [];
-  const compareResult = createCompareResult('remote_ahead');
-  const builtCompare: DashboardData['compare'] = {
-    status: 'remote_ahead',
-    differences: [],
-  };
-
-  const loader = createDashboardLoader({
-    loadSettings: async () => defaultSettings,
-    initializeServices: async () => {},
-    getBookmarkCount: async () => 1,
-    getBookmarkChange: async () => ({ change: 0, period: '今天' }),
-    loadBackups: async () => [],
-    getLastSyncTime: async () => null,
-    getLogs: async () => [],
-    getSuggestions: async () => [],
-    loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
-    hasConfiguredWebdav: () => true,
-    getSyncEngine: () => ({ compare: async () => compareResult }),
-    getManifestManager: () => ({
-      loadManifest: async () => {
-        throw new Error('manifest boom');
-      },
-    }),
-    buildCompare: (payload) => {
-      assert.equal(payload.compareResult?.status, 'remote_ahead');
-      assert.equal(payload.remoteManifest, null);
-      return builtCompare;
-    },
-    updateCompare: () => {},
-    buildResponse: (payload) => ({
-      ...createMockDashboardData(),
-      compare: payload.compare,
-      snapshot: { counts: { bookmarks: payload.bookmarkCount } },
-      localChange: payload.bookmarkChange,
-      syncState: { lastSyncedAt: payload.lastSync },
-      backups: payload.backups,
-      logs: payload.logs,
-      suggestions: payload.suggestions,
-      taskResults: payload.taskResults,
-      settings: payload.settings,
-    }),
-    cloneSettings: () => defaultSettings,
-    loadDefaultSettings: async () => defaultSettings,
-    onCompareError: (error) => {
-      compareErrors.push(error);
-    },
-    getBaseData: () => createMockDashboardData(),
-  });
-
-  const result = await loader.getDashboard();
-
-  assert.equal(result.compare, builtCompare);
-  assert.equal(compareErrors.length, 0);
-});
-
 test('createDashboardLoader 每次读取时都应返回最新 reviewWorkflow，而不是初始化快照', async () => {
   const baseData = createMockDashboardData();
   let currentBaseData: DashboardData = baseData;
@@ -268,14 +210,12 @@ test('createDashboardLoader 每次读取时都应返回最新 reviewWorkflow，�
     initializeServices: async () => {},
     getBookmarkCount: async () => 1,
     getBookmarkChange: async () => ({ change: 0, period: '今天' }),
-    loadBackups: async () => [],
     getLastSyncTime: async () => null,
     getLogs: async () => [],
     getSuggestions: async () => [],
     loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
     hasConfiguredWebdav: () => false,
     getSyncEngine: () => null,
-    getManifestManager: () => null,
     buildCompare: () => ({ status: 'not_configured', differences: [] }),
     updateCompare: () => {},
     buildResponse: (payload) => ({
@@ -284,7 +224,6 @@ test('createDashboardLoader 每次读取时都应返回最新 reviewWorkflow，�
       snapshot: { counts: { bookmarks: payload.bookmarkCount } },
       localChange: payload.bookmarkChange,
       syncState: { lastSyncedAt: payload.lastSync },
-      backups: payload.backups,
       logs: payload.logs,
       suggestions: payload.suggestions,
       taskResults: payload.taskResults,
@@ -312,4 +251,132 @@ test('createDashboardLoader 每次读取时都应返回最新 reviewWorkflow，�
 
   assert.equal(result.reviewWorkflow.stage, 'folder_review');
   assert.equal(result.reviewWorkflow.stages.folder_review, '2026-04-18T00:00:00.000Z');
+});
+
+test('云端与本地指纹都没变时跳过整份快照下载', async () => {
+  const stored: Record<string, unknown> = {};
+  const globalWithChrome = globalThis as { chrome?: unknown };
+  globalWithChrome.chrome = {
+    storage: {
+      local: {
+        get: async (key: string) => ({ [key]: stored[key] }),
+        set: async (value: Record<string, unknown>) => {
+          Object.assign(stored, value);
+        },
+      },
+    },
+  };
+
+  try {
+    const settings = { ...defaultSettings, webdav: { ...defaultSettings.webdav, enabled: true, baseUrl: 'https://dav.example.com/', password: 'p', username: 'u' } };
+    const cachedCompare: DashboardData['compare'] = { status: 'in_sync', differences: [], remoteManifest: { bookmarkCount: 3 } };
+    writeCachedCompare('https://dav.example.com/', cachedCompare, { manifestChecksum: 'same', localChecksum: 'same-local' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    let compareCalls = 0;
+    const loader = createDashboardLoader({
+      loadSettings: async () => settings,
+      initializeServices: async () => {},
+      getBookmarkCount: async () => 3,
+      getBookmarkChange: async () => ({ change: 0, period: '今天' }),
+      getLastSyncTime: async () => null,
+      getLogs: async () => [],
+      getSuggestions: async () => [],
+      loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
+      hasConfiguredWebdav: () => true,
+      getSyncEngine: () => ({
+        compare: async () => {
+          compareCalls += 1;
+          return createCompareResult('in_sync');
+        },
+        loadRemoteManifest: async () => ({ ...createManifest(), checksum: 'same' }),
+        getLocalState: async () => ({ bookmarks: [], checksum: 'same-local' }),
+      }),
+      buildCompare: () => cachedCompare,
+      updateCompare: () => {},
+      buildResponse: (payload) => ({
+        ...createMockDashboardData(),
+        compare: payload.compare,
+        snapshot: { counts: { bookmarks: payload.bookmarkCount } },
+        settings: payload.settings,
+        logs: payload.logs,
+        suggestions: payload.suggestions,
+        taskResults: payload.taskResults,
+      }),
+      cloneSettings: () => settings,
+      loadDefaultSettings: async () => settings,
+      onCompareError: () => {},
+      getBaseData: () => createMockDashboardData(),
+    });
+
+    const dashboard = await loader.getDashboard();
+    assert.equal(compareCalls, 0);
+    assert.deepEqual(dashboard?.compare, cachedCompare);
+  } finally {
+    delete globalWithChrome.chrome;
+  }
+});
+
+test('任一侧指纹变了就必须重新比对', async () => {
+  const stored: Record<string, unknown> = {};
+  const globalWithChrome = globalThis as { chrome?: unknown };
+  globalWithChrome.chrome = {
+    storage: {
+      local: {
+        get: async (key: string) => ({ [key]: stored[key] }),
+        set: async (value: Record<string, unknown>) => {
+          Object.assign(stored, value);
+        },
+      },
+    },
+  };
+
+  try {
+    const settings = { ...defaultSettings, webdav: { ...defaultSettings.webdav, enabled: true, baseUrl: 'https://dav.example.com/', password: 'p', username: 'u' } };
+    writeCachedCompare('https://dav.example.com/', { status: 'in_sync', differences: [] }, { manifestChecksum: 'old', localChecksum: 'old-local' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    let compareCalls = 0;
+    const fresh: DashboardData['compare'] = { status: 'local_ahead', differences: [] };
+    const loader = createDashboardLoader({
+      loadSettings: async () => settings,
+      initializeServices: async () => {},
+      getBookmarkCount: async () => 3,
+      getBookmarkChange: async () => ({ change: 0, period: '今天' }),
+      getLastSyncTime: async () => null,
+      getLogs: async () => [],
+      getSuggestions: async () => [],
+      loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
+      hasConfiguredWebdav: () => true,
+      getSyncEngine: () => ({
+        compare: async () => {
+          compareCalls += 1;
+          return createCompareResult('local_ahead');
+        },
+        loadRemoteManifest: async () => ({ ...createManifest(), checksum: 'new' }),
+        getLocalState: async () => ({ bookmarks: [], checksum: 'new-local' }),
+      }),
+      buildCompare: () => fresh,
+      updateCompare: () => {},
+      buildResponse: (payload) => ({
+        ...createMockDashboardData(),
+        compare: payload.compare,
+        snapshot: { counts: { bookmarks: payload.bookmarkCount } },
+        settings: payload.settings,
+        logs: payload.logs,
+        suggestions: payload.suggestions,
+        taskResults: payload.taskResults,
+      }),
+      cloneSettings: () => settings,
+      loadDefaultSettings: async () => settings,
+      onCompareError: () => {},
+      getBaseData: () => createMockDashboardData(),
+    });
+
+    const dashboard = await loader.getDashboard();
+    assert.equal(compareCalls, 1);
+    assert.deepEqual(dashboard?.compare, fresh);
+  } finally {
+    delete globalWithChrome.chrome;
+  }
 });

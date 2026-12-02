@@ -1,8 +1,14 @@
+import { useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, RefreshCw } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { optionsBackupMeta } from '@/lib/app-config';
+import { optionsBackupMeta, optionsConfigBackupMeta, optionsToastText } from '@/lib/app-config';
+import { CONFIG_BACKUP_SCOPES } from '@/lib/config-backup';
+import { ConfirmPopover } from '@/components/ui/confirm-popover';
+import { useToast } from '@/components/ui/toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { bindSectionActions } from '@/lib/view-models';
-import { cn, formatClock, formatTime } from '@/lib/utils';
+import { cn, formatClock } from '@/lib/utils';
+import { formatToastText } from '@/lib/toast-queue';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
 import { SectionTable } from '@/components/section-table';
@@ -13,8 +19,35 @@ import { TableCell, TableRow } from '@/components/ui/table';
 
 import type { OptionsPageState } from './use-options-page-state';
 
+/** 备份条目副标题：书签数 · 文件夹数 · 总数（旧备份没有 folderCount 时只显示书签数） */
+const formatBackupCounts = (file: { bookmarkCount?: number; folderCount?: number }): string | null => {
+  if (typeof file.bookmarkCount !== 'number') return null;
+  if (typeof file.folderCount !== 'number') {
+    return formatToastText(optionsBackupMeta.bookmarkCountTemplate, { count: file.bookmarkCount });
+  }
+  const bookmarkOnly = Math.max(0, file.bookmarkCount - file.folderCount);
+  return [
+    formatToastText(optionsBackupMeta.bookmarkCountTemplate, { count: bookmarkOnly }),
+    formatToastText(optionsBackupMeta.folderCountTemplate, { count: file.folderCount }),
+    formatToastText(optionsBackupMeta.totalCountTemplate, { count: file.bookmarkCount }),
+  ].join(' · ');
+};
+
+
+
 /** backup 分区界面：只负责布局，状态与行为来自 useOptionsPageState。 */
 export function BackupTab({ page }: { page: OptionsPageState }) {
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
+  const clearBookmarksButtonRef = useRef<HTMLButtonElement>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    text: string;
+    scopeLabel: string;
+    bookmarkCount: number;
+    logCount: number;
+  } | null>(null);
+  const { toast: pushToast } = useToast();
+  const maxImportBytes = 5 * 1024 * 1024;
   const {
     areCloudActionsAvailable,
     backupFeedback,
@@ -26,9 +59,18 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
     cloudActionsDisabledTitle,
     cloudBackups,
     cloudBackupsLoading,
+    configBackupScope,
+    configBackupBusy,
+    setConfigBackupScope,
+    handleExportConfigBackup,
+    handleImportConfigBackupFile,
+    handleInspectConfigBackupFile,
     draft,
     handleCreateBackup,
     handleDeleteClick,
+    clearBookmarksBusy,
+    clearBookmarksConfirm,
+    handleClearLocalBookmarks,
     handleRestoreClick,
     handleToggleBackupPermanent,
     isCloudReady,
@@ -44,7 +86,108 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
   } = page;
 
   return (
+    <>
 <SectionCard>
+        <div className="mb-4">
+          <div className="text-base font-semibold text-foreground">{optionsConfigBackupMeta.sectionTitle}</div>
+          <div className="mt-1 text-xs leading-5 text-muted-foreground">{optionsConfigBackupMeta.sectionHint}</div>
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{optionsConfigBackupMeta.scopeFieldLabel}</span>
+            <Select value={configBackupScope} onValueChange={(value) => setConfigBackupScope(value as typeof configBackupScope)}>
+              <SelectTrigger className="h-8 w-[150px] text-xs" aria-label={optionsConfigBackupMeta.scopeFieldLabel}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CONFIG_BACKUP_SCOPES.map((option) => (
+                  <SelectItem key={option.id} value={option.id} className="text-xs">
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                if (file.size > maxImportBytes) {
+                  pushToast({ title: '文件过大，请选择 5MB 以内的备份文件', tone: 'error' });
+                  return;
+                }
+                void (async () => {
+                  try {
+                    const text = await file.text();
+                    // 解析/解密/校验都在 lib 里：页面只负责拿预览结果问用户
+                    const summary = await handleInspectConfigBackupFile(text);
+                    if (!summary) {
+                      pushToast({ title: optionsToastText.configBackupImportFailed, tone: 'error' });
+                      return;
+                    }
+                    setPendingImport({
+                      text,
+                      scopeLabel: summary.scopeLabel,
+                      bookmarkCount: summary.bookmarkCount,
+                      logCount: summary.logCount,
+                    });
+                  } catch {
+                    pushToast({ title: optionsToastText.configBackupImportFailed, tone: 'error' });
+                  }
+                })();
+              }}
+            />
+            <Button
+              ref={importButtonRef}
+              variant="outline"
+              size="sm"
+              className="h-8 px-3 text-xs"
+              onClick={() => importInputRef.current?.click()}
+              disabled={configBackupBusy !== null}
+            >
+              {configBackupBusy === 'import' ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+              {optionsConfigBackupMeta.importButtonLabel}
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 px-3 text-xs"
+              disabled={configBackupBusy !== null}
+              onClick={() => {
+                void handleExportConfigBackup().then((file) => {
+                  if (!file) return;
+                  const blob = new Blob([file], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `${optionsConfigBackupMeta.exportFileNamePrefix}-${new Date().toISOString().slice(0, 10)}.json`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                });
+              }}
+            >
+              {optionsConfigBackupMeta.exportButtonLabel}
+            </Button>
+            <Button
+              ref={clearBookmarksButtonRef}
+              variant="outline"
+              size="sm"
+              className="h-8 px-3 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              disabled={clearBookmarksBusy}
+              onClick={() => clearBookmarksConfirm.open(clearBookmarksButtonRef.current as HTMLButtonElement)}
+            >
+              {clearBookmarksBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+              {optionsConfigBackupMeta.clearBookmarksButtonLabel}
+            </Button>
+          </div>
+        </div>
+      </SectionCard>
+      <SectionCard className="mt-4">
   <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
     <div className="min-w-0">
       <div className="text-base font-semibold text-foreground">{backupSection.title}</div>
@@ -173,7 +316,10 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
                   )}
                 >
                   <TableCell className="max-w-[160px] truncate text-xs">{file.filename}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{file.createdAt ? formatTime(file.createdAt) : '-'}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {file.createdAt ? formatClock(file.createdAt) : '-'}
+                    {formatBackupCounts(file) ? ` · ${formatBackupCounts(file)}` : ''}
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{file.size ? `${Math.round(file.size / 1024)} KB` : '-'}</TableCell>
                   <TableCell className="text-right">
                     <BackupActionButtons
@@ -190,12 +336,12 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
               ))}
             </SectionTable>
           </div>
-          <div className="space-y-3 sm:hidden">
+          <div className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-card shadow-sm sm:hidden">
             {cloudBackups.map((file) => (
               <div
                 key={file.filename}
                 className={cn(
-                  'rounded-2xl bg-card px-3.5 py-3 shadow-sm',
+                  'px-3.5 py-3',
                   file.filename === latestBackupFilename && 'animate-[backup-created_1800ms_ease-out]',
                   file.filename === removingBackupFilename && 'animate-[backup-removed_180ms_ease-in_forwards]',
                 )}
@@ -208,10 +354,11 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
                     </span>
                   ) : null}
                 </div>
-                <div className="mt-[5px] flex items-center gap-1.5 text-[12.5px] tabular-nums text-muted-foreground">
-                  <span>{file.createdAt ? formatTime(file.createdAt) : '-'}</span>
-                  {file.size ? <span>·</span> : null}
-                  {file.size ? <span>{`${Math.round(file.size / 1024)} KB`}</span> : null}
+                <div className="mt-[5px] flex items-baseline gap-2 text-[12.5px] leading-5 tabular-nums text-muted-foreground">
+                  <span className="min-w-0 flex-1">
+                    {[file.createdAt ? formatClock(file.createdAt) : '-', formatBackupCounts(file)].filter(Boolean).join(' · ')}
+                  </span>
+                  {file.size ? <span className="shrink-0">{`${Math.round(file.size / 1024)}\u00a0KB`}</span> : null}
                 </div>
                 <BackupActionButtons
                   permanent={Boolean(file.permanent)}
@@ -231,5 +378,39 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
     </div>
   )}
 </SectionCard>
+      <ConfirmPopover
+        open={pendingImport !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPendingImport(null);
+        }}
+        anchor={importButtonRef.current}
+        title={optionsConfigBackupMeta.importConfirmTitle}
+        description={
+          pendingImport
+            ? `${optionsConfigBackupMeta.importConfirmDescription}（${pendingImport.scopeLabel}，${pendingImport.bookmarkCount} 个书签）`
+            : ''
+        }
+        confirmText={optionsConfigBackupMeta.importButtonLabel}
+        pending={configBackupBusy === 'import'}
+        onConfirm={() => {
+          const text = pendingImport?.text;
+          setPendingImport(null);
+          if (text) void handleImportConfigBackupFile(text);
+        }}
+      />
+      <ConfirmPopover
+        open={clearBookmarksConfirm.isOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) clearBookmarksConfirm.close();
+        }}
+        anchor={clearBookmarksConfirm.anchor}
+        title={optionsConfigBackupMeta.clearBookmarksConfirmTitle}
+        description={optionsConfigBackupMeta.clearBookmarksConfirmDescription}
+        confirmText={optionsConfigBackupMeta.clearBookmarksConfirmLabel}
+        tone="danger"
+        pending={clearBookmarksBusy}
+        onConfirm={() => void handleClearLocalBookmarks()}
+      />
+    </>
   );
 }

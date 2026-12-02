@@ -46,7 +46,7 @@ test('ReviewTaskWorkspace 使用移动端紧凑选择区和固定底部开始栏
   assert.match(markup, /rounded-xl border border-border\/75 bg-card shadow-\[0_-4px_14px_rgba\(15,23,42,0\.04\)\]/);
   assert.match(markup, /选择任务/);
   assert.match(markup, /开始执行/);
-  assert.match(markup, /class="[^"]*h-10 w-full rounded-xl px-4 text-sm font-semibold transition-all[^"]*"/);
+  assert.match(markup, /class="[^"]*h-10 w-full rounded-xl px-4 text-sm font-semibold transition-colors[^"]*"/);
   assert.doesNotMatch(markup, /rounded-xl border border-border\/75 bg-card p-2/);
   assert.match(markup, /flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm/);
   assert.match(markup, /rounded-\[5px\] border/);

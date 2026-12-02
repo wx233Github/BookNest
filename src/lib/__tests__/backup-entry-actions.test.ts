@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createMockDashboardData } from '../dashboard-defaults';
 import { createBackupEntryActions } from '../backup-entry-actions';
-import type { DashboardData } from '@/lib/dashboard-types';
 
 type BackupManagerLike = NonNullable<ReturnType<Parameters<typeof createBackupEntryActions>[0]['getBackupManager']>>;
 
@@ -93,62 +91,3 @@ test('createBackupEntryActions 成功后写日志失败时不把 createBackup �
   await assert.doesNotReject(() => actions.createBackup());
 });
 
-test('createBackupEntryActions createBackup 成功后会同步更新内存 backups', async () => {
-  let currentDashboard: DashboardData = createMockDashboardData();
-  const actions = createBackupEntryActions({
-    getBackupManager: () => createBackupManager({
-      listBackups: async () => [
-        { filename: 'backup_1.json', createdAt: '2026-04-18T00:00:00.000Z', size: 4567 },
-      ],
-    }),
-    getDashboard: () => currentDashboard,
-    setDashboard: (next: DashboardData) => {
-      currentDashboard = next;
-    },
-    pushLog: async () => {},
-  });
-
-  await actions.createBackup();
-
-  assert.deepEqual(currentDashboard.backups, [
-    { id: 'backup_1.json', createdAt: '2026-04-18T00:00:00.000Z', size: 4567 },
-  ]);
-});
-
-test('createBackupEntryActions deleteBackup 成功后会同步更新内存 backups', async () => {
-  let currentDashboard: DashboardData = {
-    ...createMockDashboardData(),
-    backups: [
-      { id: 'old.json', createdAt: '2026-04-17T00:00:00.000Z', size: 1234 },
-    ],
-  };
-  const actions = createBackupEntryActions({
-    getBackupManager: () => createBackupManager({
-      listBackups: async () => [],
-    }),
-    getDashboard: () => currentDashboard,
-    setDashboard: (next: DashboardData) => {
-      currentDashboard = next;
-    },
-    pushLog: async () => {},
-  });
-
-  await actions.deleteBackup('old.json');
-
-  assert.deepEqual(currentDashboard.backups, []);
-});
-
-test('createBackupEntryActions createBackup 后刷新 backups 失败时不把主流程伪装成失败', async () => {
-  const actions = createBackupEntryActions({
-    getBackupManager: () => createBackupManager({
-      listBackups: async () => {
-        throw new Error('list failed');
-      },
-    }),
-    getDashboard: () => createMockDashboardData(),
-    setDashboard: () => {},
-    pushLog: async () => {},
-  });
-
-  await assert.doesNotReject(() => actions.createBackup());
-});

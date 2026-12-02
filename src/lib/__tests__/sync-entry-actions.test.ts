@@ -80,12 +80,14 @@ test('createSyncEntryActions syncPull 会传递进度回调并更新进度状态
 
   await actions.syncPull();
 
-  assert.equal(progressUpdates.length, 5);
+  // 末尾多一次显式「完成」：否则下载结束的瞬间卡片会直接消失，看不到收尾
+  assert.equal(progressUpdates.length, 6);
   assert.deepEqual(progressUpdates[0], { phase: 'preparing', processed: 0, total: 0 });
   assert.deepEqual(progressUpdates[1], { phase: 'preparing', processed: 0, total: 100 });
   assert.deepEqual(progressUpdates[2], { phase: 'processing', processed: 50, total: 100 });
   assert.deepEqual(progressUpdates[3], { phase: 'finalizing', processed: 100, total: 100 });
-  assert.equal(progressUpdates[4], undefined);
+  assert.deepEqual(progressUpdates[4], { phase: 'finalizing', processed: 100, total: 100 });
+  assert.equal(progressUpdates[5], undefined);
 });
 
 test('createSyncEntryActions syncMerge 成功时会按冲突数切换日志等级', async () => {
@@ -94,7 +96,7 @@ test('createSyncEntryActions syncMerge 成功时会按冲突数切换日志等�
     isReady: () => true,
     runPush: async () => {},
     runPull: async () => {},
-    runMerge: async () => ({ conflictsCount: 2 }),
+    runMerge: async () => ({ conflictsCount: 2, count: 12 }),
     setCompareStatus: () => {},
     setLastSyncedAt: () => {},
     setSyncProgress: () => {},
@@ -106,10 +108,13 @@ test('createSyncEntryActions syncMerge 成功时会按冲突数切换日志等�
 
   await actions.syncMerge();
 
-  assert.deepEqual(logs, [{ message: '已执行合并同步，处理 2 项冲突', level: 'warning' }]);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0]?.level, 'warning');
+  // 日志要同时说清冲突数、本次涉及条数与耗时，而不是只报一个冲突数
+  assert.match(logs[0]?.message ?? '', /^已执行合并同步，处理 2 项冲突（共 12 项 · 耗时 \S+）$/);
 });
 
-test('createSyncEntryActions syncMerge 无冲突时也会写回同步状态与时间', async () => {
+test('createSyncEntryActions syncMerge 无冲突时写实际动作而不是「处理 0 项冲突」', async () => {
   const compareStatuses: string[] = [];
   const syncTimes: string[] = [];
   const logs: Array<{ message: string; level?: string }> = [];
@@ -117,7 +122,7 @@ test('createSyncEntryActions syncMerge 无冲突时也会写回同步状态与�
     isReady: () => true,
     runPush: async () => {},
     runPull: async () => {},
-    runMerge: async () => ({ conflictsCount: 0 }),
+    runMerge: async () => ({ conflictsCount: 0, count: 5 }),
     setCompareStatus: (status) => {
       compareStatuses.push(status);
     },
@@ -135,7 +140,62 @@ test('createSyncEntryActions syncMerge 无冲突时也会写回同步状态与�
 
   assert.deepEqual(compareStatuses, ['in_sync']);
   assert.deepEqual(syncTimes, ['2026-04-10T00:00:00.000Z']);
-  assert.deepEqual(logs, [{ message: '已执行合并同步，处理 0 项冲突', level: 'info' }]);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0]?.level, 'info');
+  assert.match(logs[0]?.message ?? '', /^两端已一致，本次没有改动（共 5 项 · 耗时 \S+）$/);
+});
+
+test('createSyncEntryActions syncMerge 把新增/更新/删除写进日志', async () => {
+  const logs: Array<{ message: string }> = [];
+  const actions = createSyncEntryActions({
+    isReady: () => true,
+    runPush: async () => {},
+    runPull: async () => {},
+    runMerge: async () => ({
+      conflictsCount: 0,
+      count: 142,
+      summary: { added: 2, modified: 5, deleted: 1 },
+    }),
+    setCompareStatus: () => {},
+    setLastSyncedAt: () => {},
+    setSyncProgress: () => {},
+    pushLog: async (message) => {
+      logs.push({ message });
+    },
+    now: () => '2026-04-10T00:00:00.000Z',
+  });
+
+  await actions.syncMerge();
+
+  assert.match(logs[0]?.message ?? '', /^已合并同步：新增 2 项、更新 5 项、删除 1 项（共 142 项 · 耗时 \S+）$/);
+});
+
+test('createSyncEntryActions syncMerge 会透传进度并带上 merge 动作', async () => {
+  const progressUpdates: Array<{ progress: SyncProgress | undefined; action?: string }> = [];
+  const actions = createSyncEntryActions({
+    isReady: () => true,
+    runPush: async () => {},
+    runPull: async () => {},
+    runMerge: async (onProgress) => {
+      onProgress?.({ phase: 'processing', processed: 3, total: 10 });
+      return { conflictsCount: 0, count: 10 };
+    },
+    setCompareStatus: () => {},
+    setLastSyncedAt: () => {},
+    setSyncProgress: (progress, action) => {
+      progressUpdates.push({ progress, action });
+    },
+    pushLog: async () => {},
+    now: () => '2026-04-10T00:00:00.000Z',
+  });
+
+  await actions.syncMerge();
+
+  // 同步中心靠「动作 + 阶段 + 进度」渲染阶段标签与进度条，三者都得发出去
+  assert.deepEqual(progressUpdates.map((item) => item.action), ['merge', 'merge', 'merge', undefined]);
+  assert.deepEqual(progressUpdates[1]?.progress, { phase: 'processing', processed: 3, total: 10 });
+  assert.deepEqual(progressUpdates[2]?.progress, { phase: 'finalizing', processed: 10, total: 10 });
+  assert.equal(progressUpdates[3]?.progress, undefined);
 });
 
 test('createSyncEntryActions 失败时保留原始异常并记录失败日志', async () => {
@@ -186,4 +246,31 @@ test('createSyncEntryActions 成功后写日志失败时不回滚同步成功状
   await assert.doesNotReject(() => actions.syncPush());
   assert.deepEqual(compareStatuses, ['in_sync']);
   assert.deepEqual(syncTimes, ['2026-04-10T00:00:00.000Z']);
+});
+
+test('createSyncEntryActions 成功日志附带耗时与拉取数量', async () => {
+  const logs: Array<{ message: string; level?: string }> = [];
+  const actions = createSyncEntryActions({
+    isReady: () => true,
+    runPush: async () => {},
+    runPull: async (onProgress) => {
+      onProgress?.({ phase: 'processing', processed: 100, total: 100 });
+    },
+    runMerge: async () => ({ conflictsCount: 0 }),
+    setCompareStatus: () => {},
+    setLastSyncedAt: () => {},
+    setSyncProgress: () => {},
+    pushLog: async (message, level) => {
+      logs.push({ message, level });
+    },
+    now: () => '2026-04-10T00:00:00.000Z',
+  });
+
+  await actions.syncPush();
+  await actions.syncPull();
+
+  assert.match(logs[0]?.message ?? '', /（耗时 \d+(ms|s)）$/);
+  assert.match(logs[1]?.message ?? '', /（共 100 项 · 耗时 \d+(ms|s)）$/);
+  assert.equal(logs[0]?.level, 'info');
+  assert.equal(logs[1]?.level, 'info');
 });

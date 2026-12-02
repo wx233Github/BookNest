@@ -2,6 +2,8 @@ import { createAutoOrganizeEntryActions } from '@/lib/auto-organize-entry-action
 import { createExternalUrlAction } from '@/lib/external-url-action';
 import { createSuggestionGenerationAction } from '@/lib/suggestion-generation';
 import { createBackupEntryActions } from '@/lib/backup-entry-actions';
+import { createBookmarkMaintenanceActions } from '@/lib/bookmark-maintenance-actions';
+import { createConfigBackupEntryActions } from '@/lib/config-backup-entry-actions';
 import { throwIfAborted } from '@/lib/broken-link-probe';
 import { createBrokenLinkCheckAction } from '@/lib/broken-link-check-action';
 import { createConnectionTestActions } from '@/lib/connection-test-actions';
@@ -29,9 +31,16 @@ import type { TaskResultsState } from '@/core/types/task-results';
 import type { BackupManager, ConflictResolver, SyncEngine } from '@/core/services';
 import type { SyncProgress } from '@/core/types/sync';
 import { shouldCreateSyncBackup } from '@/lib/sync-backup-policy';
+import { writeSyncRuntime } from '@/lib/sync-runtime';
+import { readCachedCompare, writeCachedCompare } from '@/lib/compare-cache';
+import { applyPostSyncCompareTruth } from '@/lib/sync-compare-truth';
 import type { ReviewScopeGroup } from '@/lib/review-workspace-types';
 
-type PushLog = (message: string, level?: 'info' | 'warning' | 'error') => Promise<void>;
+type PushLog = (
+  message: string,
+  level?: 'info' | 'warning' | 'error',
+  meta?: { action: 'push' | 'pull' | 'merge'; added?: number; modified?: number; deleted?: number; count?: number; durationMs?: number },
+) => Promise<void>;
 type ReviewStage = DashboardData['reviewWorkflow']['stage'];
 type MinimalStorageAdapter = Pick<
   StorageAdapter,
@@ -41,6 +50,11 @@ type MinimalStorageAdapter = Pick<
   | 'clearTaskResults'
   | 'getSuggestions'
   | 'setSuggestions'
+  | 'getLogs'
+  | 'setLogs'
+  | 'getLocalBookmarks'
+  | 'setLocalBookmarks'
+  | 'clearSyncBaseline'
   | 'getAutoOrganizeSuggestions'
   | 'setAutoOrganizeSuggestions'
   | 'setAutoOrganizeRecentFolder'
@@ -140,12 +154,12 @@ export const createExtensionActionBundle = (deps: {
     setStrategy: (strategy) => {
       deps.conflictResolver.setStrategy(strategy);
     },
-    runMerge: async () => {
+    runMerge: async (onProgress?: (progress: SyncProgress) => void) => {
       const syncEngine = deps.getSyncEngine();
       if (!syncEngine) {
         throw new Error('syncEngine unavailable');
       }
-      return syncEngine.merge();
+      return syncEngine.merge(onProgress);
     },
   });
 
@@ -183,8 +197,6 @@ export const createExtensionActionBundle = (deps: {
 
   const backupEntryActions = createBackupEntryActions({
     getBackupManager: deps.getBackupManager,
-    getDashboard: deps.getDashboard,
-    setDashboard: deps.setDashboard,
     pushLog: deps.pushLog,
   });
 
@@ -258,52 +270,72 @@ export const createExtensionActionBundle = (deps: {
 
   const syncEntryActions = buildSyncEntryActions({
     isReady: () => Boolean(deps.getSyncEngine()),
-    runPush: async () => {
+    runPush: async (onProgress?: (progress: SyncProgress) => void) => {
       const syncEngine = deps.getSyncEngine();
       if (!syncEngine) {
         throw new Error('syncEngine unavailable');
       }
-      await syncEngine.push();
+      return syncEngine.push(onProgress);
     },
     runPull: async (onProgress?: (progress: SyncProgress) => void) => {
       const syncEngine = deps.getSyncEngine();
       if (!syncEngine) {
         throw new Error('syncEngine unavailable');
       }
-      await syncEngine.pull(onProgress);
+      return syncEngine.pull(onProgress);
     },
-    runMerge: () => syncMergeAction.run(),
+    runMerge: (onProgress) => syncMergeAction.run(onProgress),
     beforeSync: async () => {
       const settings = await deps.storageAdapter.getSettings();
       if (!settings?.general.backupOnSync) return;
-      const syncEngine = deps.getSyncEngine();
       const backupManager = deps.getBackupManager();
-      if (!syncEngine || !backupManager) return;
-      const compare = await syncEngine.compare();
-      if (shouldCreateSyncBackup(compare)) {
+      if (!backupManager) return;
+      // 用同步中心已经拿到的比对结果判断是否需要备份：只为了决策再跑一次 compare
+      // 等于每次同步多两次 WebDAV 往返，而页面上的比对就是用户刚刚看的那一份。
+      if (shouldCreateSyncBackup(deps.getDashboard().compare)) {
         const result = await backupManager.createBackup('同步前自动备份');
         if (!result.success) throw new Error(result.error || '同步前备份失败，已取消同步');
       }
     },
-    setCompareStatus: (status) => {
+    setCompareStatus: (status, bookmarkCount) => {
+      // 同步成功即「两端已一致」这个事实已经确定：内存与缓存都要落到同步后的真值。
+      // 原来只改 status 却留着同步前的云端数字，界面就出现 142/142 → 142/143 → 142/142 的抖动。
+      // 优先用引擎回报的权威书签数：dashboard 快照可能还停在同步前的计数
+      const total = bookmarkCount ?? deps.getDashboard().snapshot?.counts?.bookmarks;
+      const applyPostSyncTruth = (compare: DashboardData['compare']): DashboardData['compare'] =>
+        status === 'in_sync' ? applyPostSyncCompareTruth(compare, total) : { ...compare, status };
+
       updateDashboard((dashboard) => ({
         ...dashboard,
-        compare: {
-          ...dashboard.compare,
-          status,
-        },
+        compare: applyPostSyncTruth(dashboard.compare),
       }));
+
+      void (async () => {
+        try {
+          const settings = await deps.storageAdapter.getSettings();
+          const baseUrl = settings?.webdav?.baseUrl?.trim() ?? '';
+          // 保留同步前的指纹：内容没变时首屏仍可跳过整份快照，变了自然失效重比
+          const cached = await readCachedCompare(baseUrl);
+          writeCachedCompare(baseUrl, applyPostSyncTruth(cached?.compare ?? deps.getDashboard().compare), {
+            manifestChecksum: cached?.manifestChecksum,
+            localChecksum: cached?.localChecksum,
+          });
+        } catch {
+          /* 缓存写失败不影响同步结果 */
+        }
+      })();
     },
-    setLastSyncedAt: (value) => {
+    setLastSyncedAt: (value, durationMs) => {
       updateDashboard((dashboard) => ({
         ...dashboard,
         syncState: {
           ...dashboard.syncState,
           lastSyncedAt: value,
+          ...(typeof durationMs === 'number' ? { lastDurationMs: durationMs } : {}),
         },
       }));
     },
-    setSyncProgress: (progress) => {
+    setSyncProgress: (progress, action) => {
       updateDashboard((dashboard) => ({
         ...dashboard,
         syncState: {
@@ -311,6 +343,11 @@ export const createExtensionActionBundle = (deps: {
           progress,
         },
       }));
+      // 同步中心的「同步中」块读的是 storage 里的 syncRuntime：页面状态只在同步结束后才刷新，
+      // 只写内存快照的话阶段标签和进度条永远看不到。
+      writeSyncRuntime(progress
+        ? { syncing: true, action, phase: progress.phase, processed: progress.processed, total: progress.total }
+        : { syncing: false, action });
     },
     pushLog: deps.pushLog,
   });
@@ -356,6 +393,20 @@ export const createExtensionActionBundle = (deps: {
     buildGroups: buildReviewScopeGroups,
   });
 
+  const bookmarkMaintenanceActions = createBookmarkMaintenanceActions({
+    bookmarkAdapter: deps.bookmarkAdapter as unknown as BookmarkAdapter,
+    pushLog: deps.pushLog,
+    clearSyncBaseline: async () => {
+      await deps.storageAdapter.clearSyncBaseline?.();
+    },
+  });
+
+  const configBackupEntryActions = createConfigBackupEntryActions({
+    storageAdapter: deps.storageAdapter as unknown as StorageAdapter,
+    bookmarkAdapter: deps.bookmarkAdapter as unknown as BookmarkAdapter,
+    pushLog: deps.pushLog,
+  });
+
   return {
     connectionTestActions,
     settingsActions,
@@ -369,6 +420,8 @@ export const createExtensionActionBundle = (deps: {
     brokenLinkCheckAction,
     syncEntryActions,
     backupEntryActions,
+    configBackupEntryActions,
+    bookmarkMaintenanceActions,
     autoOrganizeEntryActions,
     suggestionGenerationAction,
     externalUrlAction,

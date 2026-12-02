@@ -10,6 +10,8 @@ import type { StorageAdapter } from '@/core/adapters/storage';
 import type { SyncProgress } from '@/core/types/sync';
 import type { SaveSettingsResult } from '@/lib/settings-actions';
 import type { SearchOptions, SearchResult } from '@/core/services/bookmark-search';
+import type { ConfigBackupScope } from '@/core/types/config-backup';
+import type { ConfigBackupImportSummary } from '@/lib/config-backup-entry-actions';
 
 type ConnectionTestResult = {
   ok: boolean;
@@ -24,15 +26,26 @@ export const createReviewProgressState = (title: string, percent: number, logs: 
 export const createExtensionApi = (deps: {
   externalUrlAction: { open: (url: string) => Promise<void> };
   reviewScopeAction: { getGroups: () => Promise<ReviewScopeGroup[]> };
-  dashboardLoader: { getDashboard: () => Promise<DashboardData> };
+  dashboardLoader: {
+    getDashboard: () => Promise<DashboardData>;
+    getDashboardFromCache?: () => Promise<DashboardData | null>;
+  };
   settingsActions: { saveSettings: (settings: SettingsData) => Promise<SaveSettingsResult> };
   syncEntryActions: { syncPush: () => Promise<void>; syncPull: () => Promise<void>; syncMerge: () => Promise<void> };
   backupEntryActions: {
     createBackup: () => Promise<void>;
     restoreBackup: (filename: string, onProgress?: (progress: SyncProgress) => void) => Promise<void>;
     deleteBackup: (filename: string) => Promise<void>;
-    listBackups: () => Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean }[]>;
+    listBackups: () => Promise<{ filename: string; createdAt: string; size?: number; permanent?: boolean; bookmarkCount?: number; folderCount?: number }[]>;
     setBackupPermanent?: (filename: string, permanent: boolean) => Promise<void>;
+  };
+  bookmarkMaintenanceActions: {
+    clearLocalBookmarks: () => Promise<{ removed: number }>;
+  };
+  configBackupEntryActions: {
+    exportConfigBackup: (scope: ConfigBackupScope, fallbackSettings?: SettingsData) => Promise<string>;
+    importConfigBackupFile: (text: string) => Promise<ConfigBackupImportSummary>;
+    inspectConfigBackupFile: (text: string) => Promise<ConfigBackupImportSummary & { scopeLabel: string }>;
   };
   reviewEntryActions: {
     clearLogs: () => Promise<void>;
@@ -98,6 +111,10 @@ export const createExtensionApi = (deps: {
   getDashboard: async () => {
     return deps.dashboardLoader.getDashboard();
   },
+  // 首屏用：命中上次比对缓存才返回，否则 null，由调用方等真实加载
+  getDashboardFromCache: async (): Promise<DashboardData | null> => {
+    return deps.dashboardLoader.getDashboardFromCache ? deps.dashboardLoader.getDashboardFromCache() : null;
+  },
   saveSettings: async (settings: SettingsData): Promise<SaveSettingsResult> => {
     return deps.settingsActions.saveSettings(settings);
   },
@@ -121,6 +138,18 @@ export const createExtensionApi = (deps: {
   },
   listBackups: async () => {
     return deps.backupEntryActions.listBackups();
+  },
+  exportConfigBackup: async (scope: ConfigBackupScope, fallbackSettings?: SettingsData): Promise<string> => {
+    return deps.configBackupEntryActions.exportConfigBackup(scope, fallbackSettings);
+  },
+  importConfigBackupFile: async (text: string): Promise<ConfigBackupImportSummary> => {
+    return deps.configBackupEntryActions.importConfigBackupFile(text);
+  },
+  inspectConfigBackupFile: async (text: string) => {
+    return deps.configBackupEntryActions.inspectConfigBackupFile(text);
+  },
+  clearLocalBookmarks: async () => {
+    return deps.bookmarkMaintenanceActions.clearLocalBookmarks();
   },
   setBackupPermanent: async (filename: string, permanent: boolean) => {
     if (!deps.backupEntryActions.setBackupPermanent) {

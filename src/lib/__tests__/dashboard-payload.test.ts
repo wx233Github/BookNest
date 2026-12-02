@@ -48,11 +48,14 @@ test('compare 结果会映射为 dashboard compare 结构', () => {
 
   assert.deepEqual(buildDashboardCompare({ settings: defaultSettings, compareResult: compare, remoteManifest }), {
     status: 'local_ahead',
+    localCount: 2,
+    remoteCount: 1,
     differences: [
       {
         type: 'added',
         summary: '新增书签：A',
-        bookmark: { id: '1', title: 'A', type: undefined },
+        deletedLocally: undefined,
+        bookmark: { id: '1', title: 'A', type: undefined, url: 'https://a.com' },
       },
     ],
     remoteManifest: {
@@ -60,6 +63,20 @@ test('compare 结果会映射为 dashboard compare 结构', () => {
       schemaVersion: 'v2',
     },
   });
+});
+
+test('云端书签数使用纯书签口径，排除文件夹', () => {
+  const compare: CompareResult = {
+    status: 'in_sync',
+    localCount: 151,
+    remoteCount: 151,
+    localBookmarkCount: 132,
+    remoteBookmarkCount: 132,
+    differences: [],
+  };
+
+  const result = buildDashboardCompare({ settings: defaultSettings, compareResult: compare, remoteManifest: null });
+  assert.equal(result.remoteManifest?.bookmarkCount, 132);
 });
 
 test('remote_missing 时不返回 remoteManifest', () => {
@@ -72,6 +89,8 @@ test('remote_missing 时不返回 remoteManifest', () => {
 
   assert.deepEqual(buildDashboardCompare({ settings: defaultSettings, compareResult: compare, remoteManifest: null }), {
     status: 'remote_missing',
+    localCount: 1,
+    remoteCount: 0,
     differences: [],
   });
 });
@@ -104,7 +123,6 @@ test('dashboard 返回值组装会保留基础数据并覆盖实时字段', () =
     bookmarkCount: 9,
     bookmarkChange: { change: 2, period: '刚刚' },
     lastSync: '2026-04-10T10:00:00.000Z',
-    backups: [],
     logs: [],
     suggestions: [],
     taskResults: baseData.taskResults,

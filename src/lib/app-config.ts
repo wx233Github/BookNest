@@ -161,7 +161,7 @@ export const syncStatusMeta: Record<DashboardData['compare']['status'], { label:
 export const popupQuickActions: Array<{ label: string; icon: LucideIcon; action: 'syncPush' | 'syncPull' | 'refresh' | 'createBackup' }> = [
   { label: '上传', icon: CloudUpload, action: 'syncPush' },
   { label: '下载', icon: CloudDownload, action: 'syncPull' },
-  { label: '检查', icon: RefreshCw, action: 'refresh' },
+  { label: '检查同步', icon: RefreshCw, action: 'refresh' },
   { label: '备份', icon: ShieldCheck, action: 'createBackup' },
 ];
 
@@ -221,6 +221,8 @@ export const optionsCloudFieldMeta = {
   authLabel: '认证方式',
   authPlaceholder: '选择认证方式',
   autoPullLabel: '启动时同步',
+  syncSafetyLabel: '同步安全保护',
+  syncSafetyDescription: '自动同步时，若单次要删除或新增超过 20% 的书签，会暂停并等你手动确认，避免误删。',
   autoPullDescription: '浏览器启动后按当前同步策略执行一次同步。',
   autoPullPlaceholder: '请选择',
   scheduledSyncLabel: '基于时间的同步',
@@ -232,8 +234,12 @@ export const optionsCloudFieldMeta = {
     { value: 'pull_remote', label: '始终撤消本地更改并从其他浏览器下载更改' },
     { value: 'push_local', label: '始终上传本地更改并撤销来自其他浏览器的更改' },
   ],
-  autoPushOnChangeLabel: '变更时推送',
-  autoPushOnChangeDescription: '本地书签变更时自动推送到云端',
+  autoPushOnChangeLabel: '变更时同步',
+  autoPushOnChangeDescription: '本地书签变更后，自动按当前同步策略同步一次（与定时同步相互独立）',
+  autoSyncDelayLabel: '变更同步延迟',
+  autoSyncDelayDescription: '书签变更后等待几秒再同步，避免连续编辑时反复触发。',
+  notifyOnlyLabel: '只提示不同步',
+  notifyOnlyDescription: '自动触发只检查差异并提示待同步项，不会自动改动本地或云端，需要你手动点同步。',
   syncIntervalLabel: '同步间隔 (分钟)',
   retentionLabel: '备份保留上限',
   testButtonLabel: '测试连接',
@@ -398,7 +404,10 @@ export type OptionsFieldPath =
   | 'general.syncStrategy'
   | 'general.syncIntervalMinutes'
   | 'general.autoPushOnChange'
+  | 'general.autoSyncDelaySeconds'
+  | 'general.notifyOnlyMode'
   | 'general.backupOnSync'
+  | 'general.syncSafetyEnabled'
   | 'webdav.encryptionPassword'
   | 'webdav.snapshotRetention'
   | 'ai.enabled'
@@ -414,7 +423,8 @@ export type OptionsFieldPath =
 export type OptionsFormFieldSchema =
   | {
       kind: 'switch';
-      path: 'webdav.enabled' | 'webdav.autoPull' | 'ai.enabled' | 'ai.autoOrganizeNewBookmarks' | 'ai.enableInbox' | 'general.autoPushOnChange' | 'general.backupOnSync' | 'general.scheduledSyncEnabled';
+      path: 'webdav.enabled' | 'webdav.autoPull' | 'ai.enabled' | 'ai.autoOrganizeNewBookmarks' | 'ai.enableInbox' | 'general.autoPushOnChange' | 'general.backupOnSync' | 'general.scheduledSyncEnabled' | 'general.syncSafetyEnabled'
+      | 'general.notifyOnlyMode';
       title: string;
       description?: string;
       disabled?: boolean;
@@ -500,6 +510,12 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
       },
       {
         kind: 'switch',
+        path: 'general.syncSafetyEnabled',
+        title: optionsCloudFieldMeta.syncSafetyLabel,
+        description: optionsCloudFieldMeta.syncSafetyDescription,
+      },
+      {
+        kind: 'switch',
         path: 'webdav.autoPull',
         title: optionsCloudFieldMeta.autoPullLabel,
         description: optionsCloudFieldMeta.autoPullDescription,
@@ -509,6 +525,20 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
         path: 'general.autoPushOnChange',
         title: optionsCloudFieldMeta.autoPushOnChangeLabel,
         description: optionsCloudFieldMeta.autoPushOnChangeDescription,
+      },
+      {
+        kind: 'input',
+        path: 'general.autoSyncDelaySeconds',
+        label: optionsCloudFieldMeta.autoSyncDelayLabel,
+        description: optionsCloudFieldMeta.autoSyncDelayDescription,
+        placeholder: '10',
+        inputType: 'number',
+      },
+      {
+        kind: 'switch',
+        path: 'general.notifyOnlyMode',
+        title: optionsCloudFieldMeta.notifyOnlyLabel,
+        description: optionsCloudFieldMeta.notifyOnlyDescription,
       },
     ],
   },
@@ -621,10 +651,30 @@ export const optionsBackupMeta = {
   permanentTagLabel: '永久',
   permanentReleaseLabel: '取消永久保留',
   restoringTemplate: '正在恢复 {processed} / {total}',
+  bookmarkCountTemplate: '{count}\u00a0个书签',
+  folderCountTemplate: '{count}\u00a0个文件夹',
+  totalCountTemplate: '共\u00a0{count}\u00a0项',
   backupOnSyncLabel: '同步时备份',
   backupOnSyncDescription: '每次云端同步前自动创建备份，需先启用云同步。',
   backupOnSyncDisabledDescription: '需先启用云同步；启用后会在每次云端同步前自动创建备份。',
   openCloudSettingsLabel: '前往开启',
+} as const;
+
+/** 本地配置备份（设置快照）分区的文案 */
+export const optionsConfigBackupMeta = {
+  sectionTitle: '本地备份',
+  sectionHint: '导出成一个文件，需要时从文件导入还原。文件已加密，但只为防误读——拿到文件的人仍能解开，内含 WebDAV 密码与 AI Key，不要外传。',
+  scopeFieldLabel: '备份范围',
+  exportButtonLabel: '导出到本地',
+  importButtonLabel: '从本地导入',
+  clearBookmarksButtonLabel: '清空书签',
+  clearBookmarksConfirmTitle: '清空本地书签？',
+  clearBookmarksConfirmDescription: '将删除本地全部书签与文件夹（保留书签栏、其他书签等根目录），此操作无法撤销，建议先导出备份。',
+  clearBookmarksConfirmLabel: '确认清空',
+  exportFileNamePrefix: 'shelvo-config-backup',
+  importConfirmTitle: '从文件导入配置备份？',
+  importConfirmDescription: '导入会用文件里的内容覆盖当前设置，包含的书签、日志与建议也会一并还原。',
+  importSuccessTemplate: '已导入配置备份，含 {count} 个书签',
 } as const;
 
 export const optionsLogsMeta = {
@@ -678,16 +728,22 @@ export const optionsFeedbackText = {
 
 /** 全局 toast 文案：{filename} / {count} 由调用处填充 */
 export const optionsToastText = {
-  syncPushSuccess: '已上传到云端',
-  syncMergeSuccess: '已合并云端更改',
-  syncPullSuccess: '已下载云端更改到本地',
+  bookmarksCleared: '已清空本地书签',
+  bookmarksClearFailed: '清空书签失败',
   syncPushFailed: '上传到云端失败',
   syncMergeFailed: '合并同步失败',
   syncPullFailed: '下载到本地失败',
+  syncRefreshSuccess: '已刷新同步状态',
+  syncRefreshFailed: '检查同步状态失败',
   restoreSuccess: '已恢复备份',
   deleteSuccess: '已删除备份',
   permanentFailed: '更新保留状态失败',
   createBackupSuccess: '已创建备份',
+  createBackupFailed: '创建备份失败',
+  configBackupFailed: '配置备份操作失败',
+  configBackupExported: '已导出配置文件',
+  configBackupImported: '已导入配置备份',
+  configBackupImportFailed: '导入失败',
   clearLogsSuccess: '已清空日志',
   applySuggestionsSuccess: '已应用建议',
   applyTaskResultsSuccess: '已应用检查结果',
@@ -723,6 +779,16 @@ export const optionsConfirmText = {
     title: '清空日志？',
     description: '将删除全部 {count} 条日志记录，无法恢复。',
     confirm: '确认清空',
+  },
+  syncPush: {
+    title: '上传到云端？',
+    description: '将用本地书签覆盖云端，云端现有的内容会被替换，无法撤销。',
+    confirm: '确认上传',
+  },
+  syncPull: {
+    title: '下载到本地？',
+    description: '会按云端结构重建本地书签：本地现有书签（含文件夹）将被替换，本地独有的书签会丢失，无法撤销，建议先导出备份。',
+    confirm: '确认下载',
   },
 } as const;
 
@@ -809,14 +875,17 @@ export const optionsSectionSchemas: Record<OptionsTabId, OptionsSectionSchema> =
 
 const basePopupViewMeta = {
   localBookmarksLabel: '本地书签',
-  localBookmarksHelper: '+{change} {period}',
+  // 本地卡：说明自上次同步以来的净变化，避免只显示「+132」让人误读成累计数
+  localBookmarksHelper: '较上次同步 +{change}',
   remoteBookmarksLabel: '云端书签',
+  // 云端卡：给时钟时间加上「同步于」前缀，避免裸时间无归属
   remoteBookmarksHelperPrefix: '同步于 ',
   recentActivityLimit: 3,
   quickActionsTitle: '快捷操作',
   reviewButtonLabel: '管理书签',
   recentActivityTitle: '最近活动',
   recentActivityActionLabel: '查看全部',
+  recentActivityCollapseLabel: '收起',
 } as const;
 
 export const popupViewMeta = resolveRuntimeConfigSection('popupViewMeta', basePopupViewMeta);

@@ -33,7 +33,6 @@ test('createExtensionApi 会转发核心动作', async () => {
     localChange: { change: 0, period: '今天' },
     compare: { status: 'not_configured', differences: [] },
     syncState: { lastSyncedAt: null },
-    backups: [],
     logs: [],
     reviewWorkflow: {
       stage: 'idle',
@@ -69,6 +68,12 @@ test('createExtensionApi 会转发核心动作', async () => {
       syncPush: async () => { calls.push('syncPush'); },
       syncPull: async () => { calls.push('syncPull'); },
       syncMerge: async () => { calls.push('syncMerge'); },
+    },
+    bookmarkMaintenanceActions: { clearLocalBookmarks: async () => ({ removed: 0 }) },
+    configBackupEntryActions: {
+      exportConfigBackup: async () => 'file',
+      importConfigBackupFile: async () => ({ scope: 'settings', bookmarkCount: 0, logCount: 0, suggestionCount: 0 }),
+      inspectConfigBackupFile: async () => ({ scope: 'settings', scopeLabel: '仅设置', bookmarkCount: 0, logCount: 0, suggestionCount: 0 }),
     },
     backupEntryActions: {
       createBackup: async () => { calls.push('createBackup'); },

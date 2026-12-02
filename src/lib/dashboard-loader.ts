@@ -1,25 +1,29 @@
 import { cloneSettings } from '@/lib/platform-settings';
+import { readCachedCompare, writeCachedCompare } from '@/lib/compare-cache';
 import { buildDashboardCompare } from '@/lib/dashboard-payload';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
 import type { CompareResult, SyncManifest } from '@/core/types/sync';
+import type { Bookmark } from '@/core/types/bookmark';
 
 type ComparePayload = Parameters<typeof buildDashboardCompare>[0];
-type CompareEngine = { compare: () => Promise<CompareResult> };
-type ManifestReader = { loadManifest: () => Promise<SyncManifest | null> };
+type CompareEngine = {
+  compare: (options?: { manifest?: SyncManifest | null; local?: Bookmark[] }) => Promise<CompareResult>;
+  loadRemoteManifest: () => Promise<SyncManifest | null>;
+  /** 本地快照 + 内容指纹一次取回：两次分别取会把整棵书签树走两遍 */
+  getLocalState: () => Promise<{ bookmarks: Bookmark[]; checksum: string }>;
+};
 
 export const createDashboardLoader = (deps: {
   loadSettings: () => Promise<SettingsData | null>;
   initializeServices: (settings: SettingsData) => Promise<void>;
   getBookmarkCount: () => Promise<number>;
   getBookmarkChange: () => Promise<{ change: number; period: string }>;
-  loadBackups: () => Promise<DashboardData['backups']>;
   getLastSyncTime: () => Promise<string | null>;
   getLogs: () => Promise<DashboardData['logs']>;
   getSuggestions: () => Promise<DashboardData['suggestions']>;
   loadTaskResults: () => Promise<DashboardData['taskResults']>;
   hasConfiguredWebdav: (settings: SettingsData | null) => boolean;
   getSyncEngine: () => CompareEngine | null;
-  getManifestManager: () => ManifestReader | null;
   buildCompare: (payload: ComparePayload) => DashboardData['compare'];
   updateCompare: (compare: DashboardData['compare']) => void;
   buildResponse: (payload: {
@@ -28,7 +32,6 @@ export const createDashboardLoader = (deps: {
     bookmarkCount: number;
     bookmarkChange: { change: number; period: string };
     lastSync: string | null;
-    backups: DashboardData['backups'];
     logs: DashboardData['logs'];
     suggestions: DashboardData['suggestions'];
     taskResults: DashboardData['taskResults'];
@@ -41,71 +44,100 @@ export const createDashboardLoader = (deps: {
 }) => {
   const clone = deps.cloneSettings ?? cloneSettings;
 
-  const loadCompare = async (settings: SettingsData | null) => {
+  const loadCompare = async (settings: SettingsData | null, mode: 'fetch' | 'cached') => {
     const syncEngine = deps.getSyncEngine();
     if (!(syncEngine && deps.hasConfiguredWebdav(settings))) {
       return deps.buildCompare({ settings });
     }
 
-    try {
-      const compare = await syncEngine.compare();
-      const compareStatus = compare.status;
-      const remoteManifest = compareStatus === 'remote_missing'
-        ? null
-        : await deps.getManifestManager()?.loadManifest().catch(() => null);
+    const baseUrl = settings?.webdav?.baseUrl.trim() ?? '';
+    const cached = await readCachedCompare(baseUrl);
 
-      return deps.buildCompare({
+    // 首屏先返回上次的比对结果：真实比对要等 WebDAV 往返，等它等于每次打开都白屏几秒
+    if (mode === 'cached') {
+      return cached?.compare ?? null;
+    }
+
+    try {
+      // 云端 manifest 很小，本地指纹只算不联网：两边都没变就直接复用上次结果，
+      // 省掉整份云端书签快照的下载（这才是检查慢的大头）。
+      const [manifest, localState] = await Promise.all([
+        syncEngine.loadRemoteManifest(),
+        syncEngine.getLocalState(),
+      ]);
+      const manifestChecksum = manifest?.checksum || undefined;
+
+      if (
+        cached
+        && manifestChecksum
+        && cached.manifestChecksum === manifestChecksum
+        && cached.localChecksum === localState.checksum
+      ) {
+        return cached.compare;
+      }
+
+      const compare = await syncEngine.compare({ manifest, local: localState.bookmarks });
+      const next = deps.buildCompare({
         settings,
         compareResult: compare,
-        remoteManifest: remoteManifest ?? null,
+        remoteManifest: compare.remoteManifest ?? null,
       });
+      writeCachedCompare(baseUrl, next, { manifestChecksum, localChecksum: localState.checksum });
+      return next;
     } catch (error) {
       deps.onCompareError(error);
       return deps.buildCompare({ settings });
     }
   };
 
+  const assemble = async (mode: 'fetch' | 'cached'): Promise<DashboardData | null> => {
+    const settings = await deps.loadSettings();
+    if (settings) {
+      await deps.initializeServices(settings);
+    }
+
+    const compare = await loadCompare(settings, mode);
+    if (!compare) {
+      // cached 模式没有可用的缓存：交给调用方直接跑真实比对，避免先画一个错的状态
+      return null;
+    }
+
+    // 备份列表不在这里读：它要 PROPFIND + 逐份下载完整快照，而首屏（popup / 同步中心）并不展示它，
+    // 备份页自己有独立的列表请求。
+    const [
+      bookmarkCount,
+      bookmarkChange,
+      lastSync,
+      logs,
+      suggestions,
+      taskResults,
+    ] = await Promise.all([
+      deps.getBookmarkCount(),
+      deps.getBookmarkChange(),
+      deps.getLastSyncTime(),
+      deps.getLogs(),
+      deps.getSuggestions(),
+      deps.loadTaskResults(),
+    ]);
+
+    deps.updateCompare(compare);
+
+    return deps.buildResponse({
+      baseData: deps.getBaseData(),
+      compare,
+      bookmarkCount,
+      bookmarkChange,
+      lastSync,
+      logs,
+      suggestions,
+      taskResults,
+      settings: settings ? clone(settings) : await deps.loadDefaultSettings(),
+    });
+  };
+
   return {
-    getDashboard: async () => {
-      const settings = await deps.loadSettings();
-      if (settings) {
-        await deps.initializeServices(settings);
-      }
-
-      const [
-        bookmarkCount,
-        bookmarkChange,
-        backups,
-        lastSync,
-        logs,
-        suggestions,
-        taskResults,
-        compare,
-      ] = await Promise.all([
-        deps.getBookmarkCount(),
-        deps.getBookmarkChange(),
-        deps.loadBackups(),
-        deps.getLastSyncTime(),
-        deps.getLogs(),
-        deps.getSuggestions(),
-        deps.loadTaskResults(),
-        loadCompare(settings),
-      ]);
-
-      deps.updateCompare(compare);
-
-      return deps.buildResponse({
-        baseData: deps.getBaseData(),
-        compare,
-        bookmarkCount,
-        bookmarkChange,
-        lastSync,
-        backups,
-        logs,
-        suggestions,
-        taskResults,
-        settings: settings ? clone(settings) : await deps.loadDefaultSettings(),
-      });
-    },
+    getDashboard: async (): Promise<DashboardData> => (await assemble('fetch')) as DashboardData,
+    /** 首屏用：命中缓存才返回，否则返回 null 让调用方等真实比对 */
+    getDashboardFromCache: () => assemble('cached'),
   };
 };

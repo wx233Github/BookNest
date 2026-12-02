@@ -116,12 +116,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const contextValue = React.useMemo(() => ({ toast, notify, dismiss }), [toast, notify, dismiss]);
+  // popup 是 360×520 的窄窗口，顶部 12px 会盖住页头，改成落在页头下方
+  const isPopupPage = typeof document !== 'undefined' && document.body?.dataset.page === 'popup';
 
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
       {createPortal(
-        <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-3 sm:inset-x-auto sm:right-6 sm:items-end sm:px-0">
+        <div
+          className={cn(
+            'pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3 sm:inset-x-auto sm:right-6 sm:items-end sm:px-0',
+            isPopupPage ? 'top-14' : 'top-3'
+          )}
+        >
           {toasts.map((item) => (
             <ToastCard key={item.id} item={item} onDismiss={() => dismiss(item.id)} />
           ))}
@@ -180,6 +187,11 @@ function ToastCard({ item, onDismiss }: { item: ToastEntry; onDismiss: () => voi
       </button>
     </div>
   );
+}
+
+/** 取用全局提示层；未挂载 Provider 时返回 null（用于可独立渲染、也可能脱离 Provider 的组件）。 */
+export function useOptionalToast(): ToastContextValue | null {
+  return React.useContext(ToastContext);
 }
 
 /** 取用全局提示层；未挂载 Provider 时直接报错，避免提示静默丢失。 */

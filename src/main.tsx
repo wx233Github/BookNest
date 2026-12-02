@@ -15,6 +15,7 @@ import { formatToastText } from '@/lib/toast-queue';
 import { defaultSettings } from '@/lib/dashboard-defaults';
 import { normalizeAiSettings } from '@/lib/ai-settings';
 import { runActionWithRefresh } from '@/lib/action-refresh-runtime';
+import { COMPARE_CACHE_KEY } from '@/lib/compare-cache';
 import { createPageEntryActions } from '@/lib/page-entry-actions';
 import { createWorkspaceTaskEntryActions } from '@/lib/workspace-task-entry-actions';
 import { openPageInNewTab as openPageInNewTabWithFallback } from '@/lib/page-navigation';
@@ -29,6 +30,7 @@ import { getReviewConfirmationSelections, getReviewWorkspaceNextAction, getRevie
 import type { AutoOrganizeSuggestion } from '@/core/types/auto-organize';
 import type { SyncProgress } from '@/core/types/sync';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
+import type { ConfigBackupScope } from '@/core/types/config-backup';
 import '@/styles.css';
 
 const getErrorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -53,11 +55,9 @@ function useDashboard() {
 
   const settingsEqual = (a: SettingsData, b: SettingsData) => JSON.stringify(a) === JSON.stringify(b);
 
-  const load = async ({ preserveDraft = true }: { preserveDraft?: boolean } = {}) => {
-    try {
-      const next = await extensionApi.getDashboard();
-      setLoadError(null);
-      setData((prev) => {
+  const applyDashboard = (next: DashboardData, preserveDraft: boolean) => {
+    setLoadError(null);
+    setData((prev) => {
       const mergedNext = mergeSettings(next.settings);
       setDraft((current) => {
         if (!preserveDraft || !prev) {
@@ -69,16 +69,66 @@ function useDashboard() {
         return hasUnsavedChanges ? current : mergedNext;
       });
 
-        return next;
-      });
+      return next;
+    });
+  };
+
+  const load = async ({
+    preserveDraft = true,
+    remote = 'fetch',
+  }: { preserveDraft?: boolean; remote?: 'fetch' | 'cached' } = {}) => {
+    try {
+      // remote='cached' 用于「同步刚写完云端」这类已知结果的刷新：省掉两次 WebDAV 往返，
+      // 缓存没命中时退回真实比对，不会拿空数据糊弄界面。
+      const next = (remote === 'cached' ? await extensionApi.getDashboardFromCache() : null) ?? await extensionApi.getDashboard();
+      applyDashboard(next, preserveDraft);
     } catch (error) {
       reportLoadError(error);
       throw error;
     }
   };
 
+  /** 首屏：命中上次的比对缓存就先画出来，真实比对随后补齐 */
+  const paintFromCompareCache = async () => {
+    try {
+      const cached = await extensionApi.getDashboardFromCache();
+      if (cached) {
+        applyDashboard(cached, true);
+      }
+    } catch {
+      /* 缓存不可用就当没有，等真实加载 */
+    }
+  };
+
   useEffect(() => {
-    load().catch(() => undefined);
+    paintFromCompareCache().then(() => load()).catch(() => undefined);
+
+    // 后台自动同步会直接改 storage / 云端，页面里的 dashboard 快照不会自己更新，
+    // 会表现为「明明已经同步了，界面还显示云端独有」。监听 storage 变化并防抖重载。
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleStorageChange = (changes?: Record<string, unknown>) => {
+      // 后台同步会高频写 syncRuntime（进度/阶段），只刷新这些会导致页面反复重载、比对变慢，
+      // 因此仅当同步状态以外的数据变化时才重载。
+      const changedKeys = Object.keys(changes ?? {});
+      // syncRuntime 是同步进度高频写入，syncBaseline 由同步流程自己写且页面已就地更新；
+      // 这两类不再触发重载，避免一次同步后又多跑一轮 compare（两次 WebDAV 请求）。
+      if (changedKeys.length > 0 && changedKeys.every((key) => key === 'syncRuntime' || key === 'syncBaseline' || key === COMPARE_CACHE_KEY)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        load().catch(() => undefined);
+      }, 600);
+    };
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+        chrome.storage.onChanged.addListener(handleStorageChange);
+        return () => {
+          if (timer) clearTimeout(timer);
+          chrome.storage.onChanged.removeListener(handleStorageChange);
+        };
+      }
+    } catch {
+      /* 非扩展环境（测试/预览）忽略 */
+    }
   }, []);
 
   return {
@@ -97,7 +147,6 @@ const createInitialDashboardData = (): DashboardData => ({
   localChange: { change: 0, period: '今天' },
   compare: { status: 'not_configured', differences: [] },
   syncState: { lastSyncedAt: null },
-  backups: [],
   logs: [],
   reviewWorkflow: {
     stage: 'idle',
@@ -317,7 +366,7 @@ function App() {
     action: () => Promise<T>;
     actionErrorLabel?: string;
     refreshErrorLabel: string;
-    reloadOptions?: { preserveDraft?: boolean };
+    reloadOptions?: { preserveDraft?: boolean; remote?: 'fetch' | 'cached' };
     onActionError?: (error: unknown) => void;
   }) =>
     runActionWithRefresh({
@@ -487,6 +536,7 @@ function App() {
             action: () => extensionApi.syncPush(),
             actionErrorLabel: '[Main] 上传到云端失败:',
             refreshErrorLabel: '[Main] 上传到云端后刷新仪表盘失败:',
+            reloadOptions: { remote: 'cached' },
           });
         } finally {
           setLoading(null);
@@ -500,6 +550,7 @@ function App() {
             action: () => extensionApi.syncPull(),
             actionErrorLabel: '[Main] 从云端拉取失败:',
             refreshErrorLabel: '[Main] 从云端拉取后刷新仪表盘失败:',
+            reloadOptions: { remote: 'cached' },
           });
         } finally {
           setLoading(null);
@@ -513,6 +564,7 @@ function App() {
             action: () => extensionApi.syncMerge(),
             actionErrorLabel: '[Main] 合并同步失败:',
             refreshErrorLabel: '[Main] 合并同步后刷新仪表盘失败:',
+            reloadOptions: { remote: 'cached' },
           });
         } finally {
           setLoading(null);
@@ -562,6 +614,32 @@ function App() {
             actionErrorLabel: '[Main] 删除备份失败:',
             refreshErrorLabel: '[Main] 删除备份后刷新仪表盘失败:',
           });
+        } finally {
+          setLoading(null);
+        }
+      },
+      onExportConfigBackup: async (scope: ConfigBackupScope, fallbackSettings?: SettingsData) => {
+        return extensionApi.exportConfigBackup(scope, fallbackSettings);
+      },
+      onInspectConfigBackupFile: async (text: string) => extensionApi.inspectConfigBackupFile(text),
+      onImportConfigBackupFile: async (text: string) => {
+        if (loading) return null;
+        setLoading('configBackup');
+        try {
+          const summary = await extensionApi.importConfigBackupFile(text);
+          await reload({ preserveDraft: false });
+          return summary;
+        } finally {
+          setLoading(null);
+        }
+      },
+      onClearLocalBookmarks: async () => {
+        if (loading) return null;
+        setLoading('clearBookmarks');
+        try {
+          const result = await extensionApi.clearLocalBookmarks();
+          await reload({ preserveDraft: false });
+          return result;
         } finally {
           setLoading(null);
         }
@@ -923,6 +1001,10 @@ function App() {
         onClearLogs={actions.onClearLogs}
         onCreateBackup={actions.onCreateBackup}
         onDeleteBackup={actions.onDeleteBackup}
+        onClearLocalBookmarks={actions.onClearLocalBookmarks}
+        onExportConfigBackup={actions.onExportConfigBackup}
+        onImportConfigBackupFile={actions.onImportConfigBackupFile}
+        onInspectConfigBackupFile={actions.onInspectConfigBackupFile}
         onDraftChange={setDraft}
         onRefresh={actions.onRefresh}
         onRestoreBackup={actions.onRestoreBackup}

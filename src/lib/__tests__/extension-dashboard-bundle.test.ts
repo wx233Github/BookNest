@@ -36,7 +36,6 @@ test('createExtensionDashboardBundle 会初始化服务并生成 dashboard loade
     setLocalBookmarks: async (bookmarks) => {
       localBookmarks = bookmarks;
     },
-    getDeviceId: async () => 'device-1',
     getLogs: async () => [],
     setLogs: async () => {},
     clearLogs: async () => {},
@@ -50,6 +49,7 @@ test('createExtensionDashboardBundle 会初始化服务并生成 dashboard loade
     getTaskResults: async () => createTaskResultsState(),
     setTaskResults: async () => {},
     clearTaskResults: async () => {},
+    getDeviceId: async () => 'device-1',
     clear: async () => {},
   };
   const bookmarkAdapter: BookmarkAdapter = {
@@ -122,7 +122,6 @@ test('createExtensionDashboardBundle 在服务初始化失败后会回退为空�
       setLastBackupTime: async () => {},
       getLocalBookmarks: async () => null,
       setLocalBookmarks: async () => {},
-      getDeviceId: async () => 'device-1',
       getLogs: async () => [],
       setLogs: async () => {},
       clearLogs: async () => {},
@@ -136,6 +135,7 @@ test('createExtensionDashboardBundle 在服务初始化失败后会回退为空�
       getTaskResults: async () => createTaskResultsState(),
       setTaskResults: async () => {},
       clearTaskResults: async () => {},
+      getDeviceId: async () => 'device-1',
       clear: async () => {},
     },
     bookmarkAdapter: {

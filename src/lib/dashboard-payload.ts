@@ -24,17 +24,24 @@ export const buildDashboardCompare = ({
       differences: compareResult.differences.map((item) => ({
         type: item.type,
         summary: item.summary,
+        deletedLocally: item.deletedLocally,
         bookmark: {
           id: item.bookmark.id,
           title: item.bookmark.title,
           type: item.bookmark.type,
+          url: item.bookmark.url,
         },
       })),
+      localCount: compareResult.localCount,
+      remoteCount: compareResult.remoteCount,
+      ...(compareResult.localBookmarkCount === undefined ? {} : { localBookmarkCount: compareResult.localBookmarkCount }),
+      ...(compareResult.remoteBookmarkCount === undefined ? {} : { remoteBookmarkCount: compareResult.remoteBookmarkCount }),
       ...(compareResult.status === 'remote_missing'
         ? {}
         : {
             remoteManifest: {
-              bookmarkCount: compareResult.remoteCount,
+              // 与本地「书签数」同口径：只统计纯书签，不含文件夹
+              bookmarkCount: compareResult.remoteBookmarkCount ?? compareResult.remoteCount,
               schemaVersion: remoteManifest?.schemaVersion,
             },
           }),
@@ -55,7 +62,6 @@ export const buildDashboardResponse = ({
   bookmarkCount,
   bookmarkChange,
   lastSync,
-  backups,
   logs,
   suggestions,
   taskResults,
@@ -66,7 +72,6 @@ export const buildDashboardResponse = ({
   bookmarkCount: number;
   bookmarkChange: DashboardData['localChange'];
   lastSync: string | null;
-  backups: DashboardData['backups'];
   logs: DashboardData['logs'];
   suggestions: DashboardData['suggestions'];
   taskResults: DashboardData['taskResults'];
@@ -77,7 +82,6 @@ export const buildDashboardResponse = ({
   snapshot: { counts: { bookmarks: bookmarkCount } },
   localChange: bookmarkChange,
   syncState: { lastSyncedAt: lastSync },
-  backups,
   logs,
   suggestions,
   reviewWorkflow: {

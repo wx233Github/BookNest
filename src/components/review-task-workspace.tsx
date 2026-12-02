@@ -253,7 +253,7 @@ export function ReviewTaskWorkspace({
             </div>
             <Button
               className={cn(
-                'mt-3 h-10 w-full rounded-xl px-4 text-sm font-semibold transition-all',
+                'mt-3 h-10 w-full rounded-xl px-4 text-sm font-semibold transition-colors',
                 isRunning ? 'bg-primary text-primary-foreground hover:bg-primary/90' : '',
                 !isRunning && !canSubmit ? 'bg-primary/35 text-primary-foreground/80 hover:bg-primary/35' : ''
               )}

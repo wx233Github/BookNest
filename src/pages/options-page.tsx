@@ -24,11 +24,15 @@ export function OptionsPage(props: OptionsPageProps) {
     confirmBackupAction,
     confirmClearLogs,
     confirmDisableInbox,
+    confirmSyncPush,
+    confirmSyncPull,
     data,
     inboxDisableConfirm,
     requestTabChange,
     restoreProgress,
     setBackupDialogError,
+    syncPushConfirm,
+    syncPullConfirm,
   } = page;
 
   return (
@@ -155,6 +159,30 @@ export function OptionsPage(props: OptionsPageProps) {
         confirmText={optionsConfirmText.clearLogs.confirm}
         tone="danger"
         onConfirm={confirmClearLogs}
+      />
+      <ConfirmPopover
+        open={syncPushConfirm.isOpen}
+        onOpenChange={(open) => {
+          if (!open) syncPushConfirm.close();
+        }}
+        anchor={syncPushConfirm.anchor}
+        title={optionsConfirmText.syncPush.title}
+        description={optionsConfirmText.syncPush.description}
+        confirmText={optionsConfirmText.syncPush.confirm}
+        tone="danger"
+        onConfirm={confirmSyncPush}
+      />
+      <ConfirmPopover
+        open={syncPullConfirm.isOpen}
+        onOpenChange={(open) => {
+          if (!open) syncPullConfirm.close();
+        }}
+        anchor={syncPullConfirm.anchor}
+        title={optionsConfirmText.syncPull.title}
+        description={optionsConfirmText.syncPull.description}
+        confirmText={optionsConfirmText.syncPull.confirm}
+        tone="danger"
+        onConfirm={confirmSyncPull}
       />
     </div>
   );

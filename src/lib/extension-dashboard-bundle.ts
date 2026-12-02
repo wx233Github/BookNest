@@ -9,7 +9,6 @@ import type { StorageAdapter } from '@/core/adapters/storage';
 import type { BookmarkAdapter } from '@/core/adapters/bookmark';
 import type { NetworkAdapter } from '@/core/adapters/network';
 import type { ConflictResolver, BackupManager, SyncEngine } from '@/core/services';
-import type { ManifestManager } from '@/core/webdav';
 import type { TaskResultsState } from '@/core/types/task-results';
 
 export const createExtensionDashboardBundle = (deps: {
@@ -24,7 +23,6 @@ export const createExtensionDashboardBundle = (deps: {
 }) => {
   let syncEngine: SyncEngine | null = null;
   let backupManager: BackupManager | null = null;
-  let manifestManager: ManifestManager | null = null;
   let lastBookmarkCount: number | null = null;
   const updateDashboard = (updater: (dashboard: DashboardData) => DashboardData) => {
     deps.setDashboard(updater(deps.getDashboard()));
@@ -46,7 +44,6 @@ export const createExtensionDashboardBundle = (deps: {
     const state = serviceRuntime.getState();
     syncEngine = state.syncEngine;
     backupManager = state.backupManager;
-    manifestManager = state.manifestManager;
   };
 
   const dashboardRuntimeActions = createDashboardRuntimeActions({
@@ -57,15 +54,11 @@ export const createExtensionDashboardBundle = (deps: {
     setPreviousCount: (count) => {
       lastBookmarkCount = count;
     },
-    getBackupManager: () => backupManager,
     onBookmarkCountError: (error) => {
       console.warn('[Extension] 获取书签数量失败:', error);
     },
     onBookmarkChangeError: (error) => {
       console.warn('[Extension] 获取书签变更失败:', error);
-    },
-    onLoadBackupsError: (error) => {
-      console.warn('[Extension] 加载备份列表失败:', error);
     },
   });
 
@@ -74,14 +67,12 @@ export const createExtensionDashboardBundle = (deps: {
     initializeServices,
     getBookmarkCount: () => dashboardRuntimeActions.getBookmarkCount(),
     getBookmarkChange: () => dashboardRuntimeActions.getBookmarkChange(),
-    loadBackups: () => dashboardRuntimeActions.loadBackupsList(),
     getLastSyncTime: () => deps.storageAdapter.getLastSyncTime(),
     getLogs: () => deps.storageAdapter.getLogs(),
     getSuggestions: () => deps.storageAdapter.getSuggestions(),
     loadTaskResults: deps.loadTaskResults,
     hasConfiguredWebdav,
     getSyncEngine: () => syncEngine,
-    getManifestManager: () => manifestManager,
     buildCompare: buildDashboardCompare,
     updateCompare: (compare) => {
       updateDashboard((dashboard) => ({

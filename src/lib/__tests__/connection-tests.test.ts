@@ -10,8 +10,11 @@ const createSettings = (): SettingsData => ({
     scheduledSyncEnabled: false,
     syncStrategy: 'merge',
     autoPushOnChange: false,
+    autoSyncDelaySeconds: 10,
+    notifyOnlyMode: false,
     syncIntervalMinutes: 60,
     backupOnSync: false,
+    syncSafetyEnabled: true,
   },
   webdav: {
     enabled: true,

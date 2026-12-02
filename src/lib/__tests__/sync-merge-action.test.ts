@@ -22,7 +22,7 @@ test('createSyncMergeAction 成功时会临时切到 merge 并恢复原策略', 
     setStrategy: (strategy) => {
       strategyCalls.push(strategy);
     },
-    runMerge: async () => ({ conflicts: [{}, {}] }),
+    runMerge: async () => ({ conflicts: [{}, {}], pushed: 12 }),
   });
 
   const result = await action.run();
@@ -54,7 +54,7 @@ test('createSyncMergeAction 无已保存策略时回退 merge', async () => {
     setStrategy: (strategy) => {
       strategyCalls.push(strategy);
     },
-    runMerge: async () => ({ conflicts: [] }),
+    runMerge: async () => ({ conflicts: [], pushed: 0 }),
   });
 
   const result = await action.run();

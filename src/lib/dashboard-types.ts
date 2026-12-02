@@ -19,31 +19,35 @@ export type DashboardData = {
       bookmarkCount: number;
       schemaVersion?: 'v1' | 'v2';
     };
+    localCount?: number;
+    remoteCount?: number;
+    /** 纯书签口径（不含文件夹）：同步中心展示的数量都用这个 */
+    localBookmarkCount?: number;
+    remoteBookmarkCount?: number;
     differences: Array<{
       type: 'added' | 'modified' | 'deleted';
       summary?: string;
+      deletedLocally?: boolean;
       bookmark: {
         id: string;
         title: string;
         type?: 'bookmark' | 'folder';
+        /** 书签地址：差异行用域名缩写代替长标题（文件夹没有） */
+        url?: string;
       };
     }>;
   };
   syncState: {
     lastSyncedAt: string | null;
+    lastDurationMs?: number;
     progress?: SyncProgress;
   };
-  backups: Array<{
-    id: string;
-    createdAt: string;
-    size?: number;
-    permanent?: boolean;
-  }>;
   logs: Array<{
     id: string;
     at: string;
     message: string;
     level: 'info' | 'warning' | 'error';
+    meta?: { action: 'push' | 'pull' | 'merge'; added?: number; modified?: number; deleted?: number; count?: number; durationMs?: number };
   }>;
   reviewWorkflow: {
     stage: 'idle' | 'folder_review' | 'global_dedupe' | 'suggestions_ready';

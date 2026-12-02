@@ -1,10 +1,21 @@
 export type ExtensionLogLevel = 'info' | 'warning' | 'error';
 
+/** 同步类日志的结构化描述：message 给系统日志页看，meta 给同步中心的时间线看 */
+export type ExtensionLogMeta = {
+  action: 'push' | 'pull' | 'merge';
+  added?: number;
+  modified?: number;
+  deleted?: number;
+  count?: number;
+  durationMs?: number;
+};
+
 export type ExtensionLogEntry = {
   id: string;
   at: string;
   message: string;
   level: ExtensionLogLevel;
+  meta?: ExtensionLogMeta;
 };
 
 export const LOG_RETENTION_DAYS = 14;

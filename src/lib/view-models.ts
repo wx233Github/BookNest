@@ -19,6 +19,8 @@ import {
 import { getActiveAiProvider, switchAiProvider, updateAiProfile } from '@/lib/ai-settings';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
 import { formatClock, formatClockSeconds, formatRelative } from '@/lib/utils';
+import { formatToastText } from '@/lib/toast-queue';
+import { defaultSettings } from '@/lib/dashboard-defaults';
 
 export const getLastSavedSettingsBaseline = ({
   persisted,
@@ -28,16 +30,27 @@ export const getLastSavedSettingsBaseline = ({
   lastSavedDraft?: SettingsData | null;
 }) => lastSavedDraft ?? persisted;
 
+// 与默认值深合并：旧版本存下的 settings 缺少后来新增的字段时，
+// 直接比较会让 draft（含默认值）与 persisted（缺键）永远不相等，保存按钮一直显示可保存。
+const withDefaultSettings = (settings: SettingsData): SettingsData => ({
+  ...defaultSettings,
+  ...settings,
+  general: { ...defaultSettings.general, ...settings.general },
+  webdav: { ...defaultSettings.webdav, ...settings.webdav },
+  ai: { ...defaultSettings.ai, ...settings.ai },
+});
+
 const normalizeSettingsForDirtyCheck = (settings: SettingsData, options?: { isAndroid?: boolean }) => {
+  const merged = withDefaultSettings(settings);
   if (!options?.isAndroid) {
-    return settings;
+    return merged;
   }
 
   return {
-    ...settings,
+    ...merged,
     ai: {
-      ...settings.ai,
-      enableInbox: settings.ai.enableInbox ?? true,
+      ...merged.ai,
+      enableInbox: merged.ai.enableInbox ?? true,
     },
   };
 };
@@ -214,6 +227,91 @@ export const getPopupStatus = (status: DashboardData['compare']['status']) => {
   return { label: meta.label, color: meta.color, dot: meta.dot };
 };
 
+/** 同步中心的布局形态，决定数字区、操作区与提示的展示方式 */
+export type SyncCenterLayout =
+  | 'remote_missing'
+  | 'not_configured'
+  | 'connection_error'
+  | 'differences'
+  | 'in_sync';
+
+export interface SyncCenterPresentation {
+  layout: SyncCenterLayout;
+  headline: string;
+  /** 本地与云端数字一致时合并成一行展示，避免并排两个相同数字 */
+  countsAligned: boolean;
+  /** 两卡形态下云端数字的展示文案 */
+  cloudValueText: string;
+  /** 未配置时在操作区上方显示「前往云端同步设置」引导 */
+  showConfigureHint: boolean;
+  /** 「更多同步操作」下方的提示文案，null 表示不显示（避免与上方引导重复） */
+  cloudActionHintText: string | null;
+}
+
+/**
+ * 把同步状态映射为同步中心的展示文案与布局形态。
+ * 关键：remote_error（已配置但读不到云端）必须与 not_configured 分开，
+ * 否则会误把「连接异常」当成「尚未配置」而给出错误的处置指引。
+ */
+export const getSyncCenterPresentation = ({
+  status,
+  hasDifferences,
+  localBookmarkCount,
+  remoteBookmarkCount,
+}: {
+  status: DashboardData['compare']['status'];
+  hasDifferences: boolean;
+  localBookmarkCount: number;
+  remoteBookmarkCount?: number;
+}): SyncCenterPresentation => {
+  const layout: SyncCenterLayout =
+    status === 'remote_missing'
+      ? 'remote_missing'
+      : status === 'not_configured'
+        ? 'not_configured'
+        : status === 'remote_error'
+          ? 'connection_error'
+          : hasDifferences
+            ? 'differences'
+            : 'in_sync';
+
+  const countsAligned =
+    layout === 'in_sync' && remoteBookmarkCount !== undefined && remoteBookmarkCount === localBookmarkCount;
+
+  const copyByLayout: Record<SyncCenterLayout, { headline: string }> = {
+    remote_missing: { headline: '尚未上传到云端' },
+    not_configured: { headline: '尚未配置云同步' },
+    connection_error: { headline: syncStatusMeta.remote_error.label },
+    differences: { headline: '同步需要处理' },
+    in_sync: { headline: '同步正常' },
+  };
+
+  const cloudValueText =
+    layout === 'connection_error'
+      ? '读取失败'
+      : remoteBookmarkCount !== undefined
+        ? String(remoteBookmarkCount)
+        : layout === 'not_configured'
+          ? '未配置'
+          : '未上传';
+
+  const cloudActionHintText =
+    layout === 'not_configured'
+      ? null
+      : layout === 'connection_error'
+        ? '云端连接异常，请检查「云端同步设置」中的 WebDAV 连接后重试。'
+        : '「上传到云端」会用本地覆盖云端，点击后需二次确认。';
+
+  return {
+    layout,
+    ...copyByLayout[layout],
+    countsAligned,
+    cloudValueText,
+    showConfigureHint: layout === 'not_configured',
+    cloudActionHintText,
+  };
+};
+
 export const getPopupStats = (data: DashboardData, localChange?: { change: number; period: string }) => {
   const isCloudConfigured = isWebdavConfigurationComplete(data.settings);
   const remoteBookmarkValue =
@@ -228,7 +326,7 @@ export const getPopupStats = (data: DashboardData, localChange?: { change: numbe
             : '未知';
   const remoteBookmarkHelper = data.compare.remoteManifest !== undefined
     ? data.syncState.lastSyncedAt
-      ? formatClock(data.syncState.lastSyncedAt)
+      ? `${popupViewMeta.remoteBookmarksHelperPrefix}${formatClock(data.syncState.lastSyncedAt)}`
       : '未同步'
     : data.compare.status === 'remote_missing'
         ? '云端还没有书签快照'
@@ -240,7 +338,7 @@ export const getPopupStats = (data: DashboardData, localChange?: { change: numbe
     localBookmarks: {
       value: data.snapshot.counts.bookmarks.toLocaleString(),
       helper: localChange && localChange.change > 0
-        ? `${localChange.period} +${localChange.change}`
+        ? formatToastText(popupViewMeta.localBookmarksHelper, { change: localChange.change })
         : '',
     },
     remoteBookmarks: {
@@ -253,10 +351,11 @@ export const getPopupStats = (data: DashboardData, localChange?: { change: numbe
 
 export const getPopupQuickActions = (
   handlers: {
-    onSyncPush: () => void;
-    onSyncPull: () => void;
-    onRefresh: () => void;
-    onCreateBackup: () => void;
+    // 都接收触发按钮作为可选锚点，便于需要二次确认的动作（如上传）贴着按钮弹窗
+    onSyncPush: (anchor?: HTMLElement) => void;
+    onSyncPull: (anchor?: HTMLElement) => void;
+    onRefresh: (anchor?: HTMLElement) => void;
+    onCreateBackup: (anchor?: HTMLElement) => void;
   },
   settings?: SettingsData,
   loadingKey?: string | null,
@@ -508,7 +607,10 @@ export const getSyncCheckFeedback = (state: 'idle' | 'checking' | 'success' | 'e
           }
         : { label: optionsFeedbackText.syncCheck.idle, buttonClassName: '', detail: '' };
 
-export const getPopupRecentActivity = (logs: DashboardData['logs']) => {
+export const getPopupRecentActivity = (
+  logs: DashboardData['logs'],
+  limit: number = popupViewMeta.recentActivityLimit
+) => {
   const collapsed = logs.reduce<DashboardData['logs']>((items, log) => {
     const previous = items[items.length - 1];
     if (previous && previous.level === log.level && previous.message === log.message) {
@@ -519,7 +621,8 @@ export const getPopupRecentActivity = (logs: DashboardData['logs']) => {
     return items;
   }, []);
 
-  return collapsed.slice(0, popupViewMeta.recentActivityLimit);
+  // limit 传 Infinity 时返回全部折叠后的记录，用于「查看全部」在本页内展开
+  return collapsed.slice(0, limit);
 };
 
 export const getReviewTimelineItems = (workflow: DashboardData['reviewWorkflow']) => {

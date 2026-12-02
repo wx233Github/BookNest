@@ -13,12 +13,10 @@ test('createDashboardRuntimeActions getBookmarkCount 成功时返回递归统计
     getLastSyncTime: async () => null,
     getPreviousCount: () => null,
     setPreviousCount: () => {},
-    getBackupManager: () => null,
     onBookmarkCountError: () => {
       throw new Error('should not run');
     },
     onBookmarkChangeError: () => {},
-    onLoadBackupsError: () => {},
   });
 
   assert.equal(await action.getBookmarkCount(), 2);
@@ -34,57 +32,15 @@ test('createDashboardRuntimeActions getBookmarkChange 会更新 previousCount', 
     setPreviousCount: (count) => {
       previousCount = count;
     },
-    getBackupManager: () => null,
     onBookmarkCountError: () => {
       throw new Error('should not run');
     },
     onBookmarkChangeError: () => {
       throw new Error('should not run');
     },
-    onLoadBackupsError: () => {},
   });
 
   const result = await action.getBookmarkChange();
   assert.deepEqual(result, { change: 1, period: '上次同步' });
   assert.equal(previousCount, 1);
-});
-
-test('createDashboardRuntimeActions loadBackupsList 无 manager 时返回空数组，失败时回退空数组', async () => {
-  const errors: unknown[] = [];
-  const withoutManager = createDashboardRuntimeActions({
-    getTree: async () => [],
-    getFallbackBookmarkCount: () => 0,
-    getLastSyncTime: async () => null,
-    getPreviousCount: () => null,
-    setPreviousCount: () => {},
-    getBackupManager: () => null,
-    onBookmarkCountError: () => {},
-    onBookmarkChangeError: () => {},
-    onLoadBackupsError: (error) => {
-      errors.push(error);
-    },
-  });
-
-  assert.deepEqual(await withoutManager.loadBackupsList(), []);
-
-  const withFailure = createDashboardRuntimeActions({
-    getTree: async () => [],
-    getFallbackBookmarkCount: () => 0,
-    getLastSyncTime: async () => null,
-    getPreviousCount: () => null,
-    setPreviousCount: () => {},
-    getBackupManager: () => ({
-      listBackups: async () => {
-        throw new Error('boom');
-      },
-    }),
-    onBookmarkCountError: () => {},
-    onBookmarkChangeError: () => {},
-    onLoadBackupsError: (error) => {
-      errors.push(error);
-    },
-  });
-
-  assert.deepEqual(await withFailure.loadBackupsList(), []);
-  assert.equal(errors.length, 1);
 });

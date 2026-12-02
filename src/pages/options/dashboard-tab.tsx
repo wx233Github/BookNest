@@ -1,8 +1,12 @@
-import { AlertCircle, Check, Loader2, RefreshCw, ArrowDownToLine, ArrowLeft, ArrowUp, ChevronDown, FilePlus2, FolderMinus, GitMerge, ListFilter, PencilLine, ShieldCheck, Upload } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
+import { useEffect, useState } from 'react';
+import { AlertCircle, Check, ChevronRight, Loader2, RefreshCw, ArrowDownToLine, ArrowLeft, ArrowUp, FilePlus2, FolderMinus, GitMerge, PencilLine, Upload } from 'lucide-react';
+import { cn, formatRelative } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getSyncCenterCard } from '@/lib/sync-center-view-model';
+import { useSyncCenterRuntime } from '@/lib/use-sync-center-runtime';
+import { buildSyncTimeline } from '@/lib/sync-timeline';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { OptionsPageState } from './use-options-page-state';
@@ -15,22 +19,19 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     draft,
     handleRefreshStatus,
     handleSyncMerge,
-    handleSyncPull,
-    handleSyncPush,
     isBootstrapping,
     isCloudReady,
     loading,
     pinScrollToTopInline,
-    setShowMoreSyncActions,
+    requestSyncPush,
+    requestSyncPull,
+    requestTabChange,
     setShowSyncDetails,
-    setShowSyncTypeFilter,
     setSyncDetailFilter,
     setSyncDetailLimit,
     setSyncDetailNodeType,
-    showMoreSyncActions,
     showScrollToTop,
     showSyncDetails,
-    showSyncTypeFilter,
     syncCenter,
     syncCheckFeedback,
     syncCheckState,
@@ -41,38 +42,247 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     syncDetailsTopRef,
   } = page;
 
+  const strategy = draft.general.syncStrategy;
+  const localBookmarkCount = data.snapshot.counts.bookmarks;
+
+  // 后台同步进度 / 完成态停留 / 检查中降级：整套状态机收在 lib 里，页面只管布局
+  const { syncRuntime, shownProgress, isHoldingCompletion, syncAction, isVerifying } = useSyncCenterRuntime({
+    loadingKey: loading,
+    progress: data.syncState.progress,
+    checking: syncCheckState === 'checking' || loading === 'refresh',
+  });
+
+  // 每 30 秒重算一次「下次约 X 分钟」，让倒计时不会一直停在打开页面时的数字
+  const [, setClockTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setClockTick((tick) => tick + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 卡片上的所有文案与数字都由纯函数算：派生逻辑不再散在 JSX 上方
+  const {
+    layout,
+    conclusionIsAligned,
+    statusTone,
+    statusGlyph,
+    busy,
+    headerTitle,
+    progressLabel,
+    barPercent,
+    hasRealProgress,
+    donePhases,
+    barLocal,
+    barRemote,
+    differenceLabel,
+    diffRows,
+    remoteOnlyCount,
+    locallyDeletedCount,
+    actionLabel: syncActionLabel,
+    primaryActionLabel: primaryStrategyLabel,
+    rhythmItems,
+    lastDurationMs,
+  } = getSyncCenterCard({
+    compare: data.compare,
+    syncState: data.syncState,
+    general: draft.general,
+    localBookmarkCount,
+    shownProgress,
+    isHoldingCompletion,
+    syncAction,
+    lastRuntimeDurationMs: syncRuntime?.lastDurationMs,
+  });
+
+  const handleSyncByStrategy = (event: { currentTarget: HTMLButtonElement }) => {
+    if (strategy === 'push_local') { requestSyncPush(event.currentTarget); return; }
+    if (strategy === 'pull_remote') { requestSyncPull(event.currentTarget); return; }
+    handleSyncMerge();
+  };
+
+  // 最近同步时间线：只取带结构化 meta 的同步记录，最多 4 条
+  const syncTimeline = buildSyncTimeline(data.logs, 4);
+  const formatDuration = (ms: number) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
+
+  const pillClassName = 'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-none';
+  const headerPill = isVerifying
+    ? <span className={cn(pillClassName, 'bg-muted text-muted-foreground')}>核对中</span>
+    : busy
+      ? <span className={cn(pillClassName, 'bg-[hsl(var(--primary)/0.1)] text-primary')}>{progressLabel}</span>
+      : layout === 'differences'
+        ? <button type="button" onClick={() => setShowSyncDetails(true)} className={cn(pillClassName, 'bg-[hsl(var(--warning)/0.12)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.18)]')}>{differenceLabel}<ChevronRight className="h-3 w-3" /></button>
+        : layout === 'remote_missing' ? <span className={cn(pillClassName, 'bg-muted text-muted-foreground')}>未上传</span>
+          : layout === 'connection_error' ? <span className={cn(pillClassName, 'bg-muted text-muted-foreground')}>读取失败</span>
+            : layout === 'not_configured' ? <span className={cn(pillClassName, 'bg-muted text-muted-foreground')}>未配置</span>
+              : conclusionIsAligned ? <span className={cn(pillClassName, 'bg-success/12 text-success')}>已同步</span> : null;
+
+  // 摘要行：两端条数，只在有可比数据时出现
+  const summaryRow = (
+    <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+      <b className="text-[13px] font-bold text-foreground">{barLocal}</b>本地
+      <span className="text-border">·</span>
+      <b className="text-[13px] font-bold text-foreground">{barRemote}</b>云端
+    </p>
+  );
+
+  // 差异行：类别与计数由 view-model 给，这里只挂按钮（按钮是交互，不属于展示模型）
+  const rowActionClass = 'ml-auto h-7 shrink-0 rounded-md px-2 text-[11.5px] font-bold';
+  const rowActions: Record<string, React.ReactNode> = {
+    added: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>上传</Button>,
+    remoteOnly: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>下载</Button>,
+    locallyDeleted: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-[hsl(var(--destructive)/0.1)] text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.16)]')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>删除云端</Button>,
+    modified: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={handleSyncMerge} disabled={!areCloudActionsAvailable || Boolean(loading)}>合并</Button>,
+  };
+  const diffRowList = diffRows.map((row) => ({ ...row, action: rowActions[row.key] }));
+
+  // 检查同步状态：按钮文案与配色必须同帧切换，否则成功态的绿会拖进「正在检查」的头 150ms
+  const checkButton = (
+    <Button variant="outline" className={cn('mt-3.5 h-[38px] w-full transition-none', syncCheckFeedback.buttonClassName)} onClick={handleRefreshStatus} disabled={!isCloudReady || Boolean(loading) || syncCheckState === 'checking'}>{syncCheckState === 'checking' ? <Loader2 className="h-4 w-4 animate-spin" /> : syncCheckState === 'success' ? <Check className="h-4 w-4" /> : syncCheckState === 'error' ? <AlertCircle className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}{syncCheckFeedback.label}</Button>
+  );
+
+  const secondarySyncButtons = (
+    <div className="mt-2 grid grid-cols-3 gap-2">
+      <Button variant="outline" className="h-[34px] px-2 text-[12px]" onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}><Upload className="h-3.5 w-3.5" />上传</Button>
+      <Button variant="outline" className="h-[34px] px-2 text-[12px]" onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>{loading === 'syncPull' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowDownToLine className="h-3.5 w-3.5 text-[hsl(var(--destructive))]" />}下载</Button>
+      <Button variant="outline" className="h-[34px] px-2 text-[12px]" onClick={handleSyncMerge} disabled={!areCloudActionsAvailable || Boolean(loading)}><GitMerge className="h-3.5 w-3.5" />合并</Button>
+    </div>
+  );
+
+  // 信息区：三态各自的内容，位置固定
+  const infoArea = isVerifying ? (
+    <p className="mt-3 flex items-center gap-2 text-[11.5px] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />正在核对云端…</p>
+  ) : busy && shownProgress ? (
+    <>
+      <p className="mt-3 text-[11.5px] text-muted-foreground">{syncActionLabel}云端与本地{shownProgress.total > 0 ? ` · 共 ${shownProgress.total} 项` : ''}</p>
+      {hasRealProgress ? (
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${barPercent}%` }} /></div>
+      ) : (
+        // 等网络往返时走不确定态：让光带一直跑，而不是假装 0%
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted"><div className="progress-flow-indeterminate h-full w-1/3 rounded-full bg-primary" /></div>
+      )}
+      <div className="mt-2 flex gap-1.5">
+        {(['读取', '写入', '完成'] as const).map((label, index) => (
+          <div key={label} className="flex flex-1 items-center gap-1.5 text-[10.5px] text-muted-foreground/70">
+            <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', index < donePhases ? 'bg-[hsl(var(--success))]' : index === donePhases ? 'bg-primary' : 'bg-muted')} />
+            <span className={cn(index <= donePhases && 'font-bold text-muted-foreground')}>{index === 1 && shownProgress.phase === 'processing' && shownProgress.total > 0 ? `${label} ${shownProgress.processed}/${shownProgress.total}` : label}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  ) : isHoldingCompletion ? (
+    <>
+      {summaryRow}
+      <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] font-bold text-success">{syncActionLabel}同步完成<span className="text-[11px] font-semibold text-muted-foreground">{lastDurationMs ? `用时 ${formatDuration(lastDurationMs)}` : '两端已一致'}</span></p>
+      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-success/20"><div className="h-full w-full rounded-full bg-[hsl(var(--success))]" /></div>
+    </>
+  ) : layout === 'connection_error' ? (
+    <p className="mt-3 text-[12px] leading-5 text-muted-foreground">无法读取云端数据，请检查 WebDAV 地址与账号。</p>
+  ) : layout === 'not_configured' ? (
+    <p className="mt-3 text-[12px] leading-5 text-muted-foreground">配置 WebDAV 后即可在设备之间同步书签。</p>
+  ) : layout === 'remote_missing' ? (
+    <p className="mt-3 text-[12px] leading-5 text-muted-foreground">本地有 {localBookmarkCount} 个书签，云端还没有可同步的数据。</p>
+  ) : syncCenter.hasDifferences ? (
+    <>
+      {summaryRow}
+      <div className="mt-2.5">
+        {diffRowList.map((row) => (
+          <div key={row.key} className="flex items-center gap-2 border-t border-border/70 py-2 first:border-t-0 text-[12.5px] text-foreground">
+            <span className={cn('flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md text-[10px] font-extrabold text-white', row.iconClass)}>{row.icon}</span>
+            <span className="shrink-0 whitespace-nowrap">{row.label} <span className="font-bold">{row.count}</span> 项</span>
+            <span className="ml-1 flex min-w-0 flex-1 gap-1 overflow-hidden">{row.chips.map((chip) => <span key={chip} className="whitespace-nowrap rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">{chip}</span>)}</span>
+            {row.action}
+          </div>
+        ))}
+      </div>
+    </>
+  ) : (
+    summaryRow
+  );
+
+
+  // 动作槽：永远在信息区下方，三态位置不变
+  const actionSlot = busy ? (
+    <Button variant="outline" className="mt-3.5 h-[38px] w-full" disabled>同步中…</Button>
+  ) : layout === 'not_configured' ? (
+    <Button className="mt-3.5 h-[38px] w-full" onClick={() => requestTabChange('cloud')}>前往云端同步设置</Button>
+  ) : layout === 'remote_missing' ? (
+    <Button className="mt-3.5 h-[38px] w-full" onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}><Upload className="h-4 w-4" />上传到云端</Button>
+  ) : layout === 'connection_error' ? (
+    <Button variant="outline" className="mt-3.5 h-[38px] w-full" onClick={handleRefreshStatus} disabled={Boolean(loading) || syncCheckState === 'checking'}><RefreshCw className="h-4 w-4" />重新检查</Button>
+  ) : syncCenter.hasDifferences ? (
+    <>
+      <Button className="mt-3.5 h-[38px] w-full" onClick={handleSyncByStrategy} disabled={!areCloudActionsAvailable || Boolean(loading)}><RefreshCw className="h-4 w-4" />立即同步（{primaryStrategyLabel}）</Button>
+      <div className="mt-2 flex justify-center gap-4 text-[11.5px] text-muted-foreground">
+        <button type="button" className="font-bold text-primary disabled:text-muted-foreground" onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>仅上传</button>
+        <button type="button" className="font-bold text-primary disabled:text-muted-foreground" onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>仅下载</button>
+        <button type="button" className="font-bold text-primary disabled:text-muted-foreground" onClick={handleSyncMerge} disabled={!areCloudActionsAvailable || Boolean(loading)}>仅合并</button>
+      </div>
+    </>
+  ) : (
+    <>
+      {checkButton}
+      {secondarySyncButtons}
+    </>
+  );
+
+  const timelineSection = syncTimeline.length > 0 ? (
+    <div className="mt-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+      <div className="mb-1 text-[12px] font-bold text-foreground">最近同步</div>
+      {syncTimeline.map((row) => (
+        <div key={row.id} className="flex items-center gap-2 border-t border-border/60 py-[7px] text-[11.5px] text-muted-foreground first:border-t-0">
+          <span className="w-[68px] shrink-0 whitespace-nowrap text-[11px] font-semibold text-muted-foreground/80">{formatRelative(row.at)}</span>
+          <span className={cn('w-[34px] shrink-0 font-extrabold', row.actionLabel === '合并' ? 'text-primary' : row.actionLabel === '上传' ? 'text-[#0f766e]' : 'text-muted-foreground')}>{row.actionLabel}</span>
+          <span className="min-w-0 flex-1 truncate">{row.detail}</span>
+        </div>
+      ))}
+      <button type="button" className="mt-1 block w-full text-right text-[11px] font-bold text-primary" onClick={() => requestTabChange('logs')}>查看系统日志 ›</button>
+    </div>
+  ) : null;
+
   return (
-<SectionCard>
+<>
+<SectionCard aria-busy={isVerifying}>
   {isBootstrapping ? (
     <div className="space-y-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-28 w-full" /></div>
   ) : showSyncDetails ? (
     <div ref={syncDetailsTopRef}>
       <button onClick={() => setShowSyncDetails(false)} className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground"><ArrowLeft className="h-4 w-4" />返回同步中心</button>
-      <div className="flex items-start justify-between gap-3"><div><div className="text-base font-semibold text-foreground">差异详情</div><p className="mt-1 text-xs leading-5 text-muted-foreground">用于确认同步影响范围，不需要逐项处理。</p></div><div className="relative shrink-0"><Button variant={syncDetailNodeType === 'all' ? 'ghost' : 'secondary'} size="icon" className="h-9 w-9" onClick={() => setShowSyncTypeFilter((open) => !open)} title="筛选书签或文件夹" aria-label="筛选书签或文件夹"><ListFilter className="h-4 w-4" /></Button>{showSyncTypeFilter ? <div className="absolute right-0 top-10 z-20 w-32 rounded-lg border border-border bg-card p-1 shadow-md">{([{ id: 'all', label: '全部类型' }, { id: 'bookmark', label: '书签' }, { id: 'folder', label: '文件夹' }] as const).map((type) => <button key={type.id} className={cn('block w-full rounded-md px-3 py-2 text-left text-sm font-medium', syncDetailNodeType === type.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground')} onClick={() => { setSyncDetailNodeType(type.id); setSyncDetailLimit(30); setShowSyncTypeFilter(false); }}>{type.label}</button>)}</div> : null}</div></div>
+      <div className="flex items-start justify-between gap-3"><div><div className="text-base font-semibold text-foreground">差异详情</div><p className="mt-1 text-xs leading-5 text-muted-foreground">用于确认同步影响范围，不需要逐项处理。</p></div><Select value={syncDetailNodeType} onValueChange={(value) => { setSyncDetailNodeType(value as 'all' | 'bookmark' | 'folder'); setSyncDetailLimit(30); }}><SelectTrigger className="h-9 w-[112px] shrink-0 text-[13px]" aria-label="筛选书签或文件夹"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem><SelectItem value="bookmark">书签</SelectItem><SelectItem value="folder">文件夹</SelectItem></SelectContent></Select></div>
       <div className="mt-4 grid grid-cols-3 gap-2">
-        {([{ id: 'all', label: `全部 ${data.compare.differences.length}` }, { id: 'local', label: `本地新增 ${syncCenter.localCount}` }, { id: 'remote', label: `云端独有 ${syncCenter.remoteCount}` }] as const).map((filter) => <Button key={filter.id} variant={syncDetailFilter === filter.id ? 'default' : 'secondary'} size="sm" className="min-w-0 px-2" onClick={() => { setSyncDetailFilter(filter.id); setSyncDetailLimit(30); }}>{filter.label}</Button>)}
+        {([{ id: 'all', label: `全部 ${data.compare.differences.length}` }, { id: 'local', label: `本地新增 ${syncCenter.localCount}` }, { id: 'remote', label: `云端独有 ${remoteOnlyCount}` }, ...(locallyDeletedCount > 0 ? [{ id: 'locallyDeleted', label: `本地已删除 ${locallyDeletedCount}` }] : [])] as const).map((filter) => <Button key={filter.id} variant={syncDetailFilter === filter.id ? 'default' : 'secondary'} size="sm" className="min-w-0 px-2" onClick={() => { setSyncDetailFilter(filter.id as 'all' | 'local' | 'remote' | 'locallyDeleted'); setSyncDetailLimit(30); }}>{filter.label}</Button>)}
       </div>
-          <div className="mt-3 divide-y divide-border/50 pb-4">
+      <div className="mt-3 divide-y divide-border/50 pb-4">
         {syncDetailItems.map((diff) => {
           const isLocal = diff.type === 'added';
           const isFolder = diff.bookmark.type === 'folder';
           const Icon = isLocal ? FilePlus2 : isFolder ? FolderMinus : PencilLine;
-          return <div key={`${diff.type}-${diff.bookmark.id}`} className="flex items-start gap-3 py-3"><div className={cn('mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', isLocal ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}><Icon className="h-4 w-4" /></div><div className="min-w-0"><div className="text-xs font-medium text-muted-foreground">{isLocal ? '本地新增' : diff.type === 'deleted' ? '云端独有' : '已修改'}</div><div className="mt-1 truncate text-sm font-semibold text-foreground">{diff.bookmark.title}</div><div className="mt-1 text-xs text-muted-foreground">{isFolder ? '文件夹' : '书签'}</div></div></div>;
+          return <div key={`${diff.type}-${diff.bookmark.id}`} className="flex items-start gap-3 py-3"><div className={cn('mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', isLocal ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}><Icon className="h-4 w-4" /></div><div className="min-w-0"><div className="text-xs font-medium text-muted-foreground">{isLocal ? '本地新增' : diff.type === 'deleted' ? (diff.deletedLocally ? '本地已删除' : '云端独有') : '已修改'}</div><div className="mt-1 truncate text-sm font-semibold text-foreground">{diff.bookmark.title}</div><div className="mt-1 break-words text-xs leading-5 text-muted-foreground">{isFolder ? '文件夹' : '书签'} · {diff.summary}</div></div></div>;
         })}
       </div>
       {syncDetailItems.length === 0 ? <div className="py-8 text-center text-sm text-muted-foreground">没有符合当前筛选条件的差异。</div> : null}
-          {syncDetailItems.length < syncDetailTotal ? <div className="mt-4 flex items-center gap-2"> <Button variant="outline" className="min-w-0 flex-1" onClick={() => setSyncDetailLimit((current) => current + 30)}>加载更多（{syncDetailItems.length} / {syncDetailTotal}）</Button>{pinScrollToTopInline ? <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 rounded-lg" onClick={() => syncDetailsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} title="返回顶部" aria-label="返回顶部"><ArrowUp className="h-3.5 w-3.5" /></Button> : null}</div> : <div className="mt-4 flex items-center justify-center gap-2"> <div className="text-center text-xs text-muted-foreground">共 {syncDetailTotal} 项差异</div>{pinScrollToTopInline ? <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 rounded-lg" onClick={() => syncDetailsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} title="返回顶部" aria-label="返回顶部"><ArrowUp className="h-3.5 w-3.5" /></Button> : null}</div>}
-          {showScrollToTop && !pinScrollToTopInline ? <Button variant="outline" size="icon" className="fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-30 h-10 w-10 rounded-lg border-border bg-card/95 shadow-md backdrop-blur" onClick={() => syncDetailsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} title="返回顶部" aria-label="返回顶部"><ArrowUp className="h-3.5 w-3.5" /></Button> : null}
-        </div>
+      {syncDetailItems.length < syncDetailTotal ? <div className="mt-4 flex items-center gap-2"> <Button variant="outline" className="min-w-0 flex-1" onClick={() => setSyncDetailLimit((current) => current + 30)}>加载更多（{syncDetailItems.length} / {syncDetailTotal}）</Button>{pinScrollToTopInline ? <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 rounded-lg" onClick={() => syncDetailsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} title="返回顶部" aria-label="返回顶部"><ArrowUp className="h-3.5 w-3.5" /></Button> : null}</div> : <div className="mt-4 flex items-center justify-center gap-2"> <div className="text-center text-xs text-muted-foreground">共 {syncDetailTotal} 项差异</div>{pinScrollToTopInline ? <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 rounded-lg" onClick={() => syncDetailsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} title="返回顶部" aria-label="返回顶部"><ArrowUp className="h-3.5 w-3.5" /></Button> : null}</div>}
+      {showScrollToTop && !pinScrollToTopInline ? <Button variant="outline" size="icon" className="fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-30 h-10 w-10 rounded-lg border-border bg-card/95 shadow-md backdrop-blur" onClick={() => syncDetailsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} title="返回顶部" aria-label="返回顶部"><ArrowUp className="h-3.5 w-3.5" /></Button> : null}
+    </div>
   ) : (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3"><div><div className="text-base font-semibold text-foreground">{syncCenter.hasDifferences ? '同步需要处理' : '同步正常'}</div><p className="mt-1 text-sm text-muted-foreground">{syncCenter.hasDifferences ? '本地与云端内容不一致' : '本地与云端没有差异'}</p></div>{syncCenter.hasDifferences ? <Badge variant="warning">{data.compare.differences.length} 项差异</Badge> : <Check className="h-5 w-5 text-success" />}</div>
-      <div className="grid grid-cols-2 divide-x divide-border/50 rounded-xl bg-muted/40"><div className="px-4 py-3"><div className="text-xl font-semibold text-primary">{syncCenter.hasDifferences ? syncCenter.localCount : data.snapshot.counts.bookmarks}</div><div className="mt-1 text-xs text-muted-foreground">{syncCenter.hasDifferences ? '本地新增' : '本地书签'}</div></div><div className="px-4 py-3"><div className="text-xl font-semibold text-foreground">{syncCenter.hasDifferences ? syncCenter.remoteCount : data.compare.remoteManifest?.bookmarkCount ?? '-'}</div><div className="mt-1 text-xs text-muted-foreground">{syncCenter.hasDifferences ? '云端独有' : '云端书签'}</div></div></div>
-       {syncCenter.hasDifferences ? <div className="grid grid-cols-2 gap-2"><Button className="h-11" onClick={handleSyncPull} disabled={!areCloudActionsAvailable || Boolean(loading)}><ArrowDownToLine className="h-4 w-4" />下载到本地</Button><Button variant="secondary" className="h-11" onClick={() => setShowSyncDetails(true)}><ListFilter className="h-4 w-4" />查看差异</Button></div> : <div className="space-y-2"><Button variant="outline" className={cn('h-11 w-full', syncCheckFeedback.buttonClassName)} onClick={handleRefreshStatus} disabled={!isCloudReady || Boolean(loading) || syncCheckState === 'checking'}>{syncCheckState === 'checking' ? <Loader2 className="h-4 w-4 animate-spin" /> : syncCheckState === 'success' ? <Check className="h-4 w-4" /> : syncCheckState === 'error' ? <AlertCircle className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}{syncCheckFeedback.label}</Button>{syncCheckFeedback.detail ? <p className="text-center text-xs font-medium leading-5 text-muted-foreground">{syncCheckFeedback.detail}</p> : null}</div>}
-      <div className="rounded-xl bg-muted/40 px-3 py-2 text-xs text-muted-foreground"><div className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck className={cn('h-4 w-4', draft.general.backupOnSync ? 'text-success' : 'text-muted-foreground')} />{draft.general.backupOnSync ? '同步保护已开启' : '同步保护未开启'}</div><div className="mt-1">{draft.general.backupOnSync ? '同步前自动创建云端备份。' : '可在“备份与恢复”中开启同步前备份。'}</div></div>
-      <div className="border-t border-border/50 pt-2"><button onClick={() => setShowMoreSyncActions(!showMoreSyncActions)} className="flex w-full items-center justify-between px-1 py-2 text-sm font-semibold text-muted-foreground">更多同步操作<ChevronDown className={cn('h-4 w-4 transition-transform', showMoreSyncActions && 'rotate-180')} /></button>{showMoreSyncActions ? <div className="grid grid-cols-2 gap-2 pt-2"><Button variant="outline" onClick={handleSyncPush} disabled={!areCloudActionsAvailable || Boolean(loading)}><Upload className="h-4 w-4" />上传到云端</Button><Button variant="outline" onClick={handleSyncMerge} disabled={!areCloudActionsAvailable || Boolean(loading)}><GitMerge className="h-4 w-4" />合并同步</Button></div> : null}</div>
+    <div>
+      <div className="flex items-start gap-2.5">
+        {isHoldingCompletion || (layout === 'in_sync' && !busy && !isVerifying)
+          ? <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success"><Check className="h-4.5 w-4.5" /></div>
+          : busy
+            ? <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-primary"><RefreshCw className="h-4 w-4 animate-spin" /></div>
+            : <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base font-extrabold',
+              isVerifying ? 'bg-muted text-muted-foreground' : statusTone === 'good' ? 'bg-success/15 text-success' : statusTone === 'bad' ? 'bg-[hsl(var(--destructive)/0.12)] text-[hsl(var(--destructive))]' : 'bg-[hsl(var(--warning)/0.14)] text-[hsl(var(--warning))]')}>{statusGlyph}</div>}
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-semibold text-foreground">{headerTitle}</div>
+        </div>
+        {headerPill}
+      </div>
+      {infoArea}
+      {actionSlot}
+      {syncCheckFeedback.detail && !busy && !syncCenter.hasDifferences ? <p className="mt-2 text-center text-[11px] font-medium leading-4 text-muted-foreground">{syncCheckFeedback.detail}</p> : null}
+      <p className="mt-3.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-dashed border-border pt-2.5 text-[11px] text-muted-foreground">{rhythmItems.map((item) => <span key={item}>{item}</span>)}</p>
     </div>
   )}
 </SectionCard>
+{isBootstrapping || showSyncDetails ? null : timelineSection}
+</>
   );
 }

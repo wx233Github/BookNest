@@ -71,6 +71,7 @@ export function CloudTab({ page }: { page: OptionsPageState }) {
         </div>
       ) : null}
     </div>
+
     <FieldRow className="items-center">
     <OptionsActionButtons
       actions={bindSectionActions(cloudSection.footerActions, {

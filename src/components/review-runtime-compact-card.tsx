@@ -24,7 +24,7 @@ export function ReviewRuntimeCompactCard({
           <span>{normalizedPercent}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-muted/90">
-          <div className="h-2 rounded-full bg-primary transition-[width] duration-700 ease-out" style={{ width: `${normalizedPercent}%` }} />
+          <div className="h-2 rounded-full bg-primary transition-[width] duration-500 ease-out" style={{ width: `${normalizedPercent}%` }} />
         </div>
         <div className="border-t border-border/50 pt-3">
           <div className="min-h-[20px] text-xs leading-5 text-muted-foreground">

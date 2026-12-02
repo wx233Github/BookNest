@@ -14,8 +14,11 @@ const createSettings = (): SettingsData => ({
     scheduledSyncEnabled: false,
     syncStrategy: 'merge',
     autoPushOnChange: false,
+    autoSyncDelaySeconds: 10,
+    notifyOnlyMode: false,
     syncIntervalMinutes: 60,
     backupOnSync: false,
+    syncSafetyEnabled: true,
   },
   webdav: {
     enabled: false,
@@ -108,4 +111,14 @@ test('保存成功后即使持久化刷新失败，只要当前草稿不脏就�
     }),
     'saved'
   );
+});
+
+test('旧版本缺少 general.syncSafetyEnabled 时不应判定为有未保存改动', () => {
+  const draft = createSettings();
+  const legacy = createSettings();
+  // 模拟升级前存下的 settings：general 里没有新字段
+  delete (legacy.general as unknown as Record<string, unknown>).syncSafetyEnabled;
+
+  assert.equal(getSettingsDirtyState(draft, legacy), false, '缺省新字段应视为与默认值一致，不算脏');
+  assert.equal(getSettingsDirtyState({ ...draft, general: { ...draft.general, syncSafetyEnabled: false } }, legacy), true, '真正改变开关时仍应判定为脏');
 });

@@ -6,6 +6,8 @@ import { optionsBackupMeta, aiProviderMeta, optionsCloudFieldMeta, optionsFeedba
 import { extensionApi, type ConnectionTestResult } from '@/lib/extension';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
 import type { AIProvider } from '@/core/types/settings';
+import type { ConfigBackupScope } from '@/core/types/config-backup';
+import type { ConfigBackupImportSummary } from '@/lib/config-backup-entry-actions';
 import type { SyncProgress } from '@/core/types/sync';
 import type { OptionsFieldPath } from '@/lib/app-config';
 import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
@@ -18,19 +20,24 @@ import { useConfirmRequest } from '@/lib/use-confirm-request';
 import { useToast } from '@/components/ui/toast';
 
 type TabId = OptionsTabId;
-type CloudBackupItem = { filename: string; createdAt: string; size?: number; permanent?: boolean };
+type CloudBackupItem = { filename: string; createdAt: string; size?: number; permanent?: boolean; bookmarkCount?: number };
 
 type BackupRefreshPhase = 'idle' | 'loading' | 'success' | 'error';
 
-/** 刷新按钮转圈的最短时长：低于此时长图标会在半圈处瞬断归位 */
+/** 「检查同步状态」成功反馈的停留时长：够读完一句，又不至于和绿色结论块永久叠在一起 */
+const SYNC_CHECK_SUCCESS_HOLD_MS = 2000;
+/** 检查按钮转圈的最短时长：请求常比一转还快，直接切成功会让图标在半圈处瞬断 */
+const SYNC_CHECK_MIN_SPIN_MS = 700;
 const BACKUP_REFRESH_MIN_SPIN_MS = 700;
 const BACKUP_REFRESH_SUCCESS_HOLD_MS = 1400;
-/** 「检查同步状态」成功反馈的停留时长：短于此时长读不完文案 */
-const SYNC_CHECK_SUCCESS_HOLD_MS = 4000;
 
+// 深合并各分区：旧版本存下的 settings 缺少新字段（如 general.syncSafetyEnabled）时，
+// 若只做顶层展开，persisted 会缺该键、draft 有默认值，isDirty 永远为真（保存按钮一直可点）。
 const normalizeSettings = (settings: SettingsData): SettingsData => ({
   ...defaultSettings,
   ...settings,
+  general: { ...defaultSettings.general, ...settings.general },
+  webdav: { ...defaultSettings.webdav, ...settings.webdav },
   ai: normalizeAiSettings({ ...defaultSettings.ai, ...settings.ai }),
 });
 
@@ -50,6 +57,11 @@ export type OptionsPageProps = {
   onCreateBackup: () => void;
   onRestoreBackup: (filename: string, onProgress?: (progress: SyncProgress) => void) => Promise<void>;
   onDeleteBackup: (filename: string) => Promise<void>;
+  onExportConfigBackup: (scope: ConfigBackupScope, fallbackSettings?: SettingsData) => Promise<string>;
+  onImportConfigBackupFile: (text: string) => Promise<ConfigBackupImportSummary | null>;
+  /** 只读预览：解析并解密备份文件，返回范围与数量，不写存储 */
+  onInspectConfigBackupFile: (text: string) => Promise<(ConfigBackupImportSummary & { scopeLabel: string }) | null>;
+  onClearLocalBookmarks: () => Promise<{ removed: number } | null>;
   onClearLogs: () => void;
   onTestWebdav: (value: SettingsData) => Promise<ConnectionTestResult>;
   onTestAi: (value: SettingsData) => Promise<ConnectionTestResult>;
@@ -74,6 +86,10 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     onRestoreBackup,
     onDeleteBackup,
     onCreateBackup,
+    onExportConfigBackup,
+    onImportConfigBackupFile,
+    onInspectConfigBackupFile,
+    onClearLocalBookmarks,
     onTestWebdav,
     onTestAi,
   } = props;
@@ -94,6 +110,11 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const backupConfirm = useConfirmRequest<{ type: 'restore' | 'delete'; filename: string }>();
   /** 清空日志确认：锚点是工具栏的清空按钮 */
   const clearLogsConfirm = useConfirmRequest();
+  /** 上传到云端确认：会覆盖云端，需二次确认，锚点是触发按钮 */
+  const syncPushConfirm = useConfirmRequest();
+  /** 下载到本地确认：会按云端结构覆盖本地书签，需二次确认 */
+  const syncPullConfirm = useConfirmRequest();
+  const clearBookmarksConfirm = useConfirmRequest();
   const [backupSubmitting, setBackupSubmitting] = useState(false);
   /** 恢复备份时的分批落盘进度，用于把「处理中…」换成「已恢复 N / M」 */
   const [restoreProgress, setRestoreProgress] = useState<SyncProgress | null>(null);
@@ -102,6 +123,9 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const [latestBackupFilename, setLatestBackupFilename] = useState<string | null>(null);
   const [restoredBackupFilename, setRestoredBackupFilename] = useState<string | null>(null);
   const [removingBackupFilename, setRemovingBackupFilename] = useState<string | null>(null);
+  const [configBackupScope, setConfigBackupScope] = useState<ConfigBackupScope>('settings');
+  const [configBackupBusy, setConfigBackupBusy] = useState<'export' | 'import' | null>(null);
+  const [clearBookmarksBusy, setClearBookmarksBusy] = useState(false);
   const [cloudBackups, setCloudBackups] = useState<CloudBackupItem[] | null>(null);
   const [cloudBackupsLoading, setCloudBackupsLoading] = useState(false);
   const [backupRefreshPhase, setBackupRefreshPhase] = useState<BackupRefreshPhase>('idle');
@@ -111,15 +135,12 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   /** 备份列表请求序号：只接受最后一次请求的结果，避免旧响应覆盖新列表 */
   const backupLoadSeq = useRef(0);
   const backupRefreshTimers = useRef<number[]>([]);
-  const syncCheckTimer = useRef<number | null>(null);
   const [showEncryptionPassword, setShowEncryptionPassword] = useState(false);
   const [syncCheckState, setSyncCheckState] = useState<'idle' | 'checking' | 'success' | 'error'>('idle');
   const [showSyncDetails, setShowSyncDetails] = useState(false);
-  const [showMoreSyncActions, setShowMoreSyncActions] = useState(false);
-  const [syncDetailFilter, setSyncDetailFilter] = useState<'all' | 'local' | 'remote'>('all');
+  const [syncDetailFilter, setSyncDetailFilter] = useState<'all' | 'local' | 'remote' | 'locallyDeleted'>('all');
   const [syncDetailNodeType, setSyncDetailNodeType] = useState<'all' | 'bookmark' | 'folder'>('all');
   const [syncDetailLimit, setSyncDetailLimit] = useState(30);
-  const [showSyncTypeFilter, setShowSyncTypeFilter] = useState(false);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
   const [pinScrollToTopInline, setPinScrollToTopInline] = useState(false);
   const syncDetailsTopRef = useRef<HTMLDivElement>(null);
@@ -329,8 +350,25 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setAiFeedback(null);
   }, [activeProfile.baseUrl, activeProfile.apiKey, activeProfile.model, activeProvider, draft.ai.enabled]);
 
+  // 只有用户真正操作过页面后再挂 beforeunload，避免首次加载/刷新时
+  // Chrome 报「Blocked attempt to show a 'beforeunload' confirmation panel
+  // for a frame that never had a user gesture since its load」。
+  const [hasUserInteracted, setHasUserInteracted] = useState(false);
   useEffect(() => {
-    if (!isDirty || typeof window === 'undefined') {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const markInteracted = () => setHasUserInteracted(true);
+    window.addEventListener('pointerdown', markInteracted, { once: true, capture: true });
+    window.addEventListener('keydown', markInteracted, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', markInteracted, { capture: true });
+      window.removeEventListener('keydown', markInteracted, { capture: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isDirty || !hasUserInteracted || typeof window === 'undefined') {
       return;
     }
 
@@ -341,7 +379,7 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
+  }, [isDirty, hasUserInteracted]);
 
   const getAiSavePayload = () => (selectedAiProvider === getActiveAiProvider(draft) ? draft : switchAiProvider(draft, selectedAiProvider));
   const getSavePayload = () => (activeTab === 'ai' ? getAiSavePayload() : draft);
@@ -375,6 +413,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     }
   };
 
+  const syncCheckTimer = useRef<number | null>(null);
+
   const clearTransientFeedback = () => {
     setWebdavTest({ state: 'idle', message: '' });
     setAiTest({ state: 'idle', message: '' });
@@ -391,7 +431,14 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const handleRefreshStatus = async () => {
     try {
       setSyncCheckState('checking');
+      const startedAt = Date.now();
       await onRefresh();
+      // 请求可能比一转还快：不足的部分补齐再切成功态，否则看起来像「刚开始转就被打断」
+      const remaining = SYNC_CHECK_MIN_SPIN_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remaining));
+      }
+      // 成功态停留 2 秒再回 idle：立即回退会看不清结果，永久驻留又会和绿色结论块叠成三层绿
       setSyncCheckState('success');
       if (syncCheckTimer.current !== null) {
         window.clearTimeout(syncCheckTimer.current);
@@ -414,10 +461,14 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
    * 同步三操作共用同一条反馈策略：成功只报标题；失败统一带「见系统日志」与「重试」入口。
    * 具体文案由 app-config 提供，页面只负责把结果交给 notify。
    */
-  const runSyncAction = async (task: () => void | Promise<void>, messages: { success: string; failure: string }) => {
+  /**
+   * 同步三操作的反馈策略：成功不弹窗——同步中心自己的状态（标题、数字、完成卡、系统日志）
+   * 已经把结果说完了，再弹一个「已合并」只是把用户的视线拽走。
+   * 失败仍然弹窗，因为失败必须打断。
+   */
+  const runSyncAction = async (task: () => void | Promise<void>, messages: { failure: string }) => {
     try {
       await task();
-      notify({ ok: true, title: messages.success });
     } catch (error) {
       console.error(`[OptionsPage] ${messages.failure}:`, error);
       const { message } = describeWebdavError(error);
@@ -431,13 +482,29 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   };
 
   const handleSyncPush = () =>
-    runSyncAction(onSyncPush, { success: optionsToastText.syncPushSuccess, failure: optionsToastText.syncPushFailed });
+    runSyncAction(onSyncPush, { failure: optionsToastText.syncPushFailed });
+
+  /** 打开「上传到云端」二次确认 */
+  const requestSyncPush = (anchor: HTMLElement) => syncPushConfirm.open(anchor);
+  /** 确认后执行上传 */
+  const confirmSyncPush = () => {
+    syncPushConfirm.close();
+    void handleSyncPush();
+  };
 
   const handleSyncMerge = () =>
-    runSyncAction(onSyncMerge, { success: optionsToastText.syncMergeSuccess, failure: optionsToastText.syncMergeFailed });
+    runSyncAction(onSyncMerge, { failure: optionsToastText.syncMergeFailed });
 
   const handleSyncPull = () =>
-    runSyncAction(onSyncPull, { success: optionsToastText.syncPullSuccess, failure: optionsToastText.syncPullFailed });
+    runSyncAction(onSyncPull, { failure: optionsToastText.syncPullFailed });
+
+  /** 打开「下载到本地」二次确认 */
+  const requestSyncPull = (anchor: HTMLElement) => syncPullConfirm.open(anchor);
+  /** 确认后执行下载 */
+  const confirmSyncPull = () => {
+    syncPullConfirm.close();
+    void handleSyncPull();
+  };
 
   const requestTabChange = (nextTab: TabId) => {
     if (nextTab === activeTab) return;
@@ -822,6 +889,71 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     }
   };
 
+  const handleExportConfigBackup = async (): Promise<string | null> => {
+    if (configBackupBusy) return null;
+    // 导出是本地同步操作，很快完成，不进入 busy 动画，避免按钮闪一下
+    try {
+      const file = await onExportConfigBackup(configBackupScope, draft);
+      pushToast({ title: optionsToastText.configBackupExported, tone: 'success' });
+      return file;
+    } catch (error) {
+      console.error('[OptionsPage] 导出配置备份失败:', error);
+      pushToast({ title: optionsToastText.configBackupFailed, tone: 'error' });
+      return null;
+    }
+  };
+
+  const handleInspectConfigBackupFile = async (text: string) => {
+    try {
+      return await onInspectConfigBackupFile(text);
+    } catch (error) {
+      console.error('[OptionsPage] 读取备份文件失败:', error);
+      return null;
+    }
+  };
+
+  const handleImportConfigBackupFile = async (text: string) => {
+    if (configBackupBusy) return;
+    setConfigBackupBusy('import');
+    try {
+      const summary = await onImportConfigBackupFile(text);
+      if (!summary) return;
+      pushToast({
+        title: formatToastText(optionsToastText.configBackupImported, { count: String(summary.bookmarkCount) }),
+        tone: 'success',
+      });
+    } catch (error) {
+      console.error('[OptionsPage] 导入配置备份失败:', error);
+      pushToast({
+        title: error instanceof Error ? error.message : optionsToastText.configBackupImportFailed,
+        tone: 'error',
+      });
+    } finally {
+      setConfigBackupBusy(null);
+    }
+  };
+
+
+  const handleClearLocalBookmarks = async () => {
+    if (clearBookmarksBusy) return;
+    clearBookmarksConfirm.close();
+    setClearBookmarksBusy(true);
+    try {
+      const result = await onClearLocalBookmarks();
+      if (!result) return;
+      pushToast({
+        title: optionsToastText.bookmarksCleared,
+        description: formatToastText(optionsToastText.countDetail, { count: String(result.removed) }),
+        tone: 'success',
+      });
+    } catch (error) {
+      console.error('[OptionsPage] 清空本地书签失败:', error);
+      pushToast({ title: optionsToastText.bookmarksClearFailed, tone: 'error' });
+    } finally {
+      setClearBookmarksBusy(false);
+    }
+  };
+
   const isCloudReady = useMemo(() => isWebdavConfigurationComplete(data.settings), [data.settings]);
   const areCloudActionsAvailable = isCloudReady && data.compare.status !== 'remote_error';
   const cloudActionsDisabledTitle = !isCloudReady
@@ -923,6 +1055,15 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     cloudActionsDisabledTitle,
     cloudBackups,
     cloudBackupsLoading,
+    configBackupScope,
+    configBackupBusy,
+    setConfigBackupScope,
+    handleExportConfigBackup,
+    handleImportConfigBackupFile,
+    handleInspectConfigBackupFile,
+    clearBookmarksConfirm,
+    clearBookmarksBusy,
+    handleClearLocalBookmarks,
     cloudFeedback,
     cloudFormSchema,
     cloudSection,
@@ -947,7 +1088,12 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     handleSave,
     handleSyncMerge,
     handleSyncPull,
-    handleSyncPush,
+    confirmSyncPush,
+    requestSyncPush,
+    syncPushConfirm,
+    confirmSyncPull,
+    requestSyncPull,
+    syncPullConfirm,
     handleTestAi,
     handleTestWebdav,
     handleToggleBackupPermanent,
@@ -1011,10 +1157,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setSaveState,
     setSelectedAiProvider,
     setShowEncryptionPassword,
-    setShowMoreSyncActions,
     setShowScrollToTop,
     setShowSyncDetails,
-    setShowSyncTypeFilter,
     setSyncCheckState,
     setSyncDetailFilter,
     setSyncDetailLimit,
@@ -1022,14 +1166,11 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setWebdavTest,
     shouldShowUndoAiChanges,
     showEncryptionPassword,
-    showMoreSyncActions,
     showScrollToTop,
     showSyncDetails,
-    showSyncTypeFilter,
     syncCenter,
     syncCheckFeedback,
     syncCheckState,
-    syncCheckTimer,
     syncDetailFilter,
     syncDetailItems,
     syncDetailLimit,

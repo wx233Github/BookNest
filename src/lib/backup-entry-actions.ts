@@ -1,6 +1,6 @@
 import { extensionActionMessages } from '@/lib/app-config';
 import { getBackupActionUnavailableMessage, resolveDeleteBackupOutcome, resolveRestoreBackupOutcome } from '@/lib/backup-actions';
-import { mapBackupListToDashboard, resolveCreateBackupOutcome } from '@/lib/backup-payload';
+import { resolveCreateBackupOutcome } from '@/lib/backup-payload';
 import type { BackupManager } from '@/core/services';
 import type { SyncProgress } from '@/core/types/sync';
 import type { DashboardData } from '@/lib/dashboard-types';
@@ -32,26 +32,8 @@ const pushOutcomeLog = async (
 
 export const createBackupEntryActions = (deps: {
   getBackupManager: () => Pick<BackupManager, 'createBackup' | 'restoreBackup' | 'deleteBackup' | 'listBackups'> & Partial<Pick<BackupManager, 'setBackupPermanent'>> | null;
-  getDashboard?: () => DashboardData;
-  setDashboard?: (dashboard: DashboardData) => void;
   pushLog: (message: string, level?: DashboardData['logs'][number]['level']) => Promise<void>;
 }) => {
-  const syncBackupsSnapshot = async (backupManager: Pick<BackupManager, 'listBackups'>) => {
-    if (!deps.getDashboard || !deps.setDashboard) {
-      return;
-    }
-
-    try {
-      const backups = mapBackupListToDashboard(await backupManager.listBackups());
-      deps.setDashboard({
-        ...deps.getDashboard(),
-        backups,
-      });
-    } catch {
-      // 刷新备份列表失败不影响主流程
-    }
-  };
-
   return {
     createBackup: async () => {
       const backupManager = deps.getBackupManager();
@@ -62,9 +44,6 @@ export const createBackupEntryActions = (deps: {
       try {
         const result = await backupManager.createBackup('手动备份');
         const outcome = resolveCreateBackupOutcome(result, extensionActionMessages.createdBackup);
-        if (outcome.ok) {
-          await syncBackupsSnapshot(backupManager);
-        }
         await pushOutcomeLog(deps.pushLog, outcome);
       } catch (error) {
         if (!(error instanceof Error && (error as LoggedError).alreadyLogged)) {
@@ -99,9 +78,6 @@ export const createBackupEntryActions = (deps: {
       try {
         const success = await backupManager.deleteBackup(filename);
         const outcome = resolveDeleteBackupOutcome(success);
-        if (outcome.ok) {
-          await syncBackupsSnapshot(backupManager);
-        }
         await pushOutcomeLog(deps.pushLog, outcome);
       } catch (error) {
         if (!(error instanceof Error && (error as LoggedError).alreadyLogged)) {
@@ -123,7 +99,6 @@ export const createBackupEntryActions = (deps: {
       if (!success) {
         throw new Error('更新备份保留状态失败');
       }
-      await syncBackupsSnapshot(backupManager);
     },
     listBackups: async () => {
       const backupManager = deps.getBackupManager();
