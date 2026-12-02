@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sync Check Timing Harness</title>
+  </head>
+  <body data-page="options">
+    <div id="app"></div>
+    <script type="module">
+      // 检查同步按钮时序探针：用内存版 chrome.* + 假 WebDAV 跑真实的选项页，
+      // 逐帧记录按钮文案与卡片透明度，用来抓「状态闪断 / 重复渲染」这类只能靠时间轴看的问题。
+      import { STORAGE_KEYS } from '../src/platforms/shared/storage-keys.ts';
+      import { defaultSettings } from '../src/lib/dashboard-defaults.ts';
+
+      const store = {};
+      const listeners = new Set();
+      const emit = (changes) => listeners.forEach((fn) => fn(changes, 'local'));
+
+      const storageArea = {
+        get(keys, cb) {
+          const out = {};
+          if (keys == null) {
+            Object.assign(out, store);
+          } else if (typeof keys === 'string') {
+            out[keys] = store[keys];
+          } else if (Array.isArray(keys)) {
+            for (const key of keys) out[key] = store[key];
+          } else {
+            for (const key of Object.keys(keys)) out[key] = store[key] ?? keys[key];
+          }
+          // 真实 MV3 的 get 同时支持回调与 Promise；探针两种都要能跑
+          if (cb) { cb(out); return; }
+          return Promise.resolve(out);
+        },
+        set(value, cb) {
+          const changes = {};
+          for (const [key, next] of Object.entries(value)) {
+            changes[key] = { oldValue: store[key], newValue: next };
+            store[key] = next;
+          }
+          if (cb) { cb(); return; }
+          emit(changes);
+          return Promise.resolve();
+        },
+        remove(keys, cb) {
+          const list = Array.isArray(keys) ? keys : [keys];
+          const changes = {};
+          for (const key of list) {
+            changes[key] = { oldValue: store[key] };
+            delete store[key];
+          }
+          if (cb) { cb(); return; }
+          emit(changes);
+          return Promise.resolve();
+        },
+        clear(cb) {
+          for (const key of Object.keys(store)) delete store[key];
+          cb?.();
+        },
+      };
+
+      // 本地书签树：书签栏 2 条、其他书签空
+      let autoId = 100;
+      const tree = [{
+        id: '0', title: '', children: [
+          { id: '1', title: '书签栏', children: [
+            { id: 'l1', title: 'EVE 官网', url: 'https://eve.com/', dateAdded: 1735689600000 },
+            { id: 'l2', title: 'GitHub', url: 'https://github.com/', dateAdded: 1735689600000 },
+          ] },
+          { id: '2', title: '其他书签', children: [] },
+          { id: '3', title: '移动设备书签', children: [] },
+        ],
+      }];
+      const findNode = (id, nodes = tree) => {
+        for (const node of nodes) {
+          if (node.id === id) return node;
+          const hit = node.children ? findNode(id, node.children) : null;
+          if (hit) return hit;
+        }
+        return null;
+      };
+
+      globalThis.chrome = {
+        runtime: { id: 'harness', lastError: undefined, getURL: (path) => `/${path}`, getPlatformInfo: (cb) => cb?.({ os: 'linux' }) },
+        storage: { local: storageArea, onChanged: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) } },
+        bookmarks: {
+          getTree: (cb) => cb(tree),
+          getChildren: (id, cb) => cb(findNode(id)?.children ?? []),
+          create: (payload, cb) => {
+            const node = { id: `n${autoId++}`, title: payload.title, url: payload.url, dateAdded: Date.now(), children: [] };
+            findNode(payload.parentId ?? '0')?.children?.push(node);
+            cb(node);
+          },
+          update: (id, changes, cb) => {
+            const node = findNode(id);
+            Object.assign(node, changes);
+            cb(node);
+          },
+          move: (id, parentId, cb) => {
+            const node = findNode(id);
+            findNode(parentId)?.children?.push(node);
+            cb(node);
+          },
+          remove: (id, cb) => {
+            const walk = (nodes) => {
+              const index = nodes.findIndex((n) => n.id === id);
+              if (index >= 0) { nodes.splice(index, 1); return true; }
+              return nodes.some((n) => n.children && walk(n.children));
+            };
+            walk(tree);
+            cb?.();
+          },
+          search: (query, cb) => cb([]),
+        },
+      };
+
+      // 设置：WebDAV 已配置，让同步中心进入「同步正常」态
+      store[STORAGE_KEYS.SETTINGS] = {
+        ...defaultSettings,
+        general: { ...defaultSettings.general, scheduledSyncEnabled: false, backupOnSync: false },
+        webdav: {
+          ...defaultSettings.webdav,
+          enabled: true,
+          baseUrl: 'https://dav.example.com/remote.php/dav/files/u/',
+          username: 'u',
+          password: 'p',
+          authType: 'basic',
+        },
+      };
+      // 绑定关系：让本地两条书签有稳定 id，云端用同一套 id 才能比出「一致」
+      store[STORAGE_KEYS.LOCAL_BOOKMARKS] = {
+        byLocalId: { l1: 's1', l2: 's2' },
+        byStableId: { s1: 'l1', s2: 'l2' },
+      };
+      store[STORAGE_KEYS.DEVICE_ID] = 'harness-device';
+      // 相对时间造几条同步日志，用于预览「最近同步」时间线
+      const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+      store[STORAGE_KEYS.LOGS] = [
+        { id: 'h1', at: minutesAgo(2), message: '已合并同步：新增 1 项、更新 2 项', level: 'info', meta: { action: 'merge', added: 1, modified: 2, deleted: 0, count: 142, durationMs: 1200 } },
+        { id: 'h2', at: minutesAgo(58), message: '已上传到云端（共 139 项 · 耗时 0.8s）', level: 'info', meta: { action: 'push', count: 139, durationMs: 800 } },
+        { id: 'h3', at: minutesAgo(60 * 20), message: '已下载云端更改到本地（共 138 项 · 耗时 2.1s）', level: 'info', meta: { action: 'pull', count: 138, durationMs: 2100 } },
+        { id: 'h4', at: minutesAgo(60 * 30), message: '已创建备份', level: 'info' },
+      ];
+
+      const cloudBookmark = (id, localId, title, url) => ({
+        id, localId, type: 'bookmark', title, url,
+        root: 'toolbar', parentPath: [], parentId: 'toolbar:__root__',
+        createdAt: '2026-01-01T00:00:00.000Z', modifiedAt: '2026-01-01T00:00:00.000Z', platform: 'chrome',
+      });
+      const cloudBookmarks = [
+        cloudBookmark('s1', 'l1', 'EVE 官网', 'https://eve.com/'),
+        cloudBookmark('s2', 'l2', 'GitHub', 'https://github.com/'),
+        // ?diff=1 时多出一条云端独有，用来预览差异态
+        ...(new URLSearchParams(location.search).get('diff') === '1'
+          ? [cloudBookmark('s3', undefined, '学习资料', 'https://learn.example.org/')]
+          : []),
+      ];
+
+      // 假 WebDAV：只回 manifest 与书签快照，其余一律 200 空体
+      const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      // ?slow=1200 给假 WebDAV 加延迟，用来观察同步中/完成态
+      const slowMs = Number(new URLSearchParams(location.search).get('slow') ?? 0);
+      const withDelay = async (response) => {
+        if (slowMs > 0) await new Promise((resolve) => setTimeout(resolve, slowMs));
+        return response;
+      };
+      globalThis.fetch = async (input, init = {}) => {
+        const url = String(input);
+        const method = (init.method ?? 'GET').toUpperCase();
+        if (method === 'GET' && url.endsWith('manifest.json')) {
+          return withDelay(json({ version: '1.0', schemaVersion: 'v2', lastModified: new Date().toISOString(), deviceId: 'other-device', devices: [], bookmarkCount: cloudBookmarks.length, checksum: 'cloud-checksum' }));
+        }
+        if (method === 'GET' && url.endsWith('bookmarks.json')) {
+          return withDelay(json(cloudBookmarks));
+        }
+        if (method === 'PROPFIND') {
+          return new Response('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"></d:multistatus>', { status: 207 });
+        }
+        return new Response('', { status: method === 'PUT' ? 201 : 200 });
+      };
+
+      // ?variant=classic|summary|summary-actions 直接预览正常态三套方案（运行时配置，不需重新构建）
+      const variant = new URLSearchParams(location.search).get('variant');
+      if (variant) {
+        globalThis.__BOOKMARK_ASSISTANT_CONFIG__ = { syncCenter: { inSyncVariant: variant } };
+      }
+
+      await import('../src/main.tsx');
+
+      // 探针：逐帧采样「检查同步状态」按钮与卡片主体的可见状态
+      window.__probe = ({ clicks = 3, frames = 400 } = {}) => new Promise((resolve) => {
+        const findButton = () => [...document.querySelectorAll('button')]
+          .find((button) => /检查同步状态|正在检查同步状态|同步状态已刷新|检查失败/.test(button.textContent ?? ''));
+        const samples = [];
+        let last = '';
+        let frame = 0;
+        let clickIndex = 0;
+        const startedAt = performance.now();
+
+        const sample = () => {
+          const button = findButton();
+          const section = document.querySelector('section');
+          const body = section?.querySelector(':scope > div > div:nth-child(2)') ?? null;
+          const row = {
+            t: Math.round(performance.now() - startedAt),
+            label: button?.textContent?.trim() ?? '(none)',
+            disabled: button?.disabled ?? null,
+            ring: button ? getComputedStyle(button).borderColor : null,
+            bodyOpacity: body ? Number(getComputedStyle(body).opacity) : null,
+            cardHeight: section ? Math.round(section.getBoundingClientRect().height) : null,
+          };
+          const signature = `${row.label}|${row.disabled}|${row.bodyOpacity}|${row.cardHeight}`;
+          if (signature !== last) {
+            last = signature;
+            samples.push(row);
+          }
+          // 每 40 帧（约 0.65s）点一次，模拟「重复检查」
+          if (frame > 0 && frame % 40 === 0 && clickIndex < clicks) {
+            const target = findButton();
+            if (target && !target.disabled) {
+              clickIndex += 1;
+              samples.push({ t: Math.round(performance.now() - startedAt), label: `(click ${clickIndex})`, disabled: null, ring: null, bodyOpacity: null, cardHeight: samples.at(-1)?.cardHeight ?? null });
+              target.click();
+            }
+          }
+          frame += 1;
+          if (frame >= frames) {
+            resolve(samples);
+            return;
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
+      window.__harnessReady = true;
+    </script>
+  </body>
+</html>

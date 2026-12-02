@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>同步中心 · S1 单卡（全状态统一）</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--mfg:215.4 16.3% 46.9%;--border:214.3 32% 91%;--success:142 70% 45%;--warning:38 92% 50%;--destructive:0 84.2% 60.2%;--fg:222 47% 11%}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 24px 60px}
+h1{font-size:15px;margin:0 0 4px}
+.lead{font-size:12px;color:#64748b;margin:0 0 20px}
+h2.sec{font-size:13px;margin:0 0 2px;color:#0f172a}
+.sechint{font-size:11.5px;color:#94a3b8;margin:0 0 10px}
+.grid{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-bottom:28px}
+.col{width:340px}
+.cap{font-size:12px;font-weight:800;color:#334155;margin:0 0 3px 2px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:10.5px;margin-top:2px}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.card.ok{background:hsl(var(--success)/.05)}  /* 未使用：正常态不做整卡淡绿底 */
+/* 共用骨架 */
+.h{display:flex;align-items:flex-start;gap:10px}
+.sic{width:34px;height:34px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.sic.warn{background:hsl(var(--warning)/.14);color:hsl(var(--warning))}
+.sic.good{background:hsl(var(--success)/.14);color:hsl(var(--success))}
+.sic.run{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.sic.bad{background:hsl(var(--destructive)/.12);color:hsl(var(--destructive))}
+.t{font-size:15.5px;font-weight:800;margin:0}
+.s{margin:3px 0 0;font-size:11.5px;color:hsl(var(--mfg))}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;text-decoration:none}
+.pill.warn{color:hsl(var(--warning));background:hsl(var(--warning)/.12)}
+.pill.good{color:hsl(var(--success));background:hsl(var(--success)/.12)}
+.pill.run{color:hsl(var(--primary));background:hsl(var(--primary)/.1)}
+.pill.mute{color:#64748b;background:hsl(var(--muted))}
+/* 信息区 */
+.sum{display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;margin:13px 0 0}
+.sum b{font-size:13px;color:#0f172a}
+.sum i{font-style:normal;color:#cbd5e1;margin:0 1px}
+.drow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding-top:10px;margin-top:11px;border-top:1px solid hsl(var(--border));color:#334155}
+.ic{width:18px;height:18px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;flex:none}
+.ic.u{background:hsl(var(--primary))}.ic.d{background:hsl(var(--warning))}.ic.b{background:#8b5cf6}
+.qty{font-weight:700}
+.chip{font-size:10.5px;background:hsl(var(--muted));color:#64748b;border-radius:6px;padding:2px 6px;white-space:nowrap;margin-left:4px}
+.act{margin-left:auto;font-size:11px;font-weight:700;color:hsl(var(--primary));padding:4px 9px;border-radius:8px;background:hsl(var(--primary)/.08);white-space:nowrap}
+.hint{margin:13px 0 0;font-size:12px;color:#64748b;line-height:1.55}
+/* 动作槽 */
+.btn{display:flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:11px;font-size:13px;font-weight:700;border:none;cursor:pointer;width:100%;margin-top:14px}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.btn.outline{background:#fff;border:1px solid hsl(var(--border));color:#334155;font-size:12.5px}
+.btn.ghost{background:transparent;border:none;color:#64748b;height:32px;font-size:12px;font-weight:600}
+.links{display:flex;gap:16px;justify-content:center;margin-top:9px;font-size:11.5px;color:#64748b}
+.links a{color:hsl(var(--primary));font-weight:700;text-decoration:none}
+/* 进度 */
+.pbar{height:4px;border-radius:99px;background:hsl(var(--muted));overflow:hidden;margin-top:14px}
+.pbar i{display:block;height:100%;border-radius:99px;background:hsl(var(--primary))}
+.pbar.ok{background:hsl(var(--success)/.16)}
+.pbar.ok i{background:hsl(var(--success))}
+.stages{display:flex;gap:8px;margin-top:9px}
+.stage{flex:1;display:flex;align-items:center;gap:5px;font-size:10.5px;color:#94a3b8}
+.stage .dot{width:5px;height:5px;border-radius:50%;background:hsl(var(--muted))}
+.stage.done{color:#475569;font-weight:700}.stage.done .dot{background:hsl(var(--success))}
+.stage.now{color:#475569;font-weight:700}.stage.now .dot{background:hsl(var(--primary))}
+.done{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:hsl(var(--success));margin-top:12px}
+.done small{font-weight:600;color:#64748b;font-size:11px}
+.rhy{margin-top:13px;padding-top:10px;border-top:1px dashed hsl(var(--border));font-size:11px;color:#94a3b8;display:flex;gap:10px;flex-wrap:wrap}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:#cbd5e1;text-align:right;margin-top:6px}
+.ico-refresh{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;vertical-align:-2px}
+</style></head><body>
+
+<h1>同步中心 · S1 单卡（已定方案，全状态统一）</h1>
+<p class="lead">一张卡、四层骨架：标题行 → 信息区 → 动作槽 → 节奏行。四种状态以及三种异常态都套同一骨架，高度差控制在 40px 内，不再出现内嵌小卡片。差异态已去掉「差 1」。</p>
+
+<h2 class="sec">① 四种主状态</h2>
+<p class="sechint">差异 → 同步中 → 完成（停留 1s）→ 正常，全部同一张卡换内容。</p>
+<div class="grid">
+
+  <div class="col"><p class="cap">差异态<small>摘要只报两端条数，不再写「差 N」</small></p>
+  <div class="card" id="s-diff">
+    <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2></div><span class="pill warn">1 项差异 ›</span></div>
+    <p class="sum"><b>142</b>本地<i>·</i><b>143</b>云端</p>
+    <div class="drow"><span class="ic b">×</span>本地已删除 <span class="qty">1</span> 项<span class="chip">github.com</span><span class="act">删除云端</span></div>
+    <button class="btn primary"><i class="ico-refresh"></i> 立即同步（删除云端）</button>
+    <div class="links"><a>仅上传</a><a>仅下载</a><a>仅合并</a></div>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+  <div class="col"><p class="cap">同步中<small>信息区 = 一行进度 + 细条 + 阶段小点；动作槽禁用</small></p>
+  <div class="card" id="s-running">
+    <div class="h"><div class="sic run"><i class="ico-refresh"></i></div><div><h2 class="t">正在合并同步</h2></div><span class="pill run">写入 62/142</span></div>
+    <p class="sum">读取云端 <i>→</i> 写入本地</p>
+    <div class="pbar"><i style="width:44%"></i></div>
+    <div class="stages"><div class="stage done"><i class="dot"></i>读取</div><div class="stage now"><i class="dot"></i>写入 62/142</div><div class="stage"><i class="dot"></i>完成</div></div>
+    <button class="btn outline" disabled style="opacity:.55">同步中…</button>
+    <div class="links" style="visibility:hidden"><a>仅上传</a><a>仅下载</a><a>仅合并</a></div>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+  <div class="col"><p class="cap">完成态（停留 1s）<small>正常态 + 一行确认 + 满格绿条</small></p>
+  <div class="card" id="s-done">
+    <div class="h"><div class="sic good">✓</div><div><h2 class="t">同步正常</h2></div><span class="pill good">已同步</span></div>
+    <p class="sum"><b>142</b>本地<i>·</i><b>142</b>云端</p>
+    <div class="done">同步完成<small>新增 1 项、删除 0 项、更新 0 项 · 用时 5.3s</small></div>
+    <div class="pbar ok"><i style="width:100%"></i></div>
+    <button class="btn outline"><i class="ico-refresh"></i> 检查同步状态</button>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+  <div class="col"><p class="cap">正常态（稳态）<small>确认行与阶段点退场，卡自然变矮</small></p>
+  <div class="card" id="s-insync">
+    <div class="h"><div class="sic good">✓</div><div><h2 class="t">同步正常</h2></div><span class="pill good">已同步</span></div>
+    <p class="sum"><b>142</b>本地<i>·</i><b>142</b>云端</p>
+    <button class="btn outline"><i class="ico-refresh"></i> 检查同步状态</button>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+</div>
+
+<h2 class="sec">② 三种异常态（同一骨架）</h2>
+<p class="sechint">异常态只换标题、文案与动作槽里的那一个按钮，信息区退化为一行说明。</p>
+<div class="grid">
+
+  <div class="col"><p class="cap">连接异常<small>读取不到云端：动作槽是重试</small></p>
+  <div class="card" id="s-bad">
+    <div class="h"><div class="sic bad">!</div><div><h2 class="t">连接异常</h2></div><span class="pill mute">读取失败</span></div>
+    <p class="hint">无法读取云端数据，请检查 WebDAV 地址与账号。</p>
+    <button class="btn outline"><i class="ico-refresh"></i> 重新检查</button>
+    <div class="rhy"><span>上次同步 12 分钟前</span></div>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+  <div class="col"><p class="cap">尚未配置<small>动作槽是去配置</small></p>
+  <div class="card" id="s-unconf">
+    <div class="h"><div class="sic warn">!</div><div><h2 class="t">尚未配置云同步</h2></div><span class="pill mute">未配置</span></div>
+    <p class="hint">配置 WebDAV 后即可在设备之间同步书签。</p>
+    <button class="btn primary">前往云端同步设置</button>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+  <div class="col"><p class="cap">云端还没有数据<small>动作槽是上传</small></p>
+  <div class="card" id="s-missing">
+    <div class="h"><div class="sic warn">!</div><div><h2 class="t">尚未上传到云端</h2></div><span class="pill mute">未上传</span></div>
+    <p class="hint">本地有 142 个书签，云端还没有可同步的数据。</p>
+    <button class="btn primary">上传到云端</button>
+    <div class="rhy"><span>上次同步 从未</span></div>
+    <div class="mono">高 = <span data-h></span></div>
+  </div></div>
+
+</div>
+<script>
+  // 高度由实测填入，避免手写的假数字过期
+  for (const card of document.querySelectorAll('.card')) {
+    const slot = card.querySelector('[data-h]');
+    if (slot) slot.textContent = Math.round(card.getBoundingClientRect().height) + 'px';
+  }
+</script>
+</body></html>

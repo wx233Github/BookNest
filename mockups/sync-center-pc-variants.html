@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>同步中心 · PC 端三个布局方案</title>
+<style>
+  :root{
+    --background:210 40% 98%; --foreground:222 47% 11%; --card:0 0% 100%;
+    --primary:224 76% 56%; --muted:210 40% 96.1%; --muted-foreground:215.4 16.3% 46.9%;
+    --border:214.3 32% 91%; --success:142 70% 45%; --warning:38 92% 50%; --destructive:0 84.2% 60.2%;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:hsl(var(--background));font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--foreground));padding:28px 20px 60px;}
+  .sec-title{max-width:1200px;margin:0 auto 12px;font-size:14px;font-weight:800;color:#334155;}
+  .sec-title span{font-weight:500;color:#64748b;}
+  .screen{max-width:1200px;margin:0 auto 34px;background:hsl(var(--background));border-radius:18px;box-shadow:0 10px 40px rgba(30,40,80,.10);display:flex;gap:24px;padding:24px;}
+  .aside{width:200px;flex:none;padding-top:6px;}
+  .aside .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .logo{width:32px;height:32px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(30,40,80,.08);}
+  .logo i{display:block;width:15px;height:15px;border-radius:5px;background:linear-gradient(180deg,hsl(var(--primary)),#1e4fd6);}
+  .brand h1{font-size:15px;font-weight:800;margin:0;}
+  .brand p{font-size:11px;color:hsl(var(--muted-foreground));margin:2px 0 0;}
+  .navi{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;}
+  .navi li{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;color:#475569;}
+  .navi li.on{background:#fff;color:hsl(var(--foreground));box-shadow:0 1px 4px rgba(30,40,80,.10);font-weight:700;}
+  .navi svg{width:15px;height:15px;}
+  .main{flex:1;min-width:0;}
+  .card{background:hsl(var(--card));border-radius:16px;padding:20px 22px;box-shadow:0 1px 4px rgba(30,40,80,.06);}
+  .row-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+  .title{font-size:17px;font-weight:800;margin:0;}
+  .sub{margin:6px 0 0;font-size:13px;color:hsl(var(--muted-foreground));}
+  .lastsync{margin:8px 0 0;font-size:12px;color:hsl(var(--muted-foreground));display:flex;align-items:center;gap:5px;}
+  .lastsync svg{width:13px;height:13px;}
+  .check{width:22px;height:22px;color:hsl(var(--success));flex:none;}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;}
+  .tile{background:hsl(var(--muted)/.6);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;}
+  .tile .ico{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;}
+  .tile .ico.l{background:hsl(var(--primary)/.12);color:hsl(var(--primary));}
+  .tile .ico.r{background:hsl(var(--success)/.14);color:hsl(var(--success));}
+  .tile .num{font-size:24px;font-weight:800;line-height:1;color:hsl(var(--primary));}
+  .tile .num.g{color:hsl(var(--success));}
+  .tile .lbl{font-size:12px;color:hsl(var(--muted-foreground));margin-top:4px;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;border-radius:11px;font-size:13.5px;font-weight:700;border:0;cursor:pointer;font-family:inherit;transition:.15s;}
+  .btn svg{width:16px;height:16px;}
+  .btn.block{width:100%;}
+  .btn-primary{background:hsl(var(--primary));color:#fff;}
+  .btn-outline{background:transparent;border:1px solid hsl(var(--border));color:hsl(var(--foreground));}
+  .btn-soft{background:hsl(var(--muted));color:#374151;}
+  .btn-soft:hover{background:hsl(var(--muted)/.75);}
+  .btn[disabled]{opacity:.5;cursor:not-allowed;filter:saturate(.6);}
+  .stack{display:flex;flex-direction:column;gap:10px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .hint{margin:10px 2px 0;font-size:11.5px;line-height:1.5;color:hsl(var(--muted-foreground));display:flex;gap:6px;align-items:flex-start;}
+  .hint svg{width:12px;height:12px;flex:none;margin-top:1px;}
+  .protect{margin-top:16px;border-radius:12px;padding:11px 14px;font-size:12px;border:1px solid hsl(var(--success)/.25);background:hsl(var(--success)/.08);}
+  .protect .top{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:hsl(var(--success));}
+  .protect .top a{margin-left:auto;font-size:12px;font-weight:800;color:hsl(var(--primary));text-decoration:none;}
+  .protect .msg{margin-top:4px;color:hsl(var(--muted-foreground));}
+  /* 方案 B 顶部横幅 */
+  .banner{display:flex;align-items:center;gap:14px;border-radius:14px;padding:16px 18px;background:linear-gradient(90deg,hsl(var(--success)/.12),hsl(var(--success)/.04));border:1px solid hsl(var(--success)/.20);}
+  .banner .bico{width:44px;height:44px;border-radius:13px;background:#fff;display:flex;align-items:center;justify-content:center;color:hsl(var(--success));box-shadow:0 1px 6px rgba(20,120,80,.12);flex:none;}
+  .banner .bico svg{width:24px;height:24px;}
+  .banner .bt{font-size:18px;font-weight:800;}
+  .banner .bs{font-size:12px;color:hsl(var(--muted-foreground));margin-top:2px;}
+  .banner .stamp{margin-left:auto;text-align:right;font-size:11.5px;color:hsl(var(--muted-foreground));line-height:1.5;}
+  .actions3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px;margin-top:16px;}
+  .divider{border:0;border-top:1px solid hsl(var(--border)/.7);margin:16px 0 0;}
+  /* 方案 A 双栏 */
+  .split{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:22px;}
+  .colL{border-right:1px solid hsl(var(--border)/.7);padding-right:22px;}
+  .note{max-width:1200px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 18px;font-size:13px;line-height:1.7;color:#334155;box-shadow:0 1px 4px rgba(30,40,80,.06);}
+  .note b{color:#0f172a;}
+</style>
+</head>
+<body>
+
+<p class="sec-title">同步中心 · PC 端布局：三个方案（均为「同步正常」态，内容区宽约 900px） <span>— 对比后告诉我选哪个，我再落到代码</span></p>
+
+<!-- ============ 方案 A：双栏卡片 ============ -->
+<p class="sec-title">方案 A · 双栏卡片 <span>左：状态+数字磁贴　右：操作+同步保护（桌面端不再一条窄栏留白）</span></p>
+<div class="screen">
+  <div class="aside">
+    <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+    <ul class="navi">
+      <li class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>AI 设置</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg>备份与恢复</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>系统日志</li>
+    </ul>
+  </div>
+  <div class="main">
+    <div class="card">
+      <div class="split">
+        <div class="colL">
+          <div class="row-head"><div><p class="title">同步正常</p><p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>上次同步 · 1 分钟前</p></div><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <div class="tiles">
+            <div class="tile"><div class="ico l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></div><div><div class="num">132</div><div class="lbl">本地书签</div></div></div>
+            <div class="tile"><div class="ico r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg></div><div><div class="num g">132</div><div class="lbl">云端书签</div></div></div>
+          </div>
+          <p class="hint" style="margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>本地与云端内容完全一致，无需处理。</p>
+        </div>
+        <div>
+          <div class="stack">
+            <button class="btn btn-outline block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查同步状态</button>
+            <div class="grid2">
+              <button class="btn btn-soft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传到云端</button>
+              <button class="btn btn-soft" disabled title="本地与云端已一致，无需合并"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>合并同步</button>
+            </div>
+            <p class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>「上传到云端」会用本地覆盖云端，点击后需二次确认。</p>
+          </div>
+          <div class="protect">
+            <div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>同步保护已开启<a href="#">去查看</a></div>
+            <div class="msg">同步前自动创建云端备份。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 方案 B：顶部状态横幅 + 统计磁贴 ============ -->
+<p class="sec-title">方案 B · 顶部状态横幅 + 统计磁贴 <span>状态色一眼可辨，适合以后叠加「有差异/异常」等状态</span></p>
+<div class="screen">
+  <div class="aside">
+    <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+    <ul class="navi">
+      <li class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>AI 设置</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg>备份与恢复</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>系统日志</li>
+    </ul>
+  </div>
+  <div class="main">
+    <div class="card">
+      <div class="banner">
+        <div class="bico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <div><div class="bt">同步正常</div><div class="bs">本地与云端一致</div></div>
+        <div class="stamp">上次同步<br>1 分钟前</div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><div class="ico l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></div><div><div class="num">132</div><div class="lbl">本地书签</div></div></div>
+        <div class="tile"><div class="ico r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg></div><div><div class="num g">132</div><div class="lbl">云端书签</div></div></div>
+      </div>
+      <div class="actions3">
+        <button class="btn btn-outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查同步状态</button>
+        <button class="btn btn-soft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传到云端</button>
+        <button class="btn btn-soft" disabled title="本地与云端已一致，无需合并"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>合并同步</button>
+      </div>
+      <p class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>「上传到云端」会用本地覆盖云端，点击后需二次确认。</p>
+      <hr class="divider">
+      <div class="protect" style="margin-top:16px">
+        <div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>同步保护已开启<a href="#">去查看</a></div>
+        <div class="msg">同步前自动创建云端备份。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 方案 C：单栏微调 ============ -->
+<p class="sec-title">方案 C · 单栏微调（改动最小） <span>保留现有结构，只加状态色、数字磁贴与按钮层级</span></p>
+<div class="screen">
+  <div class="aside">
+    <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+    <ul class="navi">
+      <li class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>AI 设置</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg>备份与恢复</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>系统日志</li>
+    </ul>
+  </div>
+  <div class="main">
+    <div class="card" style="border-left:4px solid hsl(var(--success));">
+      <div class="row-head"><div><p class="title">同步正常</p><p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>上次同步 · 1 分钟前</p></div><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <div class="tiles">
+        <div class="tile"><div class="ico l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></div><div><div class="num">132</div><div class="lbl">本地书签</div></div></div>
+        <div class="tile"><div class="ico r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg></div><div><div class="num g">132</div><div class="lbl">云端书签</div></div></div>
+      </div>
+      <div class="stack" style="margin-top:16px">
+        <button class="btn btn-outline block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查同步状态</button>
+        <div class="grid2">
+          <button class="btn btn-soft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传到云端</button>
+          <button class="btn btn-soft" disabled title="本地与云端已一致，无需合并"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>合并同步</button>
+        </div>
+        <p class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>「上传到云端」会用本地覆盖云端，点击后需二次确认。</p>
+      </div>
+      <div class="protect">
+        <div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>同步保护已开启<a href="#">去查看</a></div>
+        <div class="msg">同步前自动创建云端备份。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <b>三个方案共同点：</b>①「同步正常」态去掉重复表述；②数字改用「本地 / 云端」两块磁贴，口径一致时两边同色同值；③「合并同步」在无差异时置灰不可点（悬停提示「本地与云端已一致，无需合并」）；④「检查同步状态」为描边按钮，上传/合并为浅底次要按钮。<br>
+  <b>A</b> 双栏最适合桌面，信息密度高；<b>B</b> 状态横幅视觉最强、扩展状态最多；<b>C</b> 改动最小，先解决"单调"再逐步加。
+</div>
+
+</body>
+</html>

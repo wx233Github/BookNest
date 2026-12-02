@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>同步中心 · 优化稿 v2</title>
+<style>
+  :root{
+    --background:210 40% 97%; --foreground:222 47% 11%; --card:0 0% 100%;
+    --primary:224 76% 56%; --secondary:210 40% 98%; --muted:210 40% 96.1%;
+    --muted-foreground:215.4 16.3% 46.9%; --border:214.3 32% 91%;
+    --success:142 70% 45%; --warning:38 92% 50%; --destructive:0 84.2% 60.2%;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;border-color:hsl(var(--border));}
+  body{margin:0;background:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--foreground));-webkit-font-smoothing:antialiased;padding:28px;}
+  .wrap{display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap;}
+  .col{width:390px;}
+  .cap{font-size:13px;font-weight:700;color:#475569;margin:0 0 10px 4px;}
+  .phone{background:hsl(var(--background));border-radius:22px;padding:14px 14px 22px;box-shadow:0 8px 30px rgba(30,40,80,.10);min-height:620px;}
+  /* header */
+  .brand{display:flex;align-items:center;gap:10px;padding:4px 4px 14px;}
+  .logo{width:34px;height:34px;border-radius:11px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(30,40,80,.08);}
+  .logo i{display:block;width:16px;height:16px;border-radius:5px;background:linear-gradient(180deg,hsl(var(--primary)),#1e4fd6);}
+  .brand h1{font-size:16px;font-weight:800;margin:0;line-height:1.1;}
+  .brand p{font-size:11px;color:hsl(var(--muted-foreground));margin:2px 0 0;}
+  .tabs{display:flex;gap:6px;padding:0 2px 14px;}
+  .tab{display:flex;align-items:center;gap:6px;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;}
+  .tab.on{background:#fff;color:hsl(var(--foreground));box-shadow:0 1px 4px rgba(30,40,80,.10);}
+  .tab.off{color:hsl(var(--muted-foreground));font-weight:600;}
+  .tab svg{width:15px;height:15px;}
+  /* card */
+  .card{background:hsl(var(--card));border-radius:16px;padding:18px;box-shadow:0 1px 4px rgba(30,40,80,.06);}
+  .row-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .title{font-size:17px;font-weight:800;margin:0;}
+  .sub{margin:6px 0 0;font-size:13px;color:hsl(var(--muted-foreground));}
+  .check{width:22px;height:22px;color:hsl(var(--success));flex:none;}
+  .lastsync{margin:10px 0 0;font-size:12px;color:hsl(var(--muted-foreground));display:flex;align-items:center;gap:5px;}
+  .lastsync svg{width:13px;height:13px;}
+  /* single stat */
+  .stat-one{margin-top:16px;border-radius:14px;background:hsl(var(--muted)/.5);padding:16px 18px;display:flex;align-items:center;gap:14px;}
+  .stat-one .num{font-size:30px;font-weight:800;color:hsl(var(--primary));line-height:1;}
+  .stat-one .lbl{font-size:13px;font-weight:700;}
+  .stat-one .lbl span{display:block;font-size:12px;font-weight:500;color:hsl(var(--muted-foreground));margin-top:3px;}
+  /* two stats */
+  .stat-two{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;border-radius:14px;background:hsl(var(--muted)/.5);overflow:hidden;}
+  .stat-two>div{padding:14px 16px;}
+  .stat-two>div+div{border-left:1px solid hsl(var(--border)/.6);}
+  .stat-two .num{font-size:26px;font-weight:800;line-height:1;}
+  .stat-two .num.p{color:hsl(var(--primary));}
+  .stat-two .cap2{font-size:12px;color:hsl(var(--muted-foreground));margin-top:6px;}
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;border-radius:12px;font-size:14px;font-weight:700;border:0;cursor:pointer;font-family:inherit;}
+  .btn svg{width:17px;height:17px;}
+  .btn-outline{background:transparent;border:1px solid hsl(var(--border));color:hsl(var(--foreground));}
+  .btn-primary{background:hsl(var(--primary));color:#fff;}
+  .btn-soft{background:hsl(var(--muted));color:#374151;border:1px solid transparent;}
+  .btn-soft.danger{color:hsl(var(--destructive));background:hsl(var(--destructive)/.10);}
+  .btn.block{width:100%;}
+  .btn.sm{height:38px;font-size:13px;}
+  .stack{display:flex;flex-direction:column;gap:8px;margin-top:16px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  /* protection */
+  .protect{margin-top:14px;border-radius:14px;padding:12px 14px;font-size:12px;}
+  .protect.on{background:hsl(var(--success)/.08);border:1px solid hsl(var(--success)/.25);}
+  .protect.off{background:hsl(var(--warning)/.10);border:1px solid hsl(var(--warning)/.30);}
+  .protect .top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;}
+  .protect.on .top{color:hsl(var(--success));}
+  .protect.off .top{color:#b45309;}
+  .protect .top svg{width:16px;height:16px;}
+  .protect .top a{margin-left:auto;font-size:12px;font-weight:700;color:hsl(var(--primary));text-decoration:none;}
+  .protect .msg{margin-top:6px;color:hsl(var(--muted-foreground));font-size:12px;line-height:1.5;}
+  /* more actions */
+  .more{margin-top:14px;border-top:1px solid hsl(var(--border)/.6);padding-top:8px;}
+  .more .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 4px;font-size:14px;font-weight:700;color:hsl(var(--muted-foreground));}
+  .more .hd svg{width:16px;height:16px;}
+  .more .body{padding-top:8px;}
+  .hint{margin:8px 0 0;font-size:11.5px;color:hsl(var(--muted-foreground));display:flex;gap:5px;align-items:flex-start;}
+  .hint svg{width:13px;height:13px;flex:none;margin-top:1px;}
+  /* diff detail */
+  .detail{margin-top:16px;border-top:1px solid hsl(var(--border)/.6);padding-top:14px;}
+  .detail .bar{display:flex;gap:8px;align-items:center;}
+  .select{display:flex;align-items:center;justify-content:space-between;height:36px;border:1px solid hsl(var(--border));border-radius:10px;background:#fff;padding:0 10px;font-size:13px;font-weight:600;color:hsl(var(--muted-foreground));min-width:104px;}
+  .select svg{width:15px;height:15px;}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;}
+  .seg button{height:32px;border-radius:9px;border:0;font-size:12px;font-weight:700;background:hsl(var(--muted));color:#475569;font-family:inherit;cursor:pointer;}
+  .seg button.on{background:hsl(var(--primary));color:#fff;}
+  .dlist{margin-top:10px;}
+  .drow{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid hsl(var(--border)/.5);}
+  .drow:first-child{border-top:0;}
+  .dico{width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;}
+  .dico.add{background:hsl(var(--primary)/.10);color:hsl(var(--primary));}
+  .dico.del{background:hsl(var(--muted));color:hsl(var(--muted-foreground));}
+  .dico svg{width:15px;height:15px;}
+  .dmeta{min-width:0;}
+  .dmeta .t1{font-size:11px;font-weight:600;color:hsl(var(--muted-foreground));}
+  .dmeta .t2{font-size:13.5px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dmeta .t3{font-size:11px;color:hsl(var(--muted-foreground));margin-top:2px;}
+  .badge{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;}
+  .badge.warn{background:hsl(var(--warning)/.14);color:#b45309;}
+  .mut{color:hsl(var(--muted-foreground));}
+  .note{max-width:390px;font-size:12px;color:#64748b;line-height:1.6;background:#fff;border-radius:12px;padding:14px 16px;}
+  .note b{color:#334155;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 场景 A：同步正常、口径一致、默认展开 -->
+  <div class="col">
+    <p class="cap">A · 同步正常（数字口径已统一、已去掉重复表达与折叠）</p>
+    <div class="phone">
+      <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+      <div class="tabs">
+        <span class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</span>
+        <span class="tab off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</span>
+        <span class="tab off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>AI 设置</span>
+      </div>
+      <div class="card">
+        <div class="row-head">
+          <div>
+            <p class="title">同步正常</p>
+          </div>
+          <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>上次同步 · 3 分钟前</p>
+
+        <div class="stat-one">
+          <div class="num">132</div>
+          <div class="lbl">个书签<span>本地与云端一致</span></div>
+        </div>
+
+        <div class="stack">
+          <button class="btn btn-outline block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查同步状态</button>
+        </div>
+
+        <div class="protect on">
+          <div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>同步保护已开启<a href="#">去查看</a></div>
+          <div class="msg">同步前自动创建云端备份。</div>
+        </div>
+
+        <div class="more">
+          <div class="body">
+            <div class="grid2">
+              <button class="btn btn-soft sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传到云端</button>
+              <button class="btn btn-soft sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>合并同步</button>
+            </div>
+            <p class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>「上传到云端」会用本地覆盖云端，点击后需二次确认。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景 B：存在差异 -->
+  <div class="col">
+    <p class="cap">B · 同步需要处理（差异详情用同一套 Select 筛选）</p>
+    <div class="phone">
+      <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+      <div class="tabs">
+        <span class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</span>
+        <span class="tab off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</span>
+      </div>
+      <div class="card">
+        <div class="row-head">
+          <div>
+            <p class="title">同步需要处理</p>
+            <p class="sub">本地与云端内容不一致</p>
+          </div>
+          <span class="badge warn">10 项差异</span>
+        </div>
+        <p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>上次同步 · 昨天 21:36</p>
+
+        <div class="stat-two">
+          <div><div class="num p">4</div><div class="cap2">本地新增</div></div>
+          <div><div class="num">6</div><div class="cap2">云端独有</div></div>
+        </div>
+
+        <div class="stack">
+          <div class="grid2">
+            <button class="btn btn-primary">下载到本地</button>
+            <button class="btn btn-soft">查看差异</button>
+          </div>
+        </div>
+
+        <div class="detail">
+          <div class="bar">
+            <div class="select">全部类型<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+            <span class="mut" style="font-size:12px;margin-left:auto">共 10 项</span>
+          </div>
+          <div class="seg">
+            <button class="on">全部 10</button>
+            <button>本地新增 4</button>
+            <button>云端独有 6</button>
+          </div>
+          <div class="dlist">
+            <div class="drow"><div class="dico add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></div><div class="dmeta"><div class="t1">本地新增</div><div class="t2">GitHub Trending</div><div class="t3">书签</div></div></div>
+            <div class="drow"><div class="dico del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div><div class="dmeta"><div class="t1">云端独有</div><div class="t2">工作 / 设计规范</div><div class="t3">文件夹</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景 C：云端未上传 -->
+  <div class="col">
+    <p class="cap">C · 云端未上传（不再显示「-」）</p>
+    <div class="phone">
+      <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+      <div class="tabs">
+        <span class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</span>
+        <span class="tab off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</span>
+      </div>
+      <div class="card">
+        <div class="row-head"><div><p class="title">尚未上传到云端</p><p class="sub">云端还没有可同步的书签</p></div></div>
+        <p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>尚未同步过</p>
+        <div class="stat-two">
+          <div><div class="num p">132</div><div class="cap2">本地书签</div></div>
+          <div><div class="num" style="font-size:18px;color:hsl(var(--muted-foreground))">未上传</div><div class="cap2">云端书签</div></div>
+        </div>
+        <div class="stack">
+          <button class="btn btn-primary block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传到云端</button>
+          <button class="btn btn-outline block sm">稍后再说</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景 D：连接异常（WebDAV 已配置但读不到云端，不再误报「尚未配置」） -->
+  <div class="col">
+    <p class="cap">D · 连接异常（与「尚未配置」分开）</p>
+    <div class="phone">
+      <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+      <div class="tabs">
+        <span class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</span>
+        <span class="tab off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</span>
+      </div>
+      <div class="card">
+        <div class="row-head"><div><p class="title">连接异常</p><p class="sub">无法读取云端数据，请检查 WebDAV 连接、权限或远端文件状态</p></div><svg class="check" style="color:hsl(var(--warning))" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div>
+        <p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>上次同步 · 12 分钟前</p>
+        <div class="stat-two">
+          <div><div class="num p">132</div><div class="cap2">本地书签</div></div>
+          <div><div class="num" style="font-size:18px;color:hsl(var(--destructive))">读取失败</div><div class="cap2">云端书签</div></div>
+        </div>
+        <div class="stack">
+          <button class="btn btn-primary block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查同步状态</button>
+        </div>
+        <p style="margin:12px 2px 0;font-size:12px;line-height:1.5;color:hsl(var(--muted-foreground))">云端连接异常，请检查「云端同步设置」中的 WebDAV 连接后重试。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景 E：尚未配置云同步 -->
+  <div class="col">
+    <p class="cap">E · 尚未配置（引导去配置）</p>
+    <div class="phone">
+      <div class="brand"><div class="logo"><i></i></div><div><h1>Shelvo</h1><p>让书签整理更简单</p></div></div>
+      <div class="tabs">
+        <span class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>同步中心</span>
+        <span class="tab off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10a6 6 0 0 0-11.3-2A4.5 4.5 0 0 0 7 17h10a4 4 0 0 0 1-7.9Z"/></svg>云端同步设置</span>
+      </div>
+      <div class="card">
+        <div class="row-head"><div><p class="title">尚未配置云同步</p><p class="sub">配置 WebDAV 后即可开始同步</p></div></div>
+        <p class="lastsync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>尚未同步过</p>
+        <div class="stat-two">
+          <div><div class="num p">132</div><div class="cap2">本地书签</div></div>
+          <div><div class="num" style="font-size:18px;color:hsl(var(--muted-foreground))">未配置</div><div class="cap2">云端书签</div></div>
+        </div>
+        <div style="margin-top:16px;border-radius:14px;background:hsl(var(--warning)/.12);padding:12px 14px;font-size:13px;line-height:1.5;color:#8a5a00;display:flex;gap:8px;align-items:flex-start;">
+          <svg style="width:16px;height:16px;flex:none;margin-top:1px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span>请先在「云端同步设置」中配置 WebDAV，保存后即可上传或下载书签。</span>
+        </div>
+        <div class="stack">
+          <button class="btn btn-soft block" disabled style="opacity:.55;cursor:not-allowed">上传到云端</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div class="wrap" style="margin-top:22px">
+  <div class="note">
+    <b>本稿已覆盖全部 5 种同步状态：</b>A 同步正常、B 存在差异、C 云端未上传、D 连接异常、E 尚未配置。连接异常与未配置严格分开，不再把「读不到云端」误报成「尚未配置」。<br><b>本稿对应的改动（含最新简化）：</b>① 标题下新增「上次同步 · X」；② 数字一致时合并为一行，不再并排 132/132；③ 上传/合并降为浅底次要按钮，上传需二次确认；④ 云端未配置时给禁用原因提示；⑤ 同步保护块开启=浅绿、关闭=琥珀并带「去开启」；⑥ 差异详情类型筛选复用日志页同一套 Select；⑦ 云端未上传时显示「未上传」并引导上传。
+  </div>
+</div>
+</body>
+</html>

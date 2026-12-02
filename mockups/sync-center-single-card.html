@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>同步中心 · 单卡三态（差异/同步中/完成）</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--mfg:215.4 16.3% 46.9%;--border:214.3 32% 91%;--success:142 70% 45%;--warning:38 92% 50%;--destructive:0 84.2% 60.2%;--fg:222 47% 11%}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 24px 60px}
+h1{font-size:15px;margin:0 0 4px}
+.lead{font-size:12px;color:#64748b;margin:0 0 20px}
+h2.sec{font-size:13px;margin:0 0 2px;color:#0f172a}
+.sechint{font-size:11.5px;color:#94a3b8;margin:0 0 10px}
+.grid{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-bottom:26px}
+.col{width:352px}
+.cap{font-size:12px;font-weight:800;color:#334155;margin:0 0 3px 2px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:10.5px;margin-top:2px}
+.badge{display:inline-block;font-size:10px;font-weight:800;color:#fff;background:hsl(var(--primary));padding:1px 6px;border-radius:6px;margin-right:5px;vertical-align:2px}
+.badge.rec{background:hsl(var(--success))}
+/* 单卡 */
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.card.ok{background:hsl(var(--success)/.05)}
+.h{display:flex;align-items:flex-start;gap:10px}
+.sic{width:34px;height:34px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.sic.warn{background:hsl(var(--warning)/.14);color:hsl(var(--warning))}
+.sic.good{background:hsl(var(--success)/.14);color:hsl(var(--success))}
+.sic.run{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.t{font-size:15.5px;font-weight:800;margin:0}
+.s{margin:3px 0 0;font-size:11.5px;color:hsl(var(--mfg))}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.pill.warn{color:hsl(var(--warning));background:hsl(var(--warning)/.12)}
+.pill.good{color:hsl(var(--success));background:hsl(var(--success)/.12)}
+.pill.run{color:hsl(var(--primary));background:hsl(var(--primary)/.1)}
+/* 摘要行 */
+.sum{display:flex;align-items:center;gap:7px;font-size:12px;color:#475569;margin:13px 0 0}
+.sum b{font-size:13px;color:#0f172a}
+.sum .gap{margin-left:auto;font-size:11px;color:#94a3b8}
+/* 差异行：无外框，仅分隔线 */
+.drow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:10px 0 0;margin-top:10px;border-top:1px solid hsl(var(--border))}
+.ic{width:18px;height:18px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;flex:none}
+.ic.u{background:hsl(var(--primary))}.ic.d{background:hsl(var(--warning))}.ic.b{background:#8b5cf6}
+.qty{font-weight:700}
+.chip{font-size:10.5px;background:hsl(var(--muted));color:#64748b;border-radius:6px;padding:2px 6px;white-space:nowrap;margin-left:4px}
+.act{margin-left:auto;font-size:11px;font-weight:700;color:hsl(var(--primary));padding:4px 9px;border-radius:8px;background:hsl(var(--primary)/.08);white-space:nowrap}
+/* 动作槽：三态共用同一个纵向位置 */
+.btn{display:flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:11px;font-size:13px;font-weight:700;border:none;cursor:pointer;width:100%;margin-top:14px}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.btn.outline{background:#fff;border:1px solid hsl(var(--border));color:#334155;font-size:12.5px}
+.links{display:flex;gap:16px;justify-content:center;margin-top:9px;font-size:11.5px;color:#64748b}
+.links a{color:hsl(var(--primary));font-weight:700;text-decoration:none}
+/* 进度（不用内嵌面板） */
+.pbar{height:4px;border-radius:99px;background:hsl(var(--muted));overflow:hidden;margin-top:14px}
+.pbar i{display:block;height:100%;border-radius:99px;background:hsl(var(--primary))}
+.pbar.ok{background:hsl(var(--success)/.16)}
+.pbar.ok i{background:hsl(var(--success))}
+.stages{display:flex;gap:8px;margin-top:9px}
+.stage{flex:1;display:flex;align-items:center;gap:5px;font-size:10.5px;color:#94a3b8}
+.stage .dot{width:5px;height:5px;border-radius:50%;background:hsl(var(--muted))}
+.stage.done{color:#475569;font-weight:700}.stage.done .dot{background:hsl(var(--success))}
+.stage.now{color:#475569;font-weight:700}.stage.now .dot{background:hsl(var(--primary))}
+.done{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:hsl(var(--success));margin-top:12px}
+.done small{font-weight:600;color:#64748b;font-size:11px}
+.rhy{margin-top:13px;padding-top:10px;border-top:1px dashed hsl(var(--border));font-size:11px;color:#94a3b8;display:flex;gap:10px;flex-wrap:wrap}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:#cbd5e1;text-align:right;margin-top:6px}
+.ico-refresh{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;vertical-align:-2px}
+</style></head><body>
+
+<h1>同步中心 · 单卡三态</h1>
+<p class="lead">三种状态都在同一张卡里换内容：标题行、摘要/差异行、进度、动作槽、节奏行位置全部固定，卡片高度三态接近，不再有内嵌小卡片。</p>
+
+<!-- ================= 方案 S1 ================= -->
+<h2 class="sec">S1 · 固定骨架（推荐）</h2>
+<p class="sechint">三态共用：标题行 → 信息区（摘要/差异 或 进度 或 完成行）→ 动作槽 → 节奏行。动作槽永远存在且位置不变。</p>
+<div class="grid">
+
+  <div class="col"><p class="cap">① 差异态<small>信息区 = 摘要一行 + 差异行（只列存在的类别，无外框）</small></p>
+  <div class="card">
+    <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2></div><span class="pill warn">1 项差异 ›</span></div>
+    <p class="sum"><b>142</b>本地<span style="color:#cbd5e1">·</span><b>143</b>云端<span class="gap">差 1</span></p>
+    <div class="drow"><span class="ic b">×</span>本地已删除 <span class="qty">1</span> 项<span class="chip">github.com</span><span class="act">删除云端</span></div>
+    <button class="btn primary"><i class="ico-refresh"></i> 立即同步（删除云端）</button>
+    <div class="links"><a>仅上传</a><a>仅下载</a><a>仅合并</a></div>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 ≈ 292px</div>
+  </div></div>
+
+  <div class="col"><p class="cap">② 同步中<small>信息区换成一行进度 + 细条 + 阶段小点；动作槽同位置变禁用</small></p>
+  <div class="card">
+    <div class="h"><div class="sic run"><i class="ico-refresh"></i></div><div><h2 class="t">正在合并同步</h2></div><span class="pill run">写入 62/142</span></div>
+    <p class="sum" style="color:#94a3b8">读取云端 → 写入本地</p>
+    <div class="drow" style="border-top-color:transparent;padding-top:0"><span class="ic u"><i class="ico-refresh" style="width:10px;height:10px;border-width:1.5px"></i></span>合并云端与本地，共 <span class="qty">142</span> 项<span class="chip">预计 4s</span></div>
+    <div class="pbar"><i style="width:44%"></i></div>
+    <div class="stages"><div class="stage done"><i class="dot"></i>读取</div><div class="stage now"><i class="dot"></i>写入 62/142</div><div class="stage"><i class="dot"></i>完成</div></div>
+    <button class="btn outline" disabled style="opacity:.55">同步中…</button>
+    <div class="links" style="visibility:hidden"><a>仅上传</a><a>仅下载</a><a>仅合并</a></div>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 ≈ 300px</div>
+  </div></div>
+
+  <div class="col"><p class="cap">③ 完成态<small>信息区换成一行完成信息 + 满格细条；动作槽回到「检查同步状态」</small></p>
+  <div class="card ok">
+    <div class="h"><div class="sic good">✓</div><div><h2 class="t">同步正常</h2></div><span class="pill good">已同步</span></div>
+    <p class="sum"><b>142</b>本地<span style="color:#cbd5e1">·</span><b>142</b>云端<span class="gap">一致</span></p>
+    <div class="done">同步完成<small>新增 1 项、删除 0 项、更新 0 项 · 用时 5.3s</small></div>
+    <div class="pbar ok"><i style="width:100%"></i></div>
+    <div class="stages"><div class="stage done"><i class="dot"></i>读取</div><div class="stage done"><i class="dot"></i>写入</div><div class="stage done"><i class="dot"></i>完成</div></div>
+    <button class="btn outline"><i class="ico-refresh"></i> 检查同步状态</button>
+    <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+    <div class="mono">高 ≈ 306px</div>
+  </div></div>
+
+</div>
+
+<!-- ================= 方案 S2 ================= -->
+<h2 class="sec">S2 · 更省一行</h2>
+<p class="sechint">去掉「摘要行」，状态信息全塞进标题行右侧的胶囊；差异/进度只占一行。三态高度更接近，但差异项多时只能显示第一条。</p>
+<div class="grid">
+
+  <div class="col"><p class="cap">① 差异态<small>2026/11/30 · 1 项差异全在胶囊里</small></p>
+  <div class="card">
+    <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2><p class="s">本地 142 · 云端 143</p></div><span class="pill warn">1 项 ›</span></div>
+    <div class="drow"><span class="ic b">×</span>本地已删除 <span class="qty">1</span> 项<span class="chip">github.com</span><span class="act">删除云端</span></div>
+    <button class="btn primary" style="margin-top:12px"><i class="ico-refresh"></i> 立即同步（删除云端）</button>
+    <div class="links"><a>仅上传</a><a>仅下载</a><a>仅合并</a></div>
+    <div class="rhy"><span>上次同步 刚刚</span></div>
+    <div class="mono">高 ≈ 252px</div>
+  </div></div>
+
+  <div class="col"><p class="cap">② 同步中<small>副标题写阶段，胶囊写计数</small></p>
+  <div class="card">
+    <div class="h"><div class="sic run"><i class="ico-refresh"></i></div><div><h2 class="t">正在合并同步</h2><p class="s">读取云端 → 写入本地</p></div><span class="pill run">62/142</span></div>
+    <div class="drow" style="border-top-color:transparent;padding-top:0"><span class="ic u"><i class="ico-refresh" style="width:10px;height:10px;border-width:1.5px"></i></span>合并云端与本地<span class="chip">预计 4s</span></div>
+    <div class="pbar" style="margin-top:12px"><i style="width:44%"></i></div>
+    <div class="stages"><div class="stage done"><i class="dot"></i>读取</div><div class="stage now"><i class="dot"></i>写入</div><div class="stage"><i class="dot"></i>完成</div></div>
+    <button class="btn outline" disabled style="opacity:.55">同步中…</button>
+    <div class="rhy"><span>上次同步 刚刚</span></div>
+    <div class="mono">高 ≈ 268px</div>
+  </div></div>
+
+  <div class="col"><p class="cap">③ 完成态<small>完成信息与进度合并成一行</small></p>
+  <div class="card ok">
+    <div class="h"><div class="sic good">✓</div><div><h2 class="t">同步正常</h2><p class="s">新增 1 项、删除 0 项 · 用时 5.3s</p></div><span class="pill good">已同步</span></div>
+    <div class="pbar ok" style="margin-top:13px"><i style="width:100%"></i></div>
+    <div class="stages"><div class="stage done"><i class="dot"></i>读取</div><div class="stage done"><i class="dot"></i>写入</div><div class="stage done"><i class="dot"></i>完成</div></div>
+    <button class="btn outline"><i class="ico-refresh"></i> 检查同步状态</button>
+    <div class="rhy"><span>上次同步 刚刚</span></div>
+    <div class="mono">高 ≈ 244px</div>
+  </div></div>
+
+</div>
+</body></html>

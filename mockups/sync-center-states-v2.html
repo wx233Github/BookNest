@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>同步中心 · 差异态 / 同步中 重构方案</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--mfg:215.4 16.3% 46.9%;--border:214.3 32% 91%;--success:142 70% 45%;--warning:38 92% 50%;--destructive:0 84.2% 60.2%;--fg:222 47% 11%}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 24px 60px}
+h1{font-size:15px;margin:0 0 4px}
+.lead{font-size:12px;color:#64748b;margin:0 0 18px}
+.grid{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.col{width:372px}
+.cap{font-size:12.5px;font-weight:800;color:#334155;margin:0 0 3px 4px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:11px;margin-top:3px}
+.badge{display:inline-block;font-size:10px;font-weight:800;color:#fff;background:hsl(var(--primary));padding:1px 6px;border-radius:6px;margin-right:5px;vertical-align:2px}
+.badge.rec{background:hsl(var(--success))}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.h{display:flex;align-items:flex-start;gap:10px}
+.sic{width:34px;height:34px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.sic.warn{background:hsl(var(--warning)/.14);color:hsl(var(--warning))}
+.sic.good{background:hsl(var(--success)/.14);color:hsl(var(--success))}
+.sic.run{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.t{font-size:15.5px;font-weight:800;margin:0}
+.s{margin:3px 0 0;font-size:11.5px;color:hsl(var(--mfg))}
+.entry{margin-left:auto;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:hsl(var(--warning));background:hsl(var(--warning)/.12);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.entry.good{color:hsl(var(--success));background:hsl(var(--success)/.12)}
+/* 单行摘要 */
+.sum{margin:12px 0 0;display:flex;align-items:center;gap:6px;font-size:12px;color:#475569}
+.sum b{font-size:13px}
+.diff{border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden;margin-top:12px}
+.drow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:10px 12px;color:#334155;border-top:1px solid hsl(var(--border)/.7)}
+.drow:first-child{border-top:none}
+.ic{width:18px;height:18px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;flex:none}
+.ic.u{background:hsl(var(--primary))}.ic.d{background:hsl(var(--warning))}.ic.b{background:#8b5cf6}
+.qty{font-weight:700}
+.chips{display:flex;gap:4px;margin-left:6px;overflow:hidden}
+.chip{font-size:10.5px;background:hsl(var(--muted));color:#64748b;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.act{margin-left:auto;font-size:11px;font-weight:700;color:hsl(var(--primary));padding:4px 9px;border-radius:8px;background:hsl(var(--primary)/.08);white-space:nowrap}
+.act.red{color:hsl(var(--destructive));background:hsl(var(--destructive)/.1)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:11px;font-size:13px;font-weight:700;border:none;cursor:pointer;width:100%}
+.btn.primary{background:hsl(var(--primary));color:#fff;margin-top:12px}
+.btn.ghost{margin-top:12px;border:1px solid hsl(var(--border));background:#fff;color:#334155;font-size:12.5px}
+.links{display:flex;gap:14px;justify-content:center;margin-top:10px;font-size:11.5px;color:#64748b}
+.links a{color:hsl(var(--primary));font-weight:700;text-decoration:none}
+.rhy{margin-top:12px;padding-top:10px;border-top:1px dashed hsl(var(--border));font-size:11px;color:#94a3b8;display:flex;gap:10px;flex-wrap:wrap}
+/* 同步中 */
+.sline{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#334155;margin-top:12px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid hsl(var(--primary)/.25);border-top-color:hsl(var(--primary));flex:none}
+.pbar{height:4px;border-radius:99px;background:hsl(var(--muted));overflow:hidden;margin-top:10px}
+.pbar i{display:block;height:100%;border-radius:99px;background:hsl(var(--primary))}
+.pbar8{height:8px;border-radius:99px;background:hsl(var(--muted));overflow:hidden;margin-top:12px}
+.pbar8 i{display:block;height:100%;border-radius:99px;background:hsl(var(--primary))}
+.pbar6{height:6px;border-radius:99px;background:hsl(var(--muted));overflow:hidden;margin-top:14px}
+.pbar6 i{display:block;height:100%;border-radius:99px;background:hsl(var(--primary))}
+.stages{display:flex;gap:6px;margin-top:10px}
+.stage{flex:1;text-align:center;font-size:10.5px;color:#94a3b8}
+.stage .dot2{height:4px;border-radius:99px;background:hsl(var(--muted));margin-bottom:5px}
+.stage.done .dot2{background:hsl(var(--success))}.stage.now .dot2{background:hsl(var(--primary))}
+.stage.done,.stage.now{color:#475569;font-weight:700}
+.big{text-align:center;margin-top:14px}
+.big b{font-size:30px;letter-spacing:-.5px}
+.big span{font-size:14px;color:#94a3b8;font-weight:700}
+.big p{margin:2px 0 0;font-size:11.5px;color:#94a3b8}
+.done1{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;color:hsl(var(--success))}
+.done1 small{font-weight:600;color:#64748b;font-size:11.5px;margin-left:2px}
+.metaline{margin-top:12px;font-size:11.5px;color:#94a3b8;display:flex;gap:10px}
+</style></head><body>
+
+<h1>同步中心 · 差异态 / 同步中 重构（三轮各 2–3 个方向）</h1>
+<p class="lead">宽度按 Android 360px 单列还原。请按编号选：差异态 A1/A2/A3 · 同步中 B1/B2/B3 · 完成态 C1/C2（可混搭，例如 A1+B1+C1）。</p>
+
+<div class="grid">
+
+<!-- ============ 差异态 ============ -->
+<div class="col"><p class="cap"><span class="badge rec">推荐</span>A1 · 摘要优先<small>摘要一行 + 差异清单 + 主 CTA + 次要动作文字化 · 3 个动作层收成 2 层</small></p>
+<div class="card">
+  <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2></div><span class="entry">1 项差异 ›</span></div>
+  <p class="sum"><b>本地 142</b><span>·</span><b>云端 143</b><span style="margin-left:auto;color:#94a3b8">差 1</span></p>
+  <div class="diff">
+    <div class="drow"><span class="ic b">×</span>本地已删除 <span class="qty">1</span> 项<span class="chips"><span class="chip">github.com</span></span></div>
+  </div>
+  <button class="btn primary">↻ 立即同步（删除云端）</button>
+  <div class="links"><a>仅上传</a><a>仅下载</a><a>仅合并</a></div>
+  <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+</div></div>
+
+<div class="col"><p class="cap"><span class="badge">A2</span>分类账<small>没有对比条/没有主 CTA，动作就在每行右侧 · 最扁平，但下一步要自己判断</small></p>
+<div class="card">
+  <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2></div><span class="entry">1 项差异 ›</span></div>
+  <div class="diff" style="margin-top:14px">
+    <div class="drow"><span class="ic u">↑</span>本地新增 <span class="qty">4</span> 项<span class="chips"><span class="chip">eve.com</span><span class="chip">github.com</span></span><span class="act">上传</span></div>
+    <div class="drow"><span class="ic d">↓</span>云端独有 <span class="qty">2</span> 项<span class="chips"><span class="chip">learn.example.org</span></span><span class="act">下载</span></div>
+    <div class="drow"><span class="ic b">×</span>本地已删除 <span class="qty">1</span> 项<span class="chips"><span class="chip">github.com</span></span><span class="act red">删除云端</span></div>
+  </div>
+  <button class="btn ghost">按建议合并同步</button>
+  <div class="rhy"><span>上次同步 刚刚</span><span>用时 5.3s</span></div>
+</div></div>
+
+<div class="col"><p class="cap"><span class="badge">A3</span>单建议<small>只有一句结论 + 一张建议卡 · 差异多时退化，适合 1–2 项</small></p>
+<div class="card">
+  <div class="h"><div class="sic warn">!</div><div><h2 class="t">云端多 1 个书签</h2></div><span class="entry">详情 ›</span></div>
+  <div style="margin-top:14px;border:1px solid hsl(var(--primary)/.25);background:hsl(var(--primary)/.05);border-radius:12px;padding:12px">
+    <p style="margin:0;font-size:12.5px;color:#334155">建议：删除云端的 <b>github.com</b>（本地已删除它）</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" style="margin-top:0;height:36px;font-size:12.5px">删除云端</button><button class="btn ghost" style="margin-top:0;height:36px;font-size:12.5px">保留两者</button></div>
+  </div>
+  <div class="links" style="margin-top:12px"><a>以本地为准</a><a>以云端为准</a><a>查看全部差异</a></div>
+  <div class="rhy"><span>上次同步 刚刚</span><span>本地 142 · 云端 143</span></div>
+</div></div>
+
+<!-- ============ 同步中 ============ -->
+<div class="col"><p class="cap"><span class="badge rec">推荐</span>B1 · 单行紧凑<small>一行文案 + 4px 细条 + 三阶段小点 · 高度 ~64px，不重复标题</small></p>
+<div class="card">
+  <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2></div><span class="entry">1 项差异 ›</span></div>
+  <div style="margin-top:14px;background:hsl(var(--muted)/.55);border-radius:12px;padding:11px 12px">
+    <div class="sline" style="margin-top:0"><span class="spin"></span><b>合并同步</b><span>· 写入 62/142</span><span style="margin-left:auto;font-size:11px;color:#94a3b8">3s</span></div>
+    <div class="pbar" style="height:4px;margin-top:9px"><i style="width:44%"></i></div>
+    <div class="stages" style="margin-top:9px"><div class="stage done"><div class="dot2"></div>读取</div><div class="stage now"><div class="dot2"></div>写入</div><div class="stage"><div class="dot2"></div>完成</div></div>
+  </div>
+</div></div>
+
+<div class="col"><p class="cap"><span class="badge">B2</span>阶段卡片<small>保留现状结构，去掉与标题重复的「正在同步」，8px 主条 · 高度 ~130px</small></p>
+<div class="card">
+  <div class="h"><div class="sic warn">!</div><div><h2 class="t">同步需要处理</h2></div><span class="entry">1 项差异 ›</span></div>
+  <div style="margin-top:14px;background:hsl(var(--muted)/.55);border-radius:12px;padding:12px">
+    <div class="pbar8" style="margin-top:0"><i style="width:44%"></i></div>
+    <div class="stages"><div class="stage done"><div class="dot2"></div>读取</div><div class="stage now"><div class="dot2"></div>写入 62/142</div><div class="stage"><div class="dot2"></div>完成</div></div>
+  </div>
+</div></div>
+
+<div class="col"><p class="cap"><span class="badge">B3</span>数字聚焦<small>大号 62/142 + 6px 主条 · 有推进感，但占高 ~150px</small></p>
+<div class="card">
+  <div class="h"><div class="sic run">↻</div><div><h2 class="t">正在合并同步</h2><p class="s">读取云端 → 写入本地</p></div></div>
+  <div class="big"><b>62</b><span> / 142</span><p>写入本地书签</p></div>
+  <div class="pbar6"><i style="width:44%"></i></div>
+  <div class="stages" style="margin-top:12px"><div class="stage done"><div class="dot2"></div>读取</div><div class="stage now"><div class="dot2"></div>写入</div><div class="stage"><div class="dot2"></div>完成</div></div>
+</div></div>
+
+<!-- ============ 完成态 ============ -->
+<div class="col"><p class="cap"><span class="badge rec">推荐</span>C1 · 一行确认<small>停留 1s：一行「同步完成 + 改了什么」，不占整卡</small></p>
+<div class="card">
+  <div class="h"><div class="sic good">✓</div><div><h2 class="t">同步正常</h2></div><span class="entry good">已同步</span></div>
+  <div style="margin-top:14px;background:hsl(var(--success)/.08);border-radius:12px;padding:11px 12px">
+    <div class="done1">同步完成<small>新增 1 项、删除 0 项、更新 0 项 · 用时 5.3s</small></div>
+    <div class="pbar" style="height:4px;margin-top:9px;background:hsl(var(--success)/.15)"><i style="width:100%;background:hsl(var(--success))"></i></div>
+  </div>
+</div></div>
+
+<div class="col"><p class="cap"><span class="badge">C2</span>迷你卡<small>停留 1s：保留阶段条，收成 96px 的小确认块</small></p>
+<div class="card">
+  <div class="h"><div class="sic good">✓</div><div><h2 class="t">同步正常</h2></div><span class="entry good">已同步</span></div>
+  <div style="margin-top:14px;background:hsl(var(--success)/.06);border-radius:12px;padding:12px">
+    <div style="font-size:12px;color:#15803d;font-weight:700">同步完成 · 共 142 项</div>
+    <div class="pbar" style="height:4px;margin-top:9px;background:hsl(var(--success)/.18)"><i style="width:100%;background:hsl(var(--success))"></i></div>
+    <div class="stages" style="margin-top:9px"><div class="stage done"><div class="dot2"></div>读取</div><div class="stage done"><div class="dot2"></div>写入</div><div class="stage done"><div class="dot2"></div>完成</div></div>
+  </div>
+</div></div>
+
+</div>
+</body></html>

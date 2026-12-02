@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>同步中心 · 半屏留白怎么用（三选）</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--mfg:215.4 16.3% 46.9%;--border:214.3 32% 91%;--success:142 70% 45%;--warning:38 92% 50%;--destructive:0 84.2% 60.2%;--fg:222 47% 11%}
+*{box-sizing:border-box}
+body{margin:0;background:#e8edf4;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 24px 50px}
+h1{font-size:15px;margin:0 0 4px}
+.lead{font-size:12px;color:#64748b;margin:0 0 20px}
+.grid{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.col{width:352px}
+.cap{font-size:12.5px;font-weight:800;color:#334155;margin:0 0 3px 2px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:10.5px;margin-top:2px;line-height:1.5}
+.badge{display:inline-block;font-size:10px;font-weight:800;color:#fff;background:hsl(var(--primary));padding:1px 6px;border-radius:6px;margin-right:5px;vertical-align:2px}
+.badge.rec{background:hsl(var(--success))}
+/* 手机框：用来暴露"半屏留白" */
+.phone{width:352px;height:640px;background:#eef2f7;border:1px solid #dbe3ee;border-radius:22px;padding:12px;overflow:hidden;position:relative}
+.topbar{display:flex;align-items:center;gap:8px;padding:2px 4px 10px;font-size:12px;font-weight:800;color:#334155}
+.logo{width:22px;height:22px;border-radius:7px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px}
+.tabs{display:flex;gap:8px;margin:0 0 10px 2px;font-size:11.5px;font-weight:700;color:#94a3b8}
+.tabs .on{background:#fff;color:#0f172a;padding:5px 10px;border-radius:999px;box-shadow:0 1px 3px rgba(30,40,80,.08)}
+.tabs span{padding:5px 2px}
+.card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.h{display:flex;align-items:flex-start;gap:9px}
+.sic{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;background:hsl(var(--success)/.14);color:hsl(var(--success))}
+.t{font-size:15px;font-weight:800;margin:0}
+.pill{margin-left:auto;font-size:10.5px;font-weight:700;padding:4px 8px;border-radius:999px;background:hsl(var(--success)/.12);color:hsl(var(--success))}
+.sum{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#64748b;margin:11px 0 0}
+.sum b{font-size:12.5px;color:#0f172a}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:10px;font-size:12.5px;font-weight:700;border:1px solid hsl(var(--border));background:#fff;color:#334155;width:100%;margin-top:11px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px}
+.row3 .btn{margin-top:0;height:32px;font-size:11.5px}
+.rhy{margin-top:10px;padding-top:9px;border-top:1px dashed hsl(var(--border));font-size:10.5px;color:#94a3b8;line-height:1.7}
+.rhy b{color:#475569;font-weight:700}
+.meta{margin-top:2px}
+/* 时间线 */
+.sect{margin-top:12px;background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.sect .st{font-size:12px;font-weight:800;color:#334155;margin-bottom:8px}
+.tl{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#475569;padding:7px 0;border-top:1px solid hsl(var(--border)/.7)}
+.tl:first-of-type{border-top:none}
+.tl .when{width:58px;color:#94a3b8;font-weight:600;flex:none}
+.tl .kind{width:38px;font-weight:800;flex:none}
+.tl .kind.m{color:hsl(var(--primary))}.tl .kind.u{color:#0f766e}.tl .kind.c{color:#94a3b8}
+.tl .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more{margin-top:6px;text-align:right;font-size:11px;font-weight:700;color:hsl(var(--primary))}
+/* 分区列表 */
+.kv{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:8px 0;border-top:1px solid hsl(var(--border)/.7);color:#475569}
+.kv:first-of-type{border-top:none}
+.kv .k{width:44px;color:#94a3b8;font-weight:700;flex:none}
+.kv .v{flex:1;min-width:0}
+.kv .v b{color:#0f172a}
+.dots{display:flex;gap:4px;margin-left:auto}
+.dot{width:18px;height:18px;border-radius:50%;background:hsl(var(--muted));font-size:9px;font-weight:800;color:#64748b;display:flex;align-items:center;justify-content:center}
+.dot.me{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.note{font-size:10.5px;color:#94a3b8;margin-top:8px;line-height:1.6}
+</style></head><body>
+
+<h1>同步中心 · 半屏留白怎么用</h1>
+<p class="lead">同一个单卡（正常态用你定的「摘要+按钮」），下半屏要不要放东西。手机框为 360×640，能直接看出留白比例。</p>
+
+<div class="grid">
+
+  <!-- A -->
+  <div class="col">
+    <p class="cap"><span class="badge rec">推荐</span>A · 卡内补两行<small>不新增分区：把「本次变更」与「设备/加密」并进卡底。改动最小，卡片 ~330px。</small></p>
+    <div class="phone">
+      <div class="topbar"><span class="logo">≡</span>Shelvo</div>
+      <div class="tabs"><span class="on">同步中心</span><span>云端同步设置</span><span>AI 设置</span></div>
+      <div class="card">
+        <div class="h"><div class="sic">✓</div><div><h2 class="t">同步正常</h2></div><span class="pill">已同步</span></div>
+        <p class="sum"><b>142</b>本地<span style="color:#cbd5e1">·</span><b>142</b>云端</p>
+        <button class="btn">↻ 检查同步状态</button>
+        <div class="row3"><button class="btn">↑ 上传</button><button class="btn">↓ 下载</button><button class="btn">⑃ 合并</button></div>
+        <div class="rhy">
+          <div>上次同步 <b>2 分钟前</b> · 用时 1.2s</div>
+          <div>本次变更 <b>新增 1</b> · 更新 2 · 删除 0</div>
+          <div><b>3 台设备</b>在同步 · 加密已开启</div>
+        </div>
+      </div>
+    </div>
+    <p class="note">需要的数：变更摘要要结构化成 <code>lastSyncSummary</code>（现在只有日志里一句话）；设备数取 <code>manifest.devices.length</code>；加密取本地设置的 <code>webdav.encryptionEnabled</code>。<strong>不需要新的网络请求。</strong></p>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <p class="cap"><span class="badge">B</span>卡下加「最近同步」时间线<small>把空白变成历史区，点「查看系统日志」进日志页。信息密度最高，但要结构化日志。</small></p>
+    <div class="phone">
+      <div class="topbar"><span class="logo">≡</span>Shelvo</div>
+      <div class="tabs"><span class="on">同步中心</span><span>云端同步设置</span><span>AI 设置</span></div>
+      <div class="card">
+        <div class="h"><div class="sic">✓</div><div><h2 class="t">同步正常</h2></div><span class="pill">已同步</span></div>
+        <p class="sum"><b>142</b>本地<span style="color:#cbd5e1">·</span><b>142</b>云端</p>
+        <button class="btn">↻ 检查同步状态</button>
+        <div class="row3"><button class="btn">↑ 上传</button><button class="btn">↓ 下载</button><button class="btn">⑃ 合并</button></div>
+        <div class="rhy"><div>上次同步 <b>2 分钟前</b> · 用时 1.2s</div></div>
+      </div>
+      <div class="sect">
+        <div class="st">最近同步</div>
+        <div class="tl"><span class="when">14:32</span><span class="kind m">合并</span><span class="what">新增 1 · 更新 2 · 删除 0</span></div>
+        <div class="tl"><span class="when">12:10</span><span class="kind c">检查</span><span class="what">两端一致，无改动</span></div>
+        <div class="tl"><span class="when">昨天 22:03</span><span class="kind u">上传</span><span class="what">共 139 项 · 用时 0.8s</span></div>
+        <div class="tl"><span class="when">昨天 09:41</span><span class="kind m">下载</span><span class="what">共 138 项 · 用时 2.1s</span></div>
+        <div class="more">查看系统日志 ›</div>
+      </div>
+    </div>
+    <p class="note">成本最高：日志要带结构化字段（动作 + 数量 + 耗时），现在 <code>logs</code> 只有一句 <code>message</code> 文案。还要考虑 14 天裁剪后的展示。</p>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <p class="cap"><span class="badge">C</span>卡下加「云端」分区<small>回答「我在几台设备间同步」。像系统设置的分区列表，信息最稳。</small></p>
+    <div class="phone">
+      <div class="topbar"><span class="logo">≡</span>Shelvo</div>
+      <div class="tabs"><span class="on">同步中心</span><span>云端同步设置</span><span>AI 设置</span></div>
+      <div class="card">
+        <div class="h"><div class="sic">✓</div><div><h2 class="t">同步正常</h2></div><span class="pill">已同步</span></div>
+        <p class="sum"><b>142</b>本地<span style="color:#cbd5e1">·</span><b>142</b>云端</p>
+        <button class="btn">↻ 检查同步状态</button>
+        <div class="row3"><button class="btn">↑ 上传</button><button class="btn">↓ 下载</button><button class="btn">⑃ 合并</button></div>
+      </div>
+      <div class="sect">
+        <div class="st">云端</div>
+        <div class="kv"><span class="k">快照</span><span class="v"><b>142 项</b> · 2 分钟前更新</span></div>
+        <div class="kv"><span class="k">设备</span><span class="v"><b>3 台</b> · 本机 2 分钟前</span><span class="dots"><span class="dot me">本</span><span class="dot">P</span><span class="dot">P</span></span></div>
+        <div class="kv"><span class="k">加密</span><span class="v">已开启 · AES-256-GCM</span></div>
+        <div class="more">打开云端同步设置 ›</div>
+      </div>
+    </div>
+    <p class="note">数据都现成：<code>manifest.devices</code>（含 lastSync / platform）、<code>manifest.bookmarkCount</code>、本地加密开关。代价：设备名现在是 UUID，要配一个可读标签（平台 + 短 id）。</p>
+  </div>
+
+</div>
+</body></html>

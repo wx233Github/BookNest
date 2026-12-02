@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>同步中心 · 操作区形态 4 选</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--muted-foreground:215.4 16.3% 46.9%;--border:214.3 32% 91%;--success:142 70% 45%;--warning:38 92% 50%;--destructive:0 84.2% 60.2%;--fg:222 47% 11%;}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:24px}
+.wrap{display:flex;gap:22px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.col{width:360px}
+.cap{font-size:13px;font-weight:800;color:#475569;margin:0 0 8px 4px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:11.5px;margin-top:3px}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.h{display:flex;justify-content:space-between;align-items:flex-start}
+.t{font-size:16px;font-weight:800;margin:0}
+.badge{font-size:11px;font-weight:700;color:hsl(var(--warning));background:hsl(var(--warning)/.12);padding:3px 8px;border-radius:999px}
+.s{margin:5px 0 0;font-size:12.5px;color:hsl(var(--muted-foreground))}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.tile{background:hsl(var(--muted)/.5);border-radius:12px;padding:10px 12px}
+.tile b{font-size:22px;font-weight:800;display:block;line-height:1.1}
+.tile span{font-size:11.5px;color:hsl(var(--muted-foreground))}
+.diff{border-top:1px solid hsl(var(--border));margin-top:12px;padding-top:10px}
+.drow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:6px 0;color:#334155}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.u{background:hsl(var(--primary))}.dot.d{background:hsl(var(--warning))}
+.drow .act{margin-left:auto;font-size:12px;font-weight:700;color:hsl(var(--primary));text-decoration:none;padding:4px 8px;border-radius:8px;background:hsl(var(--primary)/.08)}
+.actline{margin:0;font-size:12px;color:hsl(var(--muted-foreground));display:flex;align-items:center;gap:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:11px;font-size:13px;font-weight:700;border:none;cursor:pointer;width:100%}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.btn.ghost{background:hsl(var(--muted));color:#374151}
+.row{display:flex;gap:8px;margin-top:12px}
+.row .btn{flex:1;border:1px solid hsl(var(--border));background:#fff;color:#334155}
+.warnicon{color:hsl(var(--destructive))}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.7);border-radius:999px;padding:4px 10px;margin-top:8px}
+svg{width:15px;height:15px;flex:none}
+.note{font-size:11.5px;color:#94a3b8;margin:10px 2px 0;line-height:1.6}
+</style></head><body>
+<div class="wrap">
+
+  <!-- A -->
+  <div class="col"><p class="cap">A · 单一「立即同步」<small>行为由「同步策略」决定，按钮永远只有一个</small></p>
+  <div class="card">
+    <div class="h"><div><h2 class="t">同步需要处理</h2><p class="s">本地与云端内容不一致</p></div><span class="badge">6 项差异</span></div>
+    <div class="tiles"><div class="tile"><b>4</b><span>本地新增</span></div><div class="tile"><b>2</b><span>云端独有</span></div></div>
+    <p class="actline">将执行：<b style="color:#334155">合并同步</b>（本地 4 项、云端 2 项）</p>
+    <div style="margin-top:10px"><button class="btn primary">立即同步</button></div>
+    <span class="pill">当前策略：合并同步 ▾</span>
+  </div></div>
+
+  <!-- B -->
+  <div class="col"><p class="cap">B · 三个等权按钮<small>不突出任何一个，只给「下载」加警告图标</small></p>
+  <div class="card">
+    <div class="h"><div><h2 class="t">同步需要处理</h2><p class="s">本地与云端内容不一致</p></div><span class="badge">6 项差异</span></div>
+    <div class="tiles"><div class="tile"><b>4</b><span>本地新增</span></div><div class="tile"><b>2</b><span>云端独有</span></div></div>
+    <div class="row">
+      <button class="btn">↑ 上传</button>
+      <button class="btn"><span class="warnicon">⚠</span> 下载</button>
+      <button class="btn">合并</button>
+    </div>
+    <p class="note">三个动作权重相同，点哪个由你决定；下载会覆盖本地书签，会有二次确认。</p>
+  </div></div>
+
+  <!-- C -->
+  <div class="col"><p class="cap">C · 动作跟着差异走<small>没有按钮区，每类差异后面直接给动作</small></p>
+  <div class="card">
+    <div class="h"><div><h2 class="t">同步需要处理</h2><p class="s">本地与云端内容不一致</p></div><span class="badge">6 项差异</span></div>
+    <div class="diff" style="border-top:none;margin-top:10px;padding-top:0">
+      <div class="drow"><span class="dot u"></span>本地新增 4 项<a class="act" href="#">上传</a></div>
+      <div class="drow"><span class="dot d"></span>云端独有 2 项<a class="act" href="#">下载</a></div>
+      <div class="drow"><span class="dot u"></span><span class="dot d"></span>两边都有改动<a class="act" href="#">合并</a></div>
+    </div>
+    <p class="note">动作贴在数据上，看到「4 项」就知道点它会传什么；没有独立按钮区。</p>
+  </div></div>
+
+  <!-- D -->
+  <div class="col"><p class="cap">D · A + C（我的推荐）<small>一个「立即同步」＋ 差异行内写清将发生什么</small></p>
+  <div class="card">
+    <div class="h"><div><h2 class="t">同步需要处理</h2><p class="s">本地与云端内容不一致</p></div><span class="badge">6 项差异</span></div>
+    <div class="tiles"><div class="tile"><b>4</b><span>本地新增</span></div><div class="tile"><b>2</b><span>云端独有</span></div></div>
+    <div class="diff">
+      <div class="drow"><span class="dot u"></span>本地 4 项 · 将上传</div>
+      <div class="drow"><span class="dot d"></span>云端 2 项 · 将合并</div>
+    </div>
+    <div style="margin-top:10px"><button class="btn primary">立即同步（合并）</button></div>
+    <p class="note">只有一个按钮；方向来自「同步策略」，旁边还能看每条差异，临时改方向就去策略里切。</p>
+  </div></div>
+
+</div>
+</body></html>

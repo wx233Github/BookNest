@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>同步中心 · 操作区定稿稿 v2（单一详情入口）</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--muted-foreground:215.4 16.3% 46.9%;--border:214.3 32% 91%;--success:142 70% 45%;--warning:38 92% 50%;--destructive:0 84.2% 60.2%;--fg:222 47% 11%}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:24px}
+.wrap{display:flex;gap:22px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.col{width:380px}
+.cap{font-size:13px;font-weight:800;color:#475569;margin:0 0 8px 4px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:11.5px;margin-top:3px}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(30,40,80,.07)}
+.h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.t{font-size:16px;font-weight:800;margin:0}
+.badgelink{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:hsl(var(--warning));background:hsl(var(--warning)/.12);padding:4px 9px;border-radius:999px;text-decoration:none}
+.badgeok{font-size:11.5px;font-weight:700;color:hsl(var(--success));background:hsl(var(--success)/.12);padding:4px 9px;border-radius:999px}
+.s{margin:5px 0 0;font-size:12.5px;color:hsl(var(--muted-foreground))}
+.diff{border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden;margin-top:14px}
+.drow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:10px 12px;color:#334155;border-top:1px solid hsl(var(--border)/.7)}
+.drow:first-child{border-top:none}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.u{background:hsl(var(--primary))}.dot.d{background:hsl(var(--warning))}.dot.b{background:#8b5cf6}
+.qty{font-weight:700}
+.ops{margin-left:auto}
+.act{font-size:11.5px;font-weight:700;color:hsl(var(--primary));text-decoration:none;padding:4px 9px;border-radius:8px;background:hsl(var(--primary)/.08)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:11px;font-size:13px;font-weight:700;border:none;cursor:pointer;width:100%;margin-top:12px}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.row{display:flex;gap:8px;margin-top:12px}
+.row .btn{flex:1;margin-top:0;border:1px solid hsl(var(--border));background:#fff;color:#334155;font-size:12.5px}
+.warnicon{color:hsl(var(--destructive))}
+</style></head><body>
+<div class="wrap">
+
+<!-- 1 差异态 -->
+<div class="col"><p class="cap">① 差异态<small>右上角「6 项差异 ›」是唯一详情入口</small></p>
+<div class="card">
+  <div class="h"><div><h2 class="t">同步需要处理</h2><p class="s">本地与云端内容不一致</p></div>
+    <a class="badgelink" href="#">6 项差异 ›</a></div>
+
+  <div class="diff">
+    <div class="drow"><span class="dot u"></span>本地新增 <span class="qty">4</span> 项<span class="ops"><a class="act" href="#">上传</a></span></div>
+    <div class="drow"><span class="dot d"></span>云端独有 <span class="qty">2</span> 项<span class="ops"><a class="act" href="#">下载</a></span></div>
+    <div class="drow"><span class="dot b"></span>两边都有改动<span class="ops"><a class="act" href="#">合并</a></span></div>
+  </div>
+
+  <button class="btn primary">立即同步（合并同步）</button>
+
+  <div class="row">
+    <button class="btn">↑ 上传</button>
+    <button class="btn"><span class="warnicon">⚠</span> 下载</button>
+    <button class="btn">合并</button>
+  </div>
+</div></div>
+
+<!-- 2 无差异 -->
+<div class="col"><p class="cap">② 无差异态<small>不显示差异列表，只留检查</small></p>
+<div class="card">
+  <div class="h"><div><h2 class="t">同步正常</h2><p class="s">本地与云端各 132 个书签</p></div><span class="badgeok">已同步</span></div>
+  <button class="btn primary">检查同步状态</button>
+  <div class="row">
+    <button class="btn">↑ 上传</button>
+    <button class="btn"><span class="warnicon">⚠</span> 下载</button>
+    <button class="btn">合并</button>
+  </div>
+</div></div>
+
+<!-- 3 仅本地新增 -->
+<div class="col"><p class="cap">③ 只有本地新增<small>「4 项差异 ›」同样是入口，只有上传</small></p>
+<div class="card">
+  <div class="h"><div><h2 class="t">同步需要处理</h2><p class="s">本地与云端内容不一致</p></div>
+    <a class="badgelink" href="#">4 项差异 ›</a></div>
+  <div class="diff">
+    <div class="drow"><span class="dot u"></span>本地新增 <span class="qty">4</span> 项<span class="ops"><a class="act" href="#">上传</a></span></div>
+  </div>
+  <button class="btn primary">立即同步（合并同步）</button>
+</div></div>
+
+</div>
+</body></html>
