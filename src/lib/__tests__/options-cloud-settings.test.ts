@@ -54,25 +54,29 @@ test('禁用规则：关闭云同步全部禁用，间隔只跟定时同步，�
   assert.equal(resolveCloudFieldDisabled('general.syncStrategy', disabled), true);
 });
 
-test('页头保存：有改动才可点，状态文案与提示同源', () => {
+test('底部浮动条：没改动不出现，保存中不消失，失败留在原地', () => {
   const clean = getPageSaveAction({ saveState: 'idle', isDirty: false });
-  assert.equal(clean.disabled, true);
-  assert.equal(clean.hint, null);
+  assert.equal(clean.visible, false, '没有改动就没有按钮可点，不该常驻一个灰按钮');
 
   const dirty = getPageSaveAction({ saveState: 'idle', isDirty: true });
-  assert.equal(dirty.disabled, false);
+  assert.equal(dirty.visible, true);
   assert.equal(dirty.label, '保存设置');
   assert.equal(dirty.hint, '有未保存的修改');
 
+  // 保存过程中条不能消失，否则看不到进度也点不了重试
   const saving = getPageSaveAction({ saveState: 'saving', isDirty: true });
-  assert.equal(saving.disabled, true);
+  assert.equal(saving.visible, true);
   assert.equal(saving.loading, true);
+  assert.equal(saving.label, '保存中...');
 
   const failed = getPageSaveAction({ saveState: 'error', isDirty: true });
+  assert.equal(failed.visible, true);
   assert.equal(failed.hint, '保存失败');
   assert.equal(failed.hintToneClassName, 'text-destructive');
 
-  const partial = getPageSaveAction({ saveState: 'saved_partial', isDirty: false });
-  assert.equal(partial.label, '已保存');
-  assert.match(partial.hint ?? '', /服务启动失败/);
+  const partial = getPageSaveAction({ saveState: 'saved_partial', isDirty: true });
+  assert.match(partial.hint, /服务启动失败/);
+
+  // 保存成功：isDirty 归零，整条收起，不需要额外的计时器
+  assert.equal(getPageSaveAction({ saveState: 'saved', isDirty: false }).visible, false);
 });

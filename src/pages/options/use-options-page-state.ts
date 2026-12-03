@@ -545,6 +545,15 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     onDraftChange(nextSettings);
   };
 
+  /** 撤销全部未保存改动：整页一份草稿，所以退回基线要整份还原 */
+  const handleDiscardChanges = () => {
+    onDraftChange(normalizedPersistedSettings);
+    setWebdavTest({ state: 'idle', message: '' });
+    setAiTest({ state: 'idle', message: '' });
+    setAiFeedback({ tone: 'info', message: '' });
+    setSaveState('idle');
+  };
+
   const handleAiFieldChange = (path: OptionsFieldPath, rawValue: string | boolean) => {
     if (path === 'ai.provider') {
       setSelectedAiProvider(String(rawValue) as AIProvider);
@@ -1056,6 +1065,7 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     getAiSavePayload,
     getSavePayload,
     handleAiFieldChange,
+    handleDiscardChanges,
     handleAiSettingsChange,
     handleCreateBackup,
     handleDeleteClick,

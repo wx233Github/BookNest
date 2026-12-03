@@ -30,6 +30,7 @@ export function OptionsPage(props: OptionsPageProps) {
     confirmSyncPush,
     confirmSyncPull,
     data,
+    handleDiscardChanges,
     handleSave,
     inboxDisableConfirm,
     pageSave,
@@ -47,17 +48,6 @@ export function OptionsPage(props: OptionsPageProps) {
     window.scrollTo({ top: 0 });
     contentRef.current?.scrollTo({ top: 0 });
   }, [activeTab]);
-
-  // 整页只有一个保存动作：按钮状态与页头提示都来自同一处
-  const saveButton = (
-    <Button size="sm" className="shrink-0" onClick={handleSave} disabled={pageSave.disabled}>
-      {pageSave.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-      {pageSave.label}
-    </Button>
-  );
-  const saveHint = pageSave.hint ? (
-    <span className={cn('shrink-0 text-xs font-semibold', pageSave.hintToneClassName)}>{pageSave.hint}</span>
-  ) : null;
 
   return (
       <div className="min-h-screen bg-muted text-foreground lg:min-h-screen lg:h-auto">
@@ -118,28 +108,23 @@ export function OptionsPage(props: OptionsPageProps) {
                     ))}
                   </nav>
                 </div>
-                {saveButton}
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2 px-1">
+              <div className="mt-2 px-1">
                 <span className="truncate text-[15px] font-semibold text-foreground">{activeTabMeta.title}</span>
-                {saveHint}
               </div>
             </div>
           </div>
 
           {/* 桌面页头：标题取自 tab 配置，右侧是整页唯一的保存入口 */}
-          <header className="mb-1 hidden items-start justify-between gap-4 pb-4 lg:flex">
-            <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-foreground">{activeTabMeta.title}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{activeTabMeta.description}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              {saveHint}
-              {saveButton}
-            </div>
+          <header className="mb-1 hidden pb-4 lg:block">
+            <h1 className="text-lg font-semibold text-foreground">{activeTabMeta.title}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{activeTabMeta.description}</p>
           </header>
 
-          <div ref={contentRef} className="min-h-0 flex-1 overflow-visible pt-4 lg:overflow-y-auto">
+          <div
+            ref={contentRef}
+            className={cn('min-h-0 flex-1 overflow-visible pt-4 lg:overflow-y-auto', pageSave.visible && 'pb-24')}
+          >
 
           {activeTab === 'dashboard' ? <DashboardTab page={page} /> : null}
 
@@ -153,6 +138,23 @@ export function OptionsPage(props: OptionsPageProps) {
           </div>
         </main>
       </div>
+
+      {/* 浮动保存条：有未保存改动才出现，保存成功后 isDirty 归零、整条自动收起 */}
+      {pageSave.visible ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-lg">
+            <span className={cn('min-w-0 flex-1 truncate text-xs font-semibold', pageSave.hintToneClassName)}>{pageSave.hint}</span>
+            <Button variant="ghost" size="sm" className="shrink-0" onClick={handleDiscardChanges} disabled={pageSave.loading}>
+              撤销
+            </Button>
+            <Button size="sm" className="shrink-0" onClick={handleSave} disabled={pageSave.loading}>
+              {pageSave.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {pageSave.label}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <ConfirmPopover
         open={inboxDisableConfirm.isOpen}
         onOpenChange={(open) => {

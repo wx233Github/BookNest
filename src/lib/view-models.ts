@@ -800,12 +800,17 @@ export const resolveCloudFieldDisabled = (
   return false;
 };
 
-/** 页头的保存按钮：整页一个动作，各分区不再各挂一个 */
+/**
+ * 底部浮动保存条：整页一个保存动作，各分区不再各挂一个。
+ *
+ * 只在有未保存改动时出现——没有改动就没有按钮可点，也就不存在「常驻的灰按钮」；
+ * 保存成功后 isDirty 变 false，整条自动收起，不需要额外的计时器。
+ */
 export type PageSaveAction = {
+  visible: boolean;
   label: string;
-  disabled: boolean;
   loading: boolean;
-  hint: string | null;
+  hint: string;
   hintToneClassName: string;
 };
 
@@ -817,25 +822,18 @@ export const getPageSaveAction = ({
   isDirty: boolean;
 }): PageSaveAction => {
   const loading = saveState === 'saving';
-  const label = loading ? optionsFeedbackText.saveState.saving : saveState === 'saved' || saveState === 'saved_partial' ? '已保存' : '保存设置';
-
   const hint = saveState === 'error'
     ? { text: optionsFeedbackText.saveState.error, tone: 'text-destructive' }
     : saveState === 'saved_partial'
       ? { text: optionsFeedbackText.saveState.savedPartial, tone: 'text-[hsl(var(--warning))]' }
-      : saveState === 'saved'
-        ? { text: optionsFeedbackText.saveState.saved, tone: 'text-success' }
-        : loading
-          ? { text: optionsFeedbackText.saveState.saving, tone: 'text-muted-foreground' }
-          : isDirty
-            ? { text: optionsFeedbackText.saveState.dirtyHint, tone: 'text-[hsl(var(--warning))]' }
-            : null;
+      : { text: optionsFeedbackText.saveState.dirtyHint, tone: 'text-[hsl(var(--warning))]' };
 
   return {
-    label,
-    disabled: loading || !isDirty,
+    // 保存中仍算「有改动」：条不能在中途消失，否则看不到进度也点不了重试
+    visible: isDirty || loading,
+    label: loading ? optionsFeedbackText.saveState.saving : '保存设置',
     loading,
-    hint: hint?.text ?? null,
-    hintToneClassName: hint?.tone ?? 'text-muted-foreground',
+    hint: hint.text,
+    hintToneClassName: hint.tone,
   };
 };
