@@ -160,7 +160,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
             <Button
               ref={clearBookmarksButtonRef}
               variant="outline"
-              className="h-9 w-full border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto sm:px-4"
+              className="h-9 w-full border-transparent bg-destructive/[0.12] text-destructive hover:bg-destructive/[0.18] hover:text-destructive sm:w-auto sm:px-4"
               disabled={clearBookmarksBusy}
               onClick={() => clearBookmarksConfirm.open(clearBookmarksButtonRef.current as HTMLButtonElement)}
             >

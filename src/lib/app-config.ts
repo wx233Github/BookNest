@@ -241,7 +241,7 @@ export const optionsCloudFieldMeta = {
   dependentBlockLabel: '以下两项依赖「变更时同步」',
   autoPushOnChangeLabel: '变更时同步',
   autoPushOnChangeDescription: '本地书签变更后，自动按当前同步策略同步一次（与定时同步相互独立）',
-  autoSyncDelayLabel: '变更同步延迟',
+  autoSyncDelayLabel: '变更同步延迟 (秒)',
   autoSyncDelayDescription: '书签变更后等待几秒再同步，避免连续编辑时反复触发。',
   notifyOnlyLabel: '只提示不同步',
   notifyOnlyDescription: '自动触发只检查差异并提示待同步项，不会自动改动本地或云端，需要你手动点同步。',
