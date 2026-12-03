@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { describeLogFilters, filterOptionsLogs, getOptionsLogPresentation, getPopupStats } from '../view-models';
+import { filterOptionsLogs, getLogDayGroups, getLogSummaryLine, getOptionsLogPresentation, getPopupStats } from '../view-models';
 import { defaultSettings } from '../dashboard-defaults';
 import type { DashboardData } from '../dashboard-types';
 
@@ -92,14 +92,7 @@ test('filterOptionsLogs 按级别与关键词过滤日志', () => {
   assert.deepEqual(empty, []);
 });
 
-test('describeLogFilters 把级别与关键词组合成筛选摘要', () => {
-  assert.equal(describeLogFilters({ levelLabel: '错误', keyword: '' }), '错误');
-  assert.equal(describeLogFilters({ levelLabel: null, keyword: ' 备份 ' }), '关键词「备份」');
-  assert.equal(describeLogFilters({ levelLabel: '警告', keyword: '同步' }), '警告 + 关键词「同步」');
-  assert.equal(describeLogFilters({ levelLabel: null, keyword: '   ' }), '');
-});
-
-test('getOptionsLogPresentation 取冒号前的短语作单行标题，并给出「时:分:秒」时钟', () => {
+test('getOptionsLogPresentation 保留首行全文，不再按冒号截断', () => {
   const presentation = getOptionsLogPresentation({
     id: '1',
     message: 'AI 连接测试失败：连接失败：AI 请求失败：超时',
@@ -107,20 +100,23 @@ test('getOptionsLogPresentation 取冒号前的短语作单行标题，并给出
     at: '2026-07-05T08:09:10.000Z',
   });
 
-  assert.equal(presentation.title, 'AI 连接测试失败');
-  assert.equal(presentation.rawMessage, 'AI 连接测试失败：连接失败：AI 请求失败：超时');
+  // 按冒号截断后只剩「AI 连接测试失败」，搜索「超时」时命中词整条不可见
+  assert.equal(presentation.title, 'AI 连接测试失败：连接失败：AI 请求失败：超时');
+  assert.equal(presentation.levelLabel, '错误');
   assert.match(presentation.absoluteTime, /^\d{2}:\d{2}:\d{2}$/);
-  assert.equal(presentation.badge.label, '错误');
+  assert.deepEqual(presentation.segments, [{ text: presentation.title, hit: false }]);
+  // 首行已经在列表里显示过，展开区不再重复
+  assert.equal(presentation.detail, '');
 });
 
-test('getOptionsLogPresentation 无冒号时截断长消息，多行消息只取首个非空行', () => {
+test('getOptionsLogPresentation 超长首行截断，多行消息只取首个非空行', () => {
   const long = getOptionsLogPresentation({
     id: '2',
-    message: '同步完成，共 10 条书签写入云端并更新本地快照，随后重新统计差异数量为 0 条，仪表盘统计同步刷新',
+    message: '同步完成，共 10 条书签写入云端并更新本地快照，随后重新统计差异数量为 0 条，仪表盘统计同步刷新完毕并再次核对了一遍云端条目数量',
     level: 'info',
     at: '2026-07-05T08:09:10.000Z',
   });
-  assert.equal(long.title.length, 44);
+  assert.equal(long.title.length, 60);
   assert.ok(long.title.endsWith('…'));
 
   const multiline = getOptionsLogPresentation({
@@ -130,7 +126,61 @@ test('getOptionsLogPresentation 无冒号时截断长消息，多行消息只取
     at: '2026-07-05T08:09:10.000Z',
   });
   assert.equal(multiline.title, 'WebDAV 连接测试成功，延迟 309ms');
-  assert.equal(multiline.badge.label, '警告');
+  assert.equal(multiline.levelLabel, '警告');
+});
+
+test('搜索命中时把关键词切出来高亮，命中在正文里也能看到', () => {
+  const onFirstLine = getOptionsLogPresentation(
+    { id: '4', message: '同步完成：新增 12，修改 4，删除 0', level: 'info', at: '2026-07-05T08:09:10.000Z' },
+    '新增'
+  );
+  assert.deepEqual(onFirstLine.segments.filter((s) => s.hit).map((s) => s.text), ['新增']);
+
+  // 命中词在首行之外：列表行改成命中处附近的窗口，而不是永远显示首行
+  const detailOnly = getOptionsLogPresentation(
+    { id: '5', message: '同步失败\n请求方法：PUT\n耗时：482ms\n错误码 TOKEN_EXPIRED', level: 'error', at: '2026-07-05T08:09:10.000Z' },
+    'TOKEN_EXPIRED'
+  );
+  assert.match(detailOnly.title, /TOKEN_EXPIRED/);
+  assert.ok(detailOnly.segments.some((s) => s.hit));
+});
+
+test('getLogDayGroups 按本地日期分组：今天 / 昨天 / 月-日，跨年补全年', () => {
+  const now = new Date(2026, 11, 4, 0, 30).getTime();
+  const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m - 1, d, h, min).toISOString();
+  const items = [
+    getOptionsLogPresentation({ id: 'a', message: '夜里一条', level: 'error', at: at(2026, 12, 4, 0, 20) }),
+    getOptionsLogPresentation({ id: 'b', message: '昨晚一条', level: 'warning', at: at(2026, 12, 3, 23, 59) }),
+    getOptionsLogPresentation({ id: 'c', message: '前天一条', level: 'info', at: at(2026, 12, 2, 22, 41) }),
+    getOptionsLogPresentation({ id: 'd', message: '去年的', level: 'error', at: at(2025, 12, 31, 10, 0) }),
+  ];
+
+  const groups = getLogDayGroups(items, now);
+  assert.deepEqual(groups.map((g) => g.label), ['今天 · 12-04', '昨天 · 12-03', '12-02', '2025-12-31']);
+  assert.equal(groups[0].errorCount, 1);
+  assert.equal(groups[1].warningCount, 1);
+  assert.equal(groups[0].items[0].absoluteTime, '00:20:00');
+});
+
+test('getLogSummaryLine 默认给全量概览，筛选后只给命中数', () => {
+  const overview = { totalCount: 15, errorCount: 3, warningCount: 4 };
+
+  const idle = getLogSummaryLine({ overview, filteredCount: 15, hasFilters: false });
+  assert.equal(idle?.text, '3 错误 · 4 警告 · 共 15 条');
+  assert.equal(idle?.action?.kind, 'toggleError');
+
+  const filtered = getLogSummaryLine({ overview, filteredCount: 2, hasFilters: true });
+  assert.equal(filtered?.text, '已筛选 · 2 条');
+  assert.equal(filtered?.action?.label, '清除筛选');
+
+  // 筛选后一条都没命中：摘要行让位给空态，避免「0 条」与「未命中」重复
+  assert.equal(getLogSummaryLine({ overview, filteredCount: 0, hasFilters: true }), null);
+
+  // 没有日志时整行不出现，也不再显示「0 错误 · 0 警告」
+  assert.equal(
+    getLogSummaryLine({ overview: { totalCount: 0, errorCount: 0, warningCount: 0 }, filteredCount: 0, hasFilters: false }),
+    null
+  );
 });
 
 

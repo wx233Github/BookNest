@@ -9,7 +9,7 @@ import type { ConfigBackupScope } from '@/core/types/config-backup';
 import type { ConfigBackupImportSummary } from '@/lib/config-backup-entry-actions';
 import type { SyncProgress } from '@/core/types/sync';
 import type { OptionsFieldPath, OptionsFormFieldSchema } from '@/lib/app-config';
-import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, getPageSaveAction, resolveAiFieldDisabled, resolveCloudFieldDisabled, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
+import { getLastSavedSettingsBaseline, getLogDayGroups, getLogSummaryLine, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, getPageSaveAction, resolveAiFieldDisabled, resolveCloudFieldDisabled, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
 import { getSyncCenterDetailItems, getSyncCenterViewModel } from '@/lib/sync-center-view-model';
 import { LOG_RETENTION_DAYS, MAX_LOG_COUNT } from '@/lib/logs';
 import { BUILD_STAMP, getExtensionVersion } from '@/lib/build-stamp';
@@ -558,7 +558,12 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const filteredLogs = useMemo(() =>
     filterOptionsLogs({ logs: data.logs, level: logLevel, keyword: logKeyword }),
     [data.logs, logLevel, logKeyword]);
-  const logTimelineItems = useMemo(() => filteredLogs.map(getOptionsLogPresentation), [filteredLogs]);
+  const logTimelineItems = useMemo(
+    () => filteredLogs.map((log) => getOptionsLogPresentation(log, logKeyword)),
+    [filteredLogs, logKeyword]
+  );
+  // 日期只在组头出现一次，行内只留时分
+  const logDayGroups = useMemo(() => getLogDayGroups(logTimelineItems), [logTimelineItems]);
   const logOverview = useMemo(() => getOptionsLogsOverview(data.logs), [data.logs]);
   const logEmptyMessage = useMemo(() => getOptionsLogsEmptyMessage({ keyword: logKeyword, level: logLevel }), [logKeyword, logLevel]);
   const logFooterLabel = formatToastText(optionsLogsMeta.footerSummaryTemplate, {
@@ -572,13 +577,12 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const logLevelLabel = logLevel === 'all'
     ? null
     : logLevelOptions.find((option) => option.value === logLevel)?.label ?? null;
-  // 筛选生效时在列表上方显示一行摘要，避免「类型变了但列表没变」时无法判断筛选是否生效
-  const logFilterSummary = hasLogFilters
-    ? formatToastText(optionsLogsMeta.filterSummaryTemplate, {
-      filter: describeLogFilters({ levelLabel: logLevelLabel, keyword: logKeyword }),
-      count: logTimelineItems.length,
-    })
-    : '';
+  // 计数只出现一次：没筛选时是全量概览，筛选后是条件与命中数
+  const logSummary = getLogSummaryLine({
+    overview: logOverview,
+    filteredCount: logTimelineItems.length,
+    hasFilters: hasLogFilters,
+  });
   // 构建标记：界面上一眼确认当前页面运行的是哪一次构建
   const buildStampLabel = formatToastText(optionsLogsMeta.buildStampTemplate, {
     version: getExtensionVersion(),
@@ -1055,7 +1059,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     latestBackupFilename,
     loadCloudBackups,
     logEmptyMessage,
-    logFilterSummary,
+    logDayGroups,
+    logSummary,
     logFooterLabel,
     logFooterText,
     logKeyword,

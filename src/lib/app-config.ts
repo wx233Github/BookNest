@@ -771,8 +771,15 @@ export const optionsLogsMeta = {
   noResultsMessage: '未命中任何日志记录',
   noLogsMessage: '暂无运行日志',
   clearFilterLabel: '清除筛选',
-  /** 列表上方的筛选摘要行：当前条件与命中条数 */
-  filterSummaryTemplate: '已筛选：{filter} · {count} 条',
+  onlyErrorsLabel: '只看错误',
+  /** 列表上方：默认显示全量概览，筛选后显示条件与命中条数 */
+  totalCountTemplate: '共 {count} 条',
+  filteredSummaryTemplate: '已筛选 · {count} 条',
+  /** 按天分组的组头：「今天 · 12-04」「昨天 · 12-03」「12-02」，跨年写全年 */
+  dayGroupTodayTemplate: '今天 · {date}',
+  dayGroupYesterdayTemplate: '昨天 · {date}',
+  groupErrorCountTemplate: '{count} 错误',
+  groupWarningCountTemplate: '{count} 警告',
   /** 列表底部统计：保留期、上限与当前显示条数 */
   footerSummaryTemplate: '保留 {days} 天 · 上限 {count} 条 · 已显示 {shown} / {total} 条',
   /** 构建标记：用于确认页面运行的是哪一次构建 */

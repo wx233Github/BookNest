@@ -121,59 +121,194 @@ const getOptionsSaveFeedback = ({
   return variant === 'ai' ? optionsFeedbackText.saveState.aiReady : optionsFeedbackText.saveState.synced;
 };
 
+/** 命中关键词后切开的一段文字：hit 为真的片段在界面上高亮 */
+export type LogTextSegment = { text: string; hit: boolean };
+
 export type OptionsLogPresentation = {
   id: string;
   level: DashboardData['logs'][number]['level'];
   timestamp: string;
-  /** 单行标题：优先取消息里冒号前的短语，展开后可见完整消息 */
+  /** 列表里显示的那一行：首行全文，或关键词附近的一段窗口 */
   title: string;
+  /** 展开后显示的剩余内容：首行已在列表里显示过就不再重复 */
+  detail: string;
+  /** 按命中关键词切开的 title，界面按它渲染高亮 */
+  segments: LogTextSegment[];
   rawMessage: string;
-  /** 固定「时:分:秒」的时钟，与标题同排展示 */
+  /** 固定「时:分:秒」，日期由分组头给出 */
   absoluteTime: string;
-  badge: {
-    label: string;
-    variant: 'default' | 'warning' | 'destructive';
-    className?: string;
-  };
+  levelLabel: string;
+};
+
+/** 按天分组后的一组日志 */
+export type LogDayGroup = {
+  /** 本地日期 YYYY-MM-DD，用作 React key */
+  key: string;
+  /** 今天 · 12-04 / 昨天 · 12-03 / 12-02 / 2025-12-31 */
+  label: string;
+  errorCount: number;
+  warningCount: number;
+  items: OptionsLogPresentation[];
 };
 
 const truncateText = (value: string, limit: number) => (value.length > limit ? `${value.slice(0, limit - 1).trimEnd()}…` : value);
 
+/** 列表行的显示宽度上限（字符数），超出省略 */
+const LOG_TITLE_LIMIT = 60;
+/** 关键词只在首行之外命中时，显示命中位置前后这么多字符 */
+const LOG_SNIPPET_PAD = 18;
+
 /**
- * 从日志消息里提取单行标题：取首行；若首行形如「标题：细节」，只保留冒号前的短语，
- * 让列表里每一行都是一句可扫读的结论，完整内容由展开态给出。
+ * 取列表行显示的文字。
+ *
+ * 原文首行直接显示（不再按冒号截断——截断后「同步完成：新增 12」只剩「同步完成」，
+ * 搜索「新增」时命中词整条不可见）。关键词不在可见范围内时，改成命中处附近的窗口，
+ * 保证搜索出来的每一行都能看到自己为什么命中。
  */
-const getLogTitle = (message: string) => {
-  const firstLine = message
-    .split('\n')
-    .map((line) => line.trim())
-    .find(Boolean) ?? '';
-  const normalized = firstLine || message.replace(/\s+/g, ' ').trim();
-  const colonMatch = normalized.match(/^([^：:]{1,18})[：:]+\s*(.+)$/);
-  return truncateText(colonMatch ? colonMatch[1].trim() : normalized, 44);
+const getLogDisplayText = (message: string, keyword: string) => {
+  const firstLine = message.split('\n').map((line) => line.trim()).find(Boolean) ?? message.replace(/\s+/g, ' ').trim();
+  const kw = keyword.trim();
+  if (!kw) return truncateText(firstLine, LOG_TITLE_LIMIT);
+
+  const hitAt = firstLine.toLowerCase().indexOf(kw.toLowerCase());
+  if (hitAt >= 0 && hitAt < LOG_TITLE_LIMIT) return truncateText(firstLine, LOG_TITLE_LIMIT);
+
+  // 首行没命中：在整条消息里找，取命中处前后一段
+  const wholeHitAt = message.toLowerCase().indexOf(kw.toLowerCase());
+  if (wholeHitAt < 0) return truncateText(firstLine, LOG_TITLE_LIMIT);
+
+  const start = Math.max(0, wholeHitAt - LOG_SNIPPET_PAD);
+  const snippet = message.slice(start, start + LOG_TITLE_LIMIT).replace(/\s+/g, ' ').trim();
+  return `${start > 0 ? '…' : ''}${snippet}${start + LOG_TITLE_LIMIT < message.length ? '…' : ''}`;
 };
 
-export const getOptionsLogPresentation = (log: DashboardData['logs'][number]): OptionsLogPresentation => {
-  const title = getLogTitle(log.message);
-  const badge =
-    log.level === 'error'
-      ? { label: logLevelLabels.error, variant: 'destructive' as const, className: 'bg-destructive text-destructive-foreground' }
-      : log.level === 'warning'
-        ? { label: logLevelLabels.warning, variant: 'warning' as const }
-        : {
-            label: logLevelLabels.info,
-            variant: 'default' as const,
-            className: 'bg-muted text-foreground/70',
-          };
+/** 把文字按关键词切段，供界面渲染 <mark>；关键词为空时整段返回 */
+const splitByKeyword = (text: string, keyword: string): LogTextSegment[] => {
+  const kw = keyword.trim();
+  if (!kw) return [{ text, hit: false }];
 
+  const segments: LogTextSegment[] = [];
+  const lower = text.toLowerCase();
+  const needle = kw.toLowerCase();
+  let cursor = 0;
+  let at = lower.indexOf(needle);
+  while (at >= 0) {
+    if (at > cursor) segments.push({ text: text.slice(cursor, at), hit: false });
+    segments.push({ text: text.slice(at, at + kw.length), hit: true });
+    cursor = at + kw.length;
+    at = lower.indexOf(needle, cursor);
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), hit: false });
+  return segments;
+};
+
+/** 展开区的内容：列表里已显示的那一行不再重复 */
+const getLogDetail = (message: string, title: string) => {
+  const trimmedMessage = message.trimStart();
+  if (!trimmedMessage.startsWith(title)) return trimmedMessage;
+  return trimmedMessage.slice(title.length).trimStart();
+};
+
+export const getOptionsLogPresentation = (
+  log: DashboardData['logs'][number],
+  keyword = ''
+): OptionsLogPresentation => {
+  const title = getLogDisplayText(log.message, keyword);
   return {
     id: log.id,
     level: log.level,
     timestamp: log.at,
     title,
+    detail: getLogDetail(log.message, title),
+    segments: splitByKeyword(title, keyword),
     rawMessage: log.message,
     absoluteTime: formatClockSeconds(log.at),
-    badge,
+    levelLabel: logLevelLabels[log.level],
+  };
+};
+
+/** 本地日期键：用年月日直接拼，避免 toISOString 的时区偏移把夜里 00:20 的日志算到前一天 */
+const toDayKey = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'invalid';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const getLogDayLabel = (value: string, now: number) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '未知日期';
+  const nowDate = new Date(now);
+  const startOfDay = (input: Date) => new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime();
+  const dayDiff = Math.round((startOfDay(nowDate) - startOfDay(date)) / 86400000);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const dateLabel = `${month}-${day}`;
+
+  if (dayDiff === 0) return formatToastText(optionsLogsMeta.dayGroupTodayTemplate, { date: dateLabel });
+  if (dayDiff === 1) return formatToastText(optionsLogsMeta.dayGroupYesterdayTemplate, { date: dateLabel });
+  // 跨年的日期补全年，否则「12-31」看着像今年
+  if (date.getFullYear() !== nowDate.getFullYear()) return `${date.getFullYear()}-${dateLabel}`;
+  return dateLabel;
+};
+
+/**
+ * 按天把日志切成组：日期只在组头出现一次，行内只留时分。
+ * 列表本身按时间倒序，所以分组顺序跟着首次出现的顺序走。
+ */
+export const getLogDayGroups = (items: OptionsLogPresentation[], now: number = Date.now()): LogDayGroup[] => {
+  const groups: LogDayGroup[] = [];
+  const index = new Map<string, LogDayGroup>();
+
+  items.forEach((item) => {
+    const key = toDayKey(item.timestamp);
+    let group = index.get(key);
+    if (!group) {
+      group = { key, label: getLogDayLabel(item.timestamp, now), errorCount: 0, warningCount: 0, items: [] };
+      index.set(key, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+    if (item.level === 'error') group.errorCount += 1;
+    if (item.level === 'warning') group.warningCount += 1;
+  });
+
+  return groups;
+};
+
+/**
+ * 列表上方那一行的内容：没筛选时给全量概览，筛选后给条件与命中数。
+ * 计数只在这里出现一次，底部只留保留期与上限，不再出现第二套数字。
+ */
+export const getLogSummaryLine = ({
+  overview,
+  filteredCount,
+  hasFilters,
+}: {
+  overview: { totalCount: number; errorCount: number; warningCount: number };
+  filteredCount: number;
+  hasFilters: boolean;
+}): { text: string; action: { label: string; kind: 'toggleError' | 'resetFilters' } | null } | null => {
+  if (overview.totalCount === 0) return null;
+
+  if (hasFilters) {
+    // 一条都没命中时摘要行不出现：空态自己会说「未命中」，两处重复只是噪音
+    if (filteredCount === 0) return null;
+    return {
+      text: formatToastText(optionsLogsMeta.filteredSummaryTemplate, { count: filteredCount }),
+      action: { label: optionsLogsMeta.clearFilterLabel, kind: 'resetFilters' },
+    };
+  }
+
+  const parts = [
+    formatToastText(optionsLogsMeta.groupErrorCountTemplate, { count: overview.errorCount }),
+    formatToastText(optionsLogsMeta.groupWarningCountTemplate, { count: overview.warningCount }),
+    formatToastText(optionsLogsMeta.totalCountTemplate, { count: overview.totalCount }),
+  ];
+
+  return {
+    text: parts.join(' · '),
+    // 一条错误都没有时，「只看错误」点了也是空列表，没意义
+    action: overview.errorCount > 0 ? { label: optionsLogsMeta.onlyErrorsLabel, kind: 'toggleError' } : null,
   };
 };
 
@@ -212,18 +347,6 @@ export const getOptionsLogsEmptyMessage = ({
   keyword: string;
   level: 'all' | 'info' | 'warning' | 'error';
 }) => (keyword.trim() || level !== 'all' ? optionsLogsMeta.noResultsMessage : optionsLogsMeta.noLogsMessage);
-
-/**
- * 把当前日志筛选条件描述成一句可读文本，供列表上方的筛选摘要行使用。
- * 级别与关键词都为空时返回空串（此时不应显示摘要行）。
- */
-export const describeLogFilters = ({ levelLabel, keyword }: { levelLabel: string | null; keyword: string }) => {
-  const trimmed = keyword.trim();
-  const parts: string[] = [];
-  if (levelLabel) parts.push(levelLabel);
-  if (trimmed) parts.push(`关键词「${trimmed}」`);
-  return parts.join(' + ');
-};
 
 export const getPopupStatus = (status: DashboardData['compare']['status']) => {
   const meta = syncStatusMeta[status];
