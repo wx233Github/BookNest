@@ -6,7 +6,7 @@
 :root{--primary:224 76% 56%;--muted:210 40% 96.1%;--mfg:215.4 16.3% 46.9%;--border:214.3 32% 91%;--bg:210 40% 97%;--danger:0 72% 51%;--fg:222 47% 11%}
 *{box-sizing:border-box}
 body{margin:0;background:#e4eaf2;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 16px 46px}
-.lead,.sec,.tbl{max-width:1060px;margin:0 auto}
+.lead,.sec,.tbl{max-width:1120px;margin:0 auto}
 .lead h1{font-size:18px;font-weight:800;margin:0 0 8px}
 .lead p{margin:0 0 7px;font-size:12.5px;line-height:1.75;color:#475569}
 .lead b{color:hsl(var(--fg))}
@@ -17,7 +17,7 @@ body{margin:0;background:#e4eaf2;font-family:-apple-system,"PingFang SC","Micros
 .sech .who{font-size:11.5px;color:#94a3b8;font-weight:700}
 .secp{font-size:12px;color:#475569;line-height:1.7;margin:7px 0 0}
 .frames{display:flex;gap:22px;align-items:flex-start;margin-top:14px;flex-wrap:wrap}
-.phone{width:370px;flex:none;background:hsl(var(--bg));border-radius:18px;border:1px solid #d0dae6;box-shadow:0 2px 10px rgba(30,40,80,.07);overflow:hidden}
+.phone{width:360px;flex:none;background:hsl(var(--bg));border-radius:18px;border:1px solid #d0dae6;box-shadow:0 2px 10px rgba(30,40,80,.07);overflow:hidden}
 .pillbar{display:flex;gap:6px;padding:9px 10px;background:#fff;border-bottom:1px solid hsl(var(--border));overflow:hidden}
 .pill{flex:none;height:29px;display:inline-flex;align-items:center;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:hsl(var(--mfg));white-space:nowrap}
 .pill.on{background:#fff;border:1px solid hsl(var(--border));color:hsl(var(--fg))}
@@ -75,30 +75,30 @@ body{margin:0;background:#e4eaf2;font-family:-apple-system,"PingFang SC","Micros
 .actionbar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;background:#fff;border-top:1px solid hsl(var(--border));padding:9px 10px;margin:10px -9px -12px;box-shadow:0 -4px 14px rgba(30,40,80,.07)}
 .actionbar .txt{font-size:11px;color:hsl(var(--mfg));flex:1;min-width:0;line-height:1.4}
 /* 桌面 */
-.deskfit{zoom:.78;width:640px;flex:none;margin-top:4px;overflow:hidden}
-.desk{width:820px;background:#f7f9fc;border:1px solid #cfd9e6;border-radius:13px;overflow:hidden;box-shadow:0 2px 12px rgba(30,40,80,.08)}
+.deskfit{width:600px;max-width:100%;flex:none;margin-top:4px;overflow:hidden}
+.desk{width:100%;background:#f7f9fc;border:1px solid #cfd9e6;border-radius:13px;overflow:hidden;box-shadow:0 2px 12px rgba(30,40,80,.08)}
 .dbar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#eef2f8;border-bottom:1px solid #d8e1ec;font-size:10px;color:#8a97a8}
 .dot{width:8px;height:8px;border-radius:50%;background:#c9d4e2}
 .dbody{display:flex;min-height:300px}
-.dside{width:150px;background:#fff;border-right:1px solid #e3e9f1;padding:12px 10px;flex:none}
-.brand{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;margin-bottom:11px}
+.dside{width:118px;background:#fff;border-right:1px solid #e3e9f1;padding:12px 10px;flex:none}
+.brand{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;margin-bottom:11px}
 .logo{width:19px;height:19px;border-radius:6px;background:hsl(var(--primary));color:#fff;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800}
-.nav{font-size:10.5px;color:#566274;padding:6px 8px;border-radius:6px;margin-bottom:2px}
+.nav{font-size:9.5px;color:#566274;padding:6px 8px;border-radius:6px;margin-bottom:2px}
 .nav.on{background:#fff;border:1px solid hsl(var(--border));font-weight:800;color:hsl(var(--fg))}
-.dmain{flex:1;padding:13px 15px;min-width:0}
-.dhead{font-size:13.5px;font-weight:800;margin:0}
+.dmain{flex:1;padding:11px 12px;min-width:0}
+.dhead{font-size:12.5px;font-weight:800;margin:0}
 .dsub{font-size:10px;color:#8a97a8;margin:3px 0 11px}
 .dcols{display:flex;gap:10px;align-items:flex-start}
-.dcard{background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 2px rgba(30,40,80,.06);flex:1;min-width:0}
+.dcard{background:#fff;border-radius:9px;padding:10px;box-shadow:0 1px 2px rgba(30,40,80,.06);flex:1;min-width:0}
 .dcard.narrow{flex:0 0 250px}
-.dslabel{font-size:9px;font-weight:800;letter-spacing:.07em;color:hsl(var(--mfg));margin:0 0 8px}
-.mini{display:inline-flex;align-items:center;gap:4px;height:25px;padding:0 8px;border-radius:6px;font-size:10px;font-weight:700;background:hsl(var(--muted));color:#48525f;white-space:nowrap}
+.dslabel{font-size:8.5px;font-weight:800;letter-spacing:.07em;color:hsl(var(--mfg));margin:0 0 8px}
+.mini{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:9.5px;font-weight:700;background:hsl(var(--muted));color:#48525f;white-space:nowrap}
 .mini.primary{background:hsl(var(--primary));color:#fff}
 .mini.d{background:hsl(var(--danger)/.12);color:hsl(var(--danger))}
 .mini.line{background:#fff;border:1px solid hsl(var(--border))}
 table{width:100%;border-collapse:collapse;margin-top:6px}
-th{font-size:9.5px;font-weight:800;color:hsl(var(--mfg));text-align:left;padding:5px 7px;border-bottom:1px solid hsl(var(--border))}
-td{font-size:10.5px;padding:7px;border-bottom:1px solid hsl(var(--border)/.6)}
+th{font-size:8.5px;font-weight:800;color:hsl(var(--mfg));text-align:left;padding:5px 7px;border-bottom:1px solid hsl(var(--border))}
+td{font-size:9.5px;padding:5px 6px;border-bottom:1px solid hsl(var(--border)/.6)}
 td.r,th.r{text-align:right}
 .ul{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0 0;padding:0;list-style:none}
 .ul li{font-size:11.5px;line-height:1.7;color:#475569;flex:1 1 210px;min-width:190px}
@@ -108,15 +108,16 @@ td.r,th.r{text-align:right}
 .tbl table{font-size:11.5px}
 .tbl th,.tbl td{padding:8px 9px;font-size:11.5px;vertical-align:top}
 .tbl td:first-child{font-weight:800;white-space:nowrap}
-.note{max-width:1060px;margin:14px auto 0;font-size:11.5px;color:#94a3b8;line-height:1.7}
-@media (max-width:1060px){
+.note{max-width:1120px;margin:14px auto 0;font-size:11.5px;color:#94a3b8;line-height:1.7}
+@media (max-width:1020px){
   .frames{flex-direction:column;align-items:center}
   .phone{width:min(370px,100%)}
-  .deskfit{zoom:.58}
+  .deskfit{width:100%}
 }
 @media (max-width:660px){
   body{padding:16px 10px 36px}
-  .deskfit{zoom:.42}
+  .deskfit{width:100%;overflow-x:auto}
+  .desk{min-width:600px}
   .sec{padding:13px}
 }
 </style></head>
