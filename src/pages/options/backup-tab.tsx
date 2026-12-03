@@ -150,7 +150,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
             <Button
               ref={importButtonRef}
               variant="outline"
-              className="h-9 w-full bg-card sm:w-auto sm:px-4"
+              className="h-9 w-full sm:w-auto sm:px-4"
               onClick={() => importInputRef.current?.click()}
               disabled={configBackupBusy !== null}
             >
@@ -181,7 +181,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
                 variant="outline"
                 size="sm"
                 className={cn(
-                  'h-8 bg-card px-2.5 text-xs',
+                  'h-8 px-2.5 text-xs',
                   backupRefreshPhase === 'success' && 'border-success/40 text-success hover:bg-success/10 hover:text-success',
                   backupRefreshPhase === 'error' && 'border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
                 )}
