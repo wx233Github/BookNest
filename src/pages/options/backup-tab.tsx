@@ -6,30 +6,15 @@ import { CONFIG_BACKUP_SCOPES } from '@/lib/config-backup';
 import { ConfirmPopover } from '@/components/ui/confirm-popover';
 import { useToast } from '@/components/ui/toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { cn, formatClock } from '@/lib/utils';
-import { formatToastText } from '@/lib/toast-queue';
+import { cn, formatDayStamp } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
-import { SectionTable } from '@/components/section-table';
+import { SettingsSection } from '@/components/settings-section';
 import { OptionsActionButtons } from '@/components/options-form-renderer';
 import { BackupActionButtons } from '@/components/backup-action-buttons';
-import { TableCell, TableRow } from '@/components/ui/table';
+import { getBackupRows } from '@/lib/view-models';
 
 import type { OptionsPageState } from './use-options-page-state';
-
-/** 备份条目副标题：书签数 · 文件夹数 · 总数（旧备份没有 folderCount 时只显示书签数） */
-const formatBackupCounts = (file: { bookmarkCount?: number; folderCount?: number }): string | null => {
-  if (typeof file.bookmarkCount !== 'number') return null;
-  if (typeof file.folderCount !== 'number') {
-    return formatToastText(optionsBackupMeta.bookmarkCountTemplate, { count: file.bookmarkCount });
-  }
-  const bookmarkOnly = Math.max(0, file.bookmarkCount - file.folderCount);
-  return [
-    formatToastText(optionsBackupMeta.bookmarkCountTemplate, { count: bookmarkOnly }),
-    formatToastText(optionsBackupMeta.folderCountTemplate, { count: file.folderCount }),
-    formatToastText(optionsBackupMeta.totalCountTemplate, { count: file.bookmarkCount }),
-  ].join(' · ');
-};
 
 
 
@@ -59,51 +44,72 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
     configBackupScope,
     configBackupBusy,
     setConfigBackupScope,
-    handleExportConfigBackup,
-    handleImportConfigBackupFile,
-    handleInspectConfigBackupFile,
     draft,
     handleCreateBackup,
     handleDeleteClick,
     clearBookmarksBusy,
     clearBookmarksConfirm,
     handleClearLocalBookmarks,
+    handleExportConfigBackup,
+    handleImportConfigBackupFile,
+    handleInspectConfigBackupFile,
     handleRestoreClick,
     handleToggleBackupPermanent,
     isCloudReady,
-    latestBackupFilename,
     loadCloudBackups,
+    latestBackupFilename,
     loading,
     onDraftChange,
-    removingBackupFilename,
     requestTabChange,
+    removingBackupFilename,
     restoredBackupFilename,
   } = page;
 
+  // 展示层只算一次：时间戳、相对时间、条目数、体积都来自同一份列表
+  const backupRows = cloudBackups ? getBackupRows(cloudBackups, { restoredFilename: restoredBackupFilename }) : [];
+  const retention = draft.webdav.snapshotRetention ?? 10;
+  const policyText = optionsBackupMeta.policyTemplate
+    .replace('{count}', String(retention))
+    .replace('{time}', backupLastUpdatedAt ? formatDayStamp(backupLastUpdatedAt) : optionsBackupMeta.policyTimePlaceholder);
+
+  const exportConfigBackup = () => {
+    void handleExportConfigBackup().then((file) => {
+      if (!file) return;
+      const blob = new Blob([file], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${optionsConfigBackupMeta.exportFileNamePrefix}-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+  };
+
   return (
     <>
-<SectionCard>
-        <div className="mb-4">
-          <div className="text-base font-semibold text-foreground">{optionsConfigBackupMeta.sectionTitle}</div>
-          <div className="mt-1 text-xs leading-5 text-muted-foreground">{optionsConfigBackupMeta.sectionHint}</div>
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">{optionsConfigBackupMeta.scopeFieldLabel}</span>
-            <Select value={configBackupScope} onValueChange={(value) => setConfigBackupScope(value as typeof configBackupScope)}>
-              <SelectTrigger className="h-8 w-[150px] text-xs" aria-label={optionsConfigBackupMeta.scopeFieldLabel}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CONFIG_BACKUP_SCOPES.map((option) => (
-                  <SelectItem key={option.id} value={option.id} className="text-xs">
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
+      <SectionCard>
+        <SettingsSection label={optionsConfigBackupMeta.sectionTitle}>
+          <p className="text-xs leading-5 text-muted-foreground">{optionsConfigBackupMeta.sectionHint}</p>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">{optionsConfigBackupMeta.scopeFieldLabel}</span>
+              <Select value={configBackupScope} onValueChange={(value) => setConfigBackupScope(value as typeof configBackupScope)}>
+                <SelectTrigger className="h-9 w-[150px] text-sm" aria-label={optionsConfigBackupMeta.scopeFieldLabel}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CONFIG_BACKUP_SCOPES.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+          {/* 三个动作三等分：备份这件事就三件事，谁也不该藏进菜单；桌面收窄右对齐 */}
+          <div className="grid grid-cols-3 gap-1.5 sm:ml-auto sm:flex sm:items-center sm:gap-2">
             <input
               ref={importInputRef}
               type="file"
@@ -138,11 +144,13 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
                 })();
               }}
             />
+            <Button className="h-9 w-full sm:w-auto sm:px-4" disabled={configBackupBusy !== null} onClick={exportConfigBackup}>
+              {optionsConfigBackupMeta.exportButtonLabel}
+            </Button>
             <Button
               ref={importButtonRef}
               variant="outline"
-              size="sm"
-              className="h-8 px-3 text-xs"
+              className="h-9 w-full sm:w-auto sm:px-4"
               onClick={() => importInputRef.current?.click()}
               disabled={configBackupBusy !== null}
             >
@@ -150,29 +158,9 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
               {optionsConfigBackupMeta.importButtonLabel}
             </Button>
             <Button
-              size="sm"
-              className="h-8 px-3 text-xs"
-              disabled={configBackupBusy !== null}
-              onClick={() => {
-                void handleExportConfigBackup().then((file) => {
-                  if (!file) return;
-                  const blob = new Blob([file], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const link = document.createElement('a');
-                  link.href = url;
-                  link.download = `${optionsConfigBackupMeta.exportFileNamePrefix}-${new Date().toISOString().slice(0, 10)}.json`;
-                  link.click();
-                  URL.revokeObjectURL(url);
-                });
-              }}
-            >
-              {optionsConfigBackupMeta.exportButtonLabel}
-            </Button>
-            <Button
               ref={clearBookmarksButtonRef}
               variant="outline"
-              size="sm"
-              className="h-8 px-3 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="h-9 w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto sm:px-4"
               disabled={clearBookmarksBusy}
               onClick={() => clearBookmarksConfirm.open(clearBookmarksButtonRef.current as HTMLButtonElement)}
             >
@@ -180,192 +168,147 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
               {optionsConfigBackupMeta.clearBookmarksButtonLabel}
             </Button>
           </div>
-        </div>
+          </div>
+        </SettingsSection>
       </SectionCard>
+
       <SectionCard className="mt-4">
-  <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-    <div className="min-w-0">
-      <div className="text-base font-semibold text-foreground">{backupSection.title}</div>
-      <div className="mt-1 text-xs text-muted-foreground">
-        {optionsBackupMeta.lastUpdatedPrefix}{' '}
-        {backupLastUpdatedAt ? formatClock(backupLastUpdatedAt) : optionsBackupMeta.lastUpdatedPlaceholder}
-      </div>
-    </div>
-    <div className="flex shrink-0 items-center gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn(
-          'h-8 px-2.5 text-xs',
-          backupRefreshPhase === 'success' && 'border-success/40 text-success hover:bg-success/10 hover:text-success',
-          backupRefreshPhase === 'error' && 'border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
-        )}
-        onClick={() => loadCloudBackups({ feedback: true })}
-        disabled={backupRefreshPhase === 'loading' || !isCloudReady}
-        title={!isCloudReady ? '请先完成 WebDAV 配置后再刷新备份列表' : undefined}
-      >
-        {backupRefreshPhase === 'loading' ? (
-          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-        ) : backupRefreshPhase === 'success' ? (
-          <Check className="mr-1 h-3.5 w-3.5" />
-        ) : backupRefreshPhase === 'error' ? (
-          <AlertCircle className="mr-1 h-3.5 w-3.5" />
-        ) : (
-          <RefreshCw className="mr-1 h-3.5 w-3.5" />
-        )}
-        {backupRefreshPhase === 'success'
-          ? optionsBackupMeta.refreshSuccessLabel
-          : backupRefreshPhase === 'error'
-            ? optionsBackupMeta.retryLabel
-            : optionsBackupMeta.refreshButtonLabel}
-      </Button>
-      <OptionsActionButtons
-        actions={backupSection.headerActions.map((action) => ({
-          ...action,
-          className: 'h-8 px-2.5 text-xs',
-          onClick: handleCreateBackup,
-          loading: loading === 'createBackup',
-          disabled: !areCloudActionsAvailable,
-          title: !areCloudActionsAvailable ? cloudActionsDisabledTitle : undefined,
-        }))}
-      />
-    </div>
-  </div>
-  <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4">
-    <div className="min-w-0 space-y-1">
-      <div className="text-sm font-semibold text-foreground">{optionsBackupMeta.backupOnSyncLabel}</div>
-      <div className="text-xs text-muted-foreground">
-        {draft.webdav.enabled ? optionsBackupMeta.backupOnSyncDescription : optionsBackupMeta.backupOnSyncDisabledDescription}
-      </div>
-      {!draft.webdav.enabled ? (
-        <button
-          type="button"
-          className="text-xs font-semibold text-primary underline underline-offset-2 hover:text-primary/80"
-          onClick={() => requestTabChange('cloud')}
+        <SettingsSection
+          label={optionsBackupMeta.snapshotSectionTitle}
+          aside={
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn(
+                  'h-8 px-2.5 text-xs',
+                  backupRefreshPhase === 'success' && 'border-success/40 text-success hover:bg-success/10 hover:text-success',
+                  backupRefreshPhase === 'error' && 'border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
+                )}
+                onClick={() => loadCloudBackups({ feedback: true })}
+                disabled={backupRefreshPhase === 'loading' || !isCloudReady}
+                title={!isCloudReady ? '请先完成 WebDAV 配置后再刷新备份列表' : undefined}
+              >
+                {backupRefreshPhase === 'loading' ? (
+                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                ) : backupRefreshPhase === 'success' ? (
+                  <Check className="mr-1 h-3.5 w-3.5" />
+                ) : backupRefreshPhase === 'error' ? (
+                  <AlertCircle className="mr-1 h-3.5 w-3.5" />
+                ) : (
+                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                )}
+                {backupRefreshPhase === 'success'
+                  ? optionsBackupMeta.refreshSuccessLabel
+                  : backupRefreshPhase === 'error'
+                    ? optionsBackupMeta.retryLabel
+                    : optionsBackupMeta.refreshButtonLabel}
+              </Button>
+              <OptionsActionButtons
+                actions={backupSection.headerActions.map((action) => ({
+                  ...action,
+                  className: 'h-8 px-2.5 text-xs',
+                  onClick: handleCreateBackup,
+                  loading: loading === 'createBackup',
+                  disabled: !areCloudActionsAvailable,
+                  title: !areCloudActionsAvailable ? cloudActionsDisabledTitle : undefined,
+                }))}
+              />
+            </div>
+          }
         >
-          {optionsBackupMeta.openCloudSettingsLabel}
-        </button>
-      ) : null}
-    </div>
-    <Switch
-      className="mt-0.5 shrink-0"
-      checked={draft.general.backupOnSync}
-      onCheckedChange={(checked) => onDraftChange({ ...draft, general: { ...draft.general, backupOnSync: checked } })}
-      disabled={!draft.webdav.enabled}
-    />
-  </div>
-  {backupFeedback ? (
-    <div className={cn('mt-2 text-xs font-medium', backupFeedback.tone === 'success' ? 'text-success' : 'text-destructive')}>
-      {backupFeedback.message}
-    </div>
-  ) : null}
-  {!isCloudReady ? (
-    <div className="mt-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-      请先完成 WebDAV 配置，再创建、恢复或删除备份。
-    </div>
-  ) : (
-    <div className="mt-4">
-      {backupLoadError ? (
-        <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.06] px-2.5 py-2 text-xs text-destructive">
-          <span className="min-w-0 flex-1 leading-5">{backupLoadError}</span>
-          <button
-            type="button"
-            className="shrink-0 font-semibold underline underline-offset-2 hover:text-destructive/80"
-            onClick={() => loadCloudBackups({ feedback: true })}
-          >
-            {optionsBackupMeta.retryLabel}
-          </button>
-        </div>
-      ) : null}
-      {cloudBackups === null ? (
-        <div className="py-4 text-center text-xs text-muted-foreground">
-          {cloudBackupsLoading ? optionsBackupMeta.loadingHint : optionsBackupMeta.idleHint}
-        </div>
-      ) : cloudBackups.length === 0 ? (
-        <div className="py-4 text-center text-xs text-muted-foreground">{optionsBackupMeta.emptyHint}</div>
-      ) : (
-        <>
-          <div className="hidden sm:block">
-            <SectionTable
-              className="w-full"
-              headers={[
-                optionsBackupMeta.tableHeaders[0],
-                optionsBackupMeta.tableHeaders[1],
-                optionsBackupMeta.tableHeaders[2],
-                <span key="actions" className="block text-right">{optionsBackupMeta.tableHeaders[3]}</span>,
-              ]}
-            >
-              {cloudBackups.map((file) => (
-                <TableRow
-                  key={file.filename}
+          {/* 同步时备份：一行说清，不再单独占一个边框盒 */}
+          <div className="flex items-start gap-3 border-b border-border pb-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-foreground">{optionsBackupMeta.backupOnSyncLabel}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {draft.webdav.enabled ? optionsBackupMeta.backupOnSyncDescription : optionsBackupMeta.backupOnSyncDisabledDescription}
+                {!draft.webdav.enabled ? (
+                  <button
+                    type="button"
+                    className="ml-1 font-semibold text-primary underline underline-offset-2 hover:text-primary/80"
+                    onClick={() => requestTabChange('cloud')}
+                  >
+                    {optionsBackupMeta.openCloudSettingsLabel}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <Switch
+              className="mt-0.5 shrink-0"
+              checked={draft.general.backupOnSync}
+              onCheckedChange={(checked) => onDraftChange({ ...draft, general: { ...draft.general, backupOnSync: checked } })}
+              disabled={!draft.webdav.enabled}
+            />
+          </div>
+
+          <p className="text-xs text-muted-foreground">{policyText}</p>
+
+          {backupFeedback ? (
+            <div className={cn('text-xs font-medium', backupFeedback.tone === 'success' ? 'text-success' : 'text-destructive')}>
+              {backupFeedback.message}
+            </div>
+          ) : null}
+
+          {!isCloudReady ? (
+            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              请先完成 WebDAV 配置，再创建、恢复或删除备份。
+            </div>
+          ) : backupLoadError ? (
+            // 重试入口就是上面的刷新按钮，这里不再重复一个链接
+            <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-2.5 py-2 text-xs leading-5 text-destructive">
+              {backupLoadError}
+            </div>
+          ) : cloudBackups === null ? (
+            <div className="py-4 text-center text-xs text-muted-foreground">
+              {cloudBackupsLoading ? optionsBackupMeta.loadingHint : optionsBackupMeta.idleHint}
+            </div>
+          ) : backupRows.length === 0 ? (
+            <div className="py-4 text-center text-xs text-muted-foreground">{optionsBackupMeta.emptyHint}</div>
+          ) : (
+            // 每条快照一张卡，宽屏两列：时间是主信息，动作三等分撑满卡片
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {backupRows.map((row) => (
+                <div
+                  key={row.filename}
+                  title={row.filename}
                   className={cn(
-                    file.filename === latestBackupFilename && 'animate-[backup-created_1800ms_ease-out]',
-                    file.filename === removingBackupFilename && 'animate-[backup-removed_180ms_ease-in_forwards]',
+                    'rounded-xl border p-3',
+                    row.isLatest && !row.permanent ? 'border-primary/35 bg-primary/[0.04]' : 'border-border',
+                    row.filename === latestBackupFilename && 'animate-[backup-created_1800ms_ease-out]',
+                    row.filename === removingBackupFilename && 'animate-[backup-removed_180ms_ease-in_forwards]'
                   )}
                 >
-                  <TableCell className="max-w-[160px] truncate text-xs">{file.filename}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {file.createdAt ? formatClock(file.createdAt) : '-'}
-                    {formatBackupCounts(file) ? ` · ${formatBackupCounts(file)}` : ''}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{file.size ? `${Math.round(file.size / 1024)} KB` : '-'}</TableCell>
-                  <TableCell className="text-right">
-                    <BackupActionButtons
-                      permanent={Boolean(file.permanent)}
-                      restored={file.filename === restoredBackupFilename}
-                      disabled={!areCloudActionsAvailable}
-                      disabledHint={cloudActionsDisabledTitle}
-                      onRestore={(anchor) => handleRestoreClick(file.filename, anchor)}
-                      onTogglePermanent={() => handleToggleBackupPermanent(file.filename, !file.permanent)}
-                      onDelete={(anchor) => handleDeleteClick(file.filename, anchor)}
-                    />
-                  </TableCell>
-                </TableRow>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-semibold text-foreground">{row.stamp}</span>
+                    {row.permanent ? (
+                      <span className="shrink-0 rounded-full bg-[hsl(38_92%_50%/0.16)] px-2 py-0.5 text-[10.5px] font-bold text-[hsl(38_92%_30%)]">
+                        {optionsBackupMeta.permanentTagLabel}
+                      </span>
+                    ) : row.isLatest ? (
+                      <span className="shrink-0 text-[10.5px] font-bold text-primary">{optionsBackupMeta.latestTagLabel}</span>
+                    ) : null}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {[row.relative, row.itemCountLabel, row.sizeLabel].filter(Boolean).join(' · ')}
+                  </div>
+                  <BackupActionButtons
+                    layout="thirds"
+                    className="mt-2"
+                    permanent={row.permanent}
+                    restored={row.restored}
+                    disabled={!areCloudActionsAvailable}
+                    disabledHint={cloudActionsDisabledTitle}
+                    onRestore={(anchor) => handleRestoreClick(row.filename, anchor)}
+                    onTogglePermanent={() => handleToggleBackupPermanent(row.filename, !row.permanent)}
+                    onDelete={(anchor) => handleDeleteClick(row.filename, anchor)}
+                  />
+                </div>
               ))}
-            </SectionTable>
-          </div>
-          <div className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-card shadow-sm sm:hidden">
-            {cloudBackups.map((file) => (
-              <div
-                key={file.filename}
-                className={cn(
-                  'px-3.5 py-3',
-                  file.filename === latestBackupFilename && 'animate-[backup-created_1800ms_ease-out]',
-                  file.filename === removingBackupFilename && 'animate-[backup-removed_180ms_ease-in_forwards]',
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 break-all text-[14.5px] font-extrabold leading-[1.35] text-foreground">{file.filename}</div>
-                  {file.permanent ? (
-                    <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-[9px] py-[3px] text-[10.5px] font-bold text-primary">
-                      {optionsBackupMeta.permanentTagLabel}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-[5px] flex items-baseline gap-2 text-[12.5px] leading-5 tabular-nums text-muted-foreground">
-                  <span className="min-w-0 flex-1">
-                    {[file.createdAt ? formatClock(file.createdAt) : '-', formatBackupCounts(file)].filter(Boolean).join(' · ')}
-                  </span>
-                  {file.size ? <span className="shrink-0">{`${Math.round(file.size / 1024)}\u00a0KB`}</span> : null}
-                </div>
-                <BackupActionButtons
-                  permanent={Boolean(file.permanent)}
-                  restored={file.filename === restoredBackupFilename}
-                  disabled={!areCloudActionsAvailable}
-                  disabledHint={cloudActionsDisabledTitle}
-                  onRestore={(anchor) => handleRestoreClick(file.filename, anchor)}
-                  onTogglePermanent={() => handleToggleBackupPermanent(file.filename, !file.permanent)}
-                  onDelete={(anchor) => handleDeleteClick(file.filename, anchor)}
-                  className="mt-[11px]"
-                />
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  )}
-</SectionCard>
+            </div>
+          )}
+        </SettingsSection>
+      </SectionCard>
       <ConfirmPopover
         open={pendingImport !== null}
         onOpenChange={(nextOpen) => {

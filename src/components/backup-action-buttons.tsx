@@ -13,6 +13,8 @@ const ACTION_BUTTON_ACTIVE = 'bg-primary/10 font-bold text-primary hover:bg-prim
 const ACTION_BUTTON_DANGER = 'bg-destructive/[0.12] text-destructive hover:bg-destructive/[0.18] hover:text-destructive';
 
 type BackupActionButtonsProps = {
+  /** inline：三按钮靠右横排；thirds：三等分撑满（快照卡） */
+  layout?: 'inline' | 'thirds';
   /** 是否为永久保留状态 */
   permanent: boolean;
   /** 是否刚完成恢复（图标切换为对勾） */
@@ -32,6 +34,7 @@ type BackupActionButtonsProps = {
  * 手机端卡片与桌面表格共用同一实现，保证两种布局的操作与观感一致。
  */
 export function BackupActionButtons({
+  layout = 'inline',
   permanent,
   restored,
   disabled,
@@ -42,7 +45,14 @@ export function BackupActionButtons({
   className,
 }: BackupActionButtonsProps) {
   return (
-    <div className={cn('flex flex-wrap items-center justify-end gap-2', className)}>
+    <div
+      className={cn(
+        layout === 'thirds'
+          ? 'grid grid-cols-3 gap-1.5'
+          : 'flex flex-wrap items-center justify-end gap-2',
+        className
+      )}
+    >
       <Button
         variant="ghost"
         className={cn(ACTION_BUTTON_BASE, ACTION_BUTTON_NEUTRAL)}
@@ -62,7 +72,7 @@ export function BackupActionButtons({
         title={permanent ? optionsBackupMeta.permanentReleaseLabel : optionsBackupMeta.permanentActionLabel}
       >
         <Pin className={cn('h-3.5 w-3.5', permanent && 'fill-current')} />
-        {optionsBackupMeta.permanentActionLabel}
+        {permanent ? optionsBackupMeta.permanentReleaseLabel : optionsBackupMeta.permanentActionLabel}
       </Button>
       <Button
         variant="ghost"

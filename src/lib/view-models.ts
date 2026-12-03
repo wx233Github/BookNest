@@ -7,6 +7,7 @@ import {
   optionsFeedbackText,
   optionsAiFormSchema,
   optionsCloudFormSchema,
+  optionsBackupMeta,
   optionsLogsMeta,
   popupActivityBadges,
   popupQuickActions,
@@ -20,7 +21,7 @@ import {
 } from '@/lib/app-config';
 import { getActiveAiProvider, switchAiProvider, updateAiProfile } from '@/lib/ai-settings';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
-import { formatClock, formatClockSeconds, formatRelative } from '@/lib/utils';
+import { formatClock, formatClockSeconds, formatDayStamp, formatRelative } from '@/lib/utils';
 import { formatToastText } from '@/lib/toast-queue';
 import { defaultSettings } from '@/lib/dashboard-defaults';
 
@@ -741,6 +742,55 @@ export const resolveAiFieldDisabled = ({
   }
 
   return !enabled || !providerSupported;
+};
+
+/** 备份条目在界面上的样子：时间戳、相对时间、条目数与体积各算一次 */
+export type BackupRowView = {
+  filename: string;
+  /** 今天 14:22 / 昨天 09:30 / 12-03 14:22 */
+  stamp: string;
+  /** 2 小时前 */
+  relative: string;
+  /** 842 项；旧备份没有条目数时为占位符 */
+  itemCountLabel: string;
+  /** 148 KB */
+  sizeLabel: string;
+  permanent: boolean;
+  restored: boolean;
+  isLatest: boolean;
+};
+
+/**
+ * 云端备份列表的展示模型。
+ * 列表本身已按时间倒序，所以第一条就是最新的一份；
+ * 体积按 KB 取整（备份都在百 KB 量级，MB 级信息量不大）。
+ */
+export const getBackupRows = (
+  files: ReadonlyArray<{
+    filename: string;
+    createdAt?: string;
+    size?: number;
+    permanent?: boolean;
+    bookmarkCount?: number;
+  }>,
+  options: { restoredFilename?: string | null; now?: number } = {}
+): BackupRowView[] => {
+  const now = options.now ?? Date.now();
+
+  return files.map((file, index) => ({
+    filename: file.filename,
+    stamp: formatDayStamp(file.createdAt ?? null, now),
+    relative: file.createdAt ? formatRelative(file.createdAt) : '',
+    itemCountLabel: typeof file.bookmarkCount === 'number'
+      ? formatToastText(optionsBackupMeta.itemCountTemplate, { count: file.bookmarkCount })
+      : optionsBackupMeta.itemCountPlaceholder,
+    sizeLabel: typeof file.size === 'number'
+      ? formatToastText(optionsBackupMeta.sizeTemplate, { size: Math.round(file.size / 1024) })
+      : '',
+    permanent: file.permanent === true,
+    restored: file.filename === options.restoredFilename,
+    isLatest: index === 0,
+  }));
 };
 
 export const getOptionsSectionActions = (tab: keyof typeof optionsSectionSchemas, handlers: Record<string, () => void>) => {
