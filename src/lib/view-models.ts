@@ -761,6 +761,15 @@ export type BackupRowView = {
 };
 
 /**
+ * 云端快照的策略行：保留条数 + 上次同步时刻。
+ * 没同步过时整句换掉，避免出现「上次同步 尚未同步」这种拼接。
+ */
+export const getBackupPolicyText = (retention: number, lastSyncedAt: string | null | undefined): string =>
+  lastSyncedAt
+    ? formatToastText(optionsBackupMeta.policyTemplate, { count: retention, time: formatClock(lastSyncedAt) })
+    : formatToastText(optionsBackupMeta.policyNeverSyncedTemplate, { count: retention });
+
+/**
  * 云端备份列表的展示模型。
  * 列表本身已按时间倒序，所以第一条就是最新的一份；
  * 体积按 KB 取整（备份都在百 KB 量级，MB 级信息量不大）。

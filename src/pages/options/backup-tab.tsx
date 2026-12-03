@@ -6,13 +6,13 @@ import { CONFIG_BACKUP_SCOPES } from '@/lib/config-backup';
 import { ConfirmPopover } from '@/components/ui/confirm-popover';
 import { useToast } from '@/components/ui/toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { cn, formatDayStamp } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
 import { SettingsSection } from '@/components/settings-section';
 import { OptionsActionButtons } from '@/components/options-form-renderer';
 import { BackupActionButtons } from '@/components/backup-action-buttons';
-import { getBackupRows } from '@/lib/view-models';
+import { getBackupPolicyText, getBackupRows } from '@/lib/view-models';
 
 import type { OptionsPageState } from './use-options-page-state';
 
@@ -34,7 +34,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
   const {
     areCloudActionsAvailable,
     backupFeedback,
-    backupLastUpdatedAt,
+    backupLastSyncedAt,
     backupLoadError,
     backupRefreshPhase,
     backupSection,
@@ -67,10 +67,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
 
   // 展示层只算一次：时间戳、相对时间、条目数、体积都来自同一份列表
   const backupRows = cloudBackups ? getBackupRows(cloudBackups, { restoredFilename: restoredBackupFilename }) : [];
-  const retention = draft.webdav.snapshotRetention ?? 10;
-  const policyText = optionsBackupMeta.policyTemplate
-    .replace('{count}', String(retention))
-    .replace('{time}', backupLastUpdatedAt ? formatDayStamp(backupLastUpdatedAt) : optionsBackupMeta.policyTimePlaceholder);
+  const policyText = getBackupPolicyText(draft.webdav.snapshotRetention ?? 10, backupLastSyncedAt);
 
   const exportConfigBackup = () => {
     void handleExportConfigBackup().then((file) => {
@@ -242,7 +239,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
             />
           </div>
 
-          <p className="text-xs text-muted-foreground">{policyText}</p>
+          <p className="rounded-[7px] bg-muted/60 px-2 py-1.5 text-xs leading-5 text-muted-foreground">{policyText}</p>
 
           {backupFeedback ? (
             <div className={cn('text-xs font-medium', backupFeedback.tone === 'success' ? 'text-success' : 'text-destructive')}>

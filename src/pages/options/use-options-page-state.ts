@@ -128,8 +128,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const [cloudBackupsLoading, setCloudBackupsLoading] = useState(false);
   const [backupRefreshPhase, setBackupRefreshPhase] = useState<BackupRefreshPhase>('idle');
   const [backupLoadError, setBackupLoadError] = useState('');
-  /** 最近一次成功读取备份列表的时间，用于头部「最后更新」 */
-  const [backupLastUpdatedAt, setBackupLastUpdatedAt] = useState<Date | null>(null);
   /** 备份列表请求序号：只接受最后一次请求的结果，避免旧响应覆盖新列表 */
   const backupLoadSeq = useRef(0);
   const backupRefreshTimers = useRef<number[]>([]);
@@ -768,7 +766,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
       if (seq !== backupLoadSeq.current) return null;
       setCloudBackups(list);
       setBackupLoadError('');
-      setBackupLastUpdatedAt(new Date());
       // 后台加载（自动进入 tab、创建/删除后）成功后把按钮复位，避免残留上一次的重试态
       if (feedback) {
         settlePhase('success');
@@ -987,7 +984,7 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     backupConfirm,
     backupDialogError,
     backupFeedback,
-    backupLastUpdatedAt,
+    backupLastSyncedAt: data.syncState.lastSyncedAt,
     backupLoadError,
     backupLoadSeq,
     backupRefreshPhase,
@@ -1088,7 +1085,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setAiTest,
     setBackupDialogError,
     setBackupFeedback,
-    setBackupLastUpdatedAt,
     setBackupLoadError,
     setBackupRefreshPhase,
     setBackupSubmitting,

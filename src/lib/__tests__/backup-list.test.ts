@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getBackupRows } from '@/lib/view-models';
+import { getBackupPolicyText, getBackupRows } from '@/lib/view-models';
 import { formatDayStamp } from '@/lib/utils';
 
 const DAY = 24 * 3600 * 1000;
@@ -68,4 +68,13 @@ test('时间戳与相对时间各司其职：日期不会只剩时分', () => {
   assert.match(rows[0].stamp, /^今天/);
   assert.match(rows[1].stamp, /^\d{2}-\d{2}/);
   assert.match(rows[1].relative, /天前$/);
+});
+
+test('策略行：有同步时间就写「上次同步 HH:MM」，没同步过整句换掉', () => {
+  const synced = getBackupPolicyText(10, new Date(2026, 11, 3, 21, 2).toISOString());
+  assert.match(synced, /^自动保留最近 10 条 · 上次同步 \d{2}:02$/);
+  // 不能拼成「上次同步 尚未同步」
+  const never = getBackupPolicyText(10, null);
+  assert.equal(/上次同步/.test(never), false);
+  assert.match(never, /尚未同步过$/);
 });

@@ -714,9 +714,9 @@ export const optionsBackupMeta = {
   itemCountTemplate: '{count}\u00a0项',
   itemCountPlaceholder: '—',
   sizeTemplate: '{size}\u00a0KB',
-  /** 保留策略：条数来自设置的 snapshotRetention，时间来自最近一次成功读取列表 */
-  policyTemplate: '自动保留最近 {count} 条 · 最后更新 {time}',
-  policyTimePlaceholder: '—',
+  /** 保留策略：条数来自设置的 snapshotRetention，时间来自上次同步成功的时刻 */
+  policyTemplate: '自动保留最近 {count} 条 · 上次同步 {time}',
+  policyNeverSyncedTemplate: '自动保留最近 {count} 条 · 尚未同步过',
   refreshButtonLabel: '刷新',
   refreshSuccessLabel: '已更新',
   retryLabel: '重试',
