@@ -172,7 +172,7 @@ td.r,th.r{text-align:right}
 <!-- ===== B ===== -->
 <section class="sec">
   <div class="sech"><h2>方案 B · 快照卡 + 三等分按钮</h2><span class="who">每条一张小卡，三个动作等宽铺满</span></div>
-  <p class="secp">把每条备份当成一张卡片，按钮三等分撑满卡片宽度，触控面积最大。桌面排成两列卡，不是表格。<b>本地备份（设置文件）保留在第一张卡</b>，按钮同样三等分，和云端快照用同一套按钮语言。</p>
+  <p class="secp">把每条备份当成一张卡片，按钮三等分撑满卡片宽度，触控面积最大。桌面排成两列卡，不是表格。<b>本地备份（设置文件）保留在第一张卡</b>，按钮同样三等分，和云端快照用同一套按钮语言。<b>「同步时备份」开关留在云端快照卡顶部</b>，压成一行，不再单独占一个边框盒。</p>
   <div class="frames">
     <div class="phone">
       <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">备份与恢复</span></div>
@@ -192,7 +192,12 @@ td.r,th.r{text-align:right}
         <div class="card">
           <div class="row"><p class="slabel" style="margin:0">云端快照</p><span class="spacer"></span>
             <button class="btn outline sm">刷新</button><button class="btn primary sm">+ 创建</button></div>
-          <div class="policy" style="margin-top:8px">自动保留最近 10 条 · 上次同步 16:22</div>
+          <div style="display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid hsl(var(--border)/.8);border-bottom:1px solid hsl(var(--border)/.8);margin:9px 0">
+            <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:700">同步时备份</div>
+              <div style="font-size:10.5px;color:hsl(var(--mfg));line-height:1.5">每次云端同步前先创建一份</div></div>
+            <div class="sw"></div>
+          </div>
+          <div class="policy" style="margin-bottom:9px">自动保留最近 10 条 · 上次同步 16:22</div>
           <div style="border:1px solid hsl(var(--primary)/.35);background:hsl(var(--primary)/.04);border-radius:10px;padding:9px">
             <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">今天 14:22</b><span style="font-size:10.5px;color:hsl(var(--primary));font-weight:800">最新</span></div>
             <div class="lmeta">2 小时前 · 842 项 · 148 KB</div>
@@ -230,6 +235,11 @@ td.r,th.r{text-align:right}
             </div>
           </div>
           <div class="row" style="margin-bottom:8px"><p class="dslabel" style="margin:0">云端快照</p><span class="spacer"></span><span class="mini line">刷新</span><span class="mini primary">+ 创建</span></div>
+          <div class="dcard" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px">
+            <div style="flex:1"><span style="font-size:10px;font-weight:800">同步时备份</span>
+              <span style="font-size:9px;color:#8a97a8;margin-left:6px">每次云端同步前先创建一份 · 自动保留最近 10 条 · 上次同步 16:22</span></div>
+            <span style="width:30px;height:17px;border-radius:999px;background:hsl(var(--primary));position:relative;flex:none"><span style="position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#fff;display:block"></span></span>
+          </div>
           <div class="dgrid">
             <div class="dcard" style="border:1px solid hsl(var(--primary)/.35);background:hsl(var(--primary)/.04)">
               <div style="display:flex;justify-content:space-between"><b style="font-size:10.5px">今天 14:22</b><span style="font-size:9px;color:hsl(var(--primary));font-weight:800">最新</span></div>
