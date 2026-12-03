@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 设置页 · B 与 C 的可见差异</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--muted-foreground:215.4 16.3% 46.9%;--border:214.3 32% 91%;--input:214.3 32% 91%;--bg:210 40% 97%;--warning:38 92% 50%;--fg:222 47% 11%;}
+*{box-sizing:border-box}
+body{margin:0;background:#e4eaf2;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 16px 44px}
+.lead{max-width:1180px;margin:0 auto 18px}
+.lead h1{font-size:17px;font-weight:800;margin:0 0 8px}
+.lead p{margin:0 0 6px;font-size:12.5px;line-height:1.75;color:#475569}
+.lead b{color:hsl(var(--fg))}
+.wrap{display:flex;gap:26px;align-items:flex-start;justify-content:center;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+.col{width:392px;flex:none}
+.cap{font-size:13.5px;font-weight:800;color:#475569;margin:0 0 4px 2px}
+.cap small{display:block;font-weight:600;color:#94a3b8;font-size:11.5px;margin-top:3px;line-height:1.6}
+.phone{width:100%;background:hsl(var(--bg));border-radius:18px;border:1px solid #d0dae6;box-shadow:0 2px 10px rgba(30,40,80,.07);overflow:hidden;margin-top:10px}
+.phone .pillbar{display:flex;gap:6px;padding:9px 10px;background:#fff;border-bottom:1px solid hsl(var(--border));overflow:hidden}
+.pill{flex:none;height:30px;display:inline-flex;align-items:center;gap:5px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;color:hsl(var(--muted-foreground));background:hsl(var(--bg)/.8);border:1px solid transparent;white-space:nowrap}
+.pill.on{background:#fff;border-color:hsl(var(--border));color:hsl(var(--fg))}
+.ptitle{padding:10px 12px 0;font-size:15.5px;font-weight:800;background:hsl(var(--bg))}
+.body{padding:10px 10px 14px}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(30,40,80,.07)}
+.card.second{margin-top:12px}
+.sectlabel{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:hsl(var(--muted-foreground));margin:0 0 12px}
+.sectlabel.after{margin-top:20px}
+.divider{border:0;border-top:1px solid hsl(var(--border));margin:18px 0 16px}
+.f{display:block;margin-top:12px}.f:first-of-type{margin-top:0}
+.lb{font-size:12px;font-weight:600;color:hsl(var(--muted-foreground));display:block;margin-bottom:6px}
+.in{display:flex;align-items:center;height:36px;width:100%;border:1px solid hsl(var(--input));background:hsl(var(--bg));border-radius:6px;padding:0 11px;font-size:13.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dots{letter-spacing:2px;font-size:14px}
+.hint{font-size:11.5px;color:hsl(var(--muted-foreground));margin:6px 0 0;line-height:1.55}
+.swrow{display:flex;align-items:flex-start;gap:12px;padding:10px 0}
+.swrow+.swrow{border-top:1px solid hsl(var(--border)/.6)}
+.stt{font-size:13.5px;font-weight:600;line-height:1.35}
+.sd{font-size:11.5px;color:hsl(var(--muted-foreground));line-height:1.55;margin-top:3px}
+.sw{width:36px;height:20px;border-radius:999px;background:hsl(var(--primary));position:relative;flex:none;margin-top:2px}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.on::after{transform:translateX(16px)}
+.sw.off{background:hsl(var(--muted))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:8px;font-size:13px;font-weight:700;border:none;padding:0 13px;white-space:nowrap}
+.btn.outline{background:#fff;border:1px solid hsl(var(--border));color:#334155}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.btn.block{width:100%;height:38px}
+.rowbtn{display:flex;align-items:center;gap:8px;margin-top:14px}
+.sub{margin:8px 0 0 48px;padding-left:12px;border-left:2px solid hsl(var(--border))}
+.subtitle{font-size:11px;font-weight:800;color:hsl(var(--warning));letter-spacing:.03em;margin:0 0 8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.delta{background:#fff;border:1px solid #d5dee9;border-radius:12px;padding:12px 13px;margin-top:12px}
+.delta h4{font-size:12px;font-weight:800;margin:0 0 8px;color:#475569}
+.delta ul{margin:0;padding-left:16px}
+.delta li{font-size:11.5px;line-height:1.7;color:#475569;margin-bottom:4px}
+.tag{display:inline-block;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:5px;background:hsl(var(--warning)/.14);color:hsl(var(--warning));margin-right:5px}
+.tag.same{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.note{font-size:11.5px;color:#94a3b8;margin:10px 2px 0;line-height:1.7}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>AI 设置页 · B 与 C 的可见差异</h1>
+  <p>两版都修同样的问题：四个输入框整行（Base URL 不再被截成 <code>https://dashscope.ali</code>）、接口模式移到服务地址之后、关总开关全部置灰、去掉卡片里重复的「撤销修改」。<b>差别只在“同一套视觉规则”做到什么程度</b>：B 是每页照抄小标题样式，C 是把分区骨架抽出来、所有间距由组件给。</p>
+  <p>下面每列都放 <b>AI 页 + 云端页</b>，因为不一致只有在两页轮流看时才明显。</p>
+</div>
+
+<div class="wrap">
+
+  <!-- ============ B ============ -->
+  <div class="col">
+    <p class="cap">B · 每页手写小标题<small>只加「功能开关 / 模型接入」两个标签，其余沿用各页现状</small></p>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill on">AI 设置</span><span class="pill">备份与恢复</span></div>
+      <div class="ptitle">AI 设置</div>
+      <div class="body">
+        <div class="card">
+          <p class="sectlabel">功能开关</p>
+          <div class="swrow" style="padding-top:0"><div class="sw on"></div><div><div class="stt">启用 AI 智能功能</div><div class="sd">开启后支持 AI 整理建议和智能分析</div></div></div>
+          <div class="swrow"><div class="sw on"></div><div><div class="stt">自动整理新添加的书签</div><div class="sd">新增网页书签时自动生成目录建议，并弹出确认窗口。</div></div></div>
+          <div class="swrow"><div class="sw on"></div><div><div class="stt">启用书签箱</div><div class="sd">手动显示书签箱入口，便于直接进入审批页。</div></div></div>
+
+          <p class="sectlabel after">模型接入</p>
+          <div class="f"><span class="lb">当前模型提供商</span><div class="in">OpenAI</div></div>
+          <div class="f"><span class="lb">服务地址 (Base URL)</span><div class="in">https://dashscope.aliyuncs.com/compatible-mode/v1</div><p class="hint">可留空，默认使用 OpenAI 官方兼容接口地址。</p></div>
+          <div class="f"><span class="lb">访问密钥 (API Key)</span><div class="in"><span class="dots">••••••••••••••••••••</span></div><p class="hint">必填。将通过 Bearer Token 发送。</p></div>
+          <div class="f"><span class="lb">OpenAI 接口模式</span><div class="in">Chat Completions（兼容模式）</div><p class="hint">仅对 OpenAI provider 生效。兼容模式更稳。</p></div>
+          <div class="f two">
+            <div><span class="lb">模型名称 (Model)</span><div class="in">qwen-plus</div><p class="hint">推荐 gpt-4.1-mini。</p></div>
+            <div><span class="lb">单次整理上限</span><div class="in">50</div></div>
+          </div>
+
+          <!-- B：操作区沿用现状 —— 左对齐小按钮 -->
+          <div class="rowbtn"><button class="btn outline">测试 AI 连接</button></div>
+          <p class="hint">要求：已填 API Key 与模型名称。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill on">云端同步设置</span><span class="pill">AI 设置</span><span class="pill">备份与恢复</span></div>
+      <div class="ptitle">云端同步设置</div>
+      <div class="body">
+        <div class="card">
+          <p class="sectlabel">云端连接</p>
+          <div class="swrow" style="padding-top:0"><div class="sw on"></div><div><div class="stt">启用云同步</div><div class="sd">关闭后仅保留本地整理与备份能力。</div></div></div>
+          <div class="f"><span class="lb">同步地址 (WebDAV)</span><div class="in">https://dav.jianguoyun.com/dav/测试</div></div>
+          <div class="f"><span class="lb">用户名</span><div class="in">424199603@qq.com</div></div>
+          <div class="rowbtn"><button class="btn outline block">测试连接</button></div>
+          <p class="hint">测的是当前填写的值，不需要先保存。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="delta">
+      <h4>B 的可见结果</h4>
+      <ul>
+        <li><span class="tag">不一致</span>AI 的测试按钮是<b>左侧小按钮</b>，云端是<b>整宽按钮</b>——同一类动作两种形态，就是现在这样</li>
+        <li><span class="tag">不一致</span>两个小标题之间<b>没有分隔线</b>，靠 20px 空白撑开</li>
+        <li><span class="tag">不一致</span>「模型名称」有说明、「单次整理上限」没有 → 两列高度不齐（照旧）</li>
+        <li><span class="tag same">相同</span>小标题字号/颜色是手工照抄的，先对得上，以后改样式要记得改两处</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ C ============ -->
+  <div class="col">
+    <p class="cap">C · 抽出分区骨架<small>小标题、间距、分隔线、操作区全部由组件给，两页同构</small></p>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill on">AI 设置</span><span class="pill">备份与恢复</span></div>
+      <div class="ptitle">AI 设置</div>
+      <div class="body">
+        <div class="card">
+          <p class="sectlabel">功能开关</p>
+          <div class="swrow" style="padding-top:0"><div class="sw on"></div><div><div class="stt">启用 AI 智能功能</div><div class="sd">开启后支持 AI 整理建议和智能分析</div></div></div>
+          <div class="swrow"><div class="sw on"></div><div><div class="stt">自动整理新添加的书签</div><div class="sd">新增网页书签时自动生成目录建议，并弹出确认窗口。</div></div></div>
+          <div class="swrow"><div class="sw on"></div><div><div class="stt">启用书签箱</div><div class="sd">手动显示书签箱入口，便于直接进入审批页。</div></div></div>
+
+          <hr class="divider">
+          <p class="sectlabel">模型接入</p>
+          <div class="f"><span class="lb">当前模型提供商</span><div class="in">OpenAI</div></div>
+          <div class="f"><span class="lb">服务地址 (Base URL)</span><div class="in">https://dashscope.aliyuncs.com/compatible-mode/v1</div><p class="hint">可留空，默认使用 OpenAI 官方兼容接口地址。</p></div>
+          <div class="f"><span class="lb">访问密钥 (API Key)</span><div class="in"><span class="dots">••••••••••••••••••••</span></div><p class="hint">必填。将通过 Bearer Token 发送。</p></div>
+          <div class="f"><span class="lb">OpenAI 接口模式</span><div class="in">Chat Completions（兼容模式）</div><p class="hint">仅对 OpenAI provider 生效。兼容模式更稳。</p></div>
+          <div class="f two">
+            <div><span class="lb">模型名称 (Model)</span><div class="in">qwen-plus</div></div>
+            <div><span class="lb">单次整理上限</span><div class="in">50</div></div>
+          </div>
+          <p class="hint">模型名称按所选提供商给推荐值；上限越小越省 token。</p>
+
+          <!-- C：操作区是骨架的一部分 —— 整宽按钮 -->
+          <div class="rowbtn"><button class="btn outline block">测试 AI 连接</button></div>
+          <p class="hint">测的是当前填写的值，不需要先保存。要求：已填 API Key 与模型名称。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill on">云端同步设置</span><span class="pill">AI 设置</span><span class="pill">备份与恢复</span></div>
+      <div class="ptitle">云端同步设置</div>
+      <div class="body">
+        <div class="card">
+          <p class="sectlabel">云端连接</p>
+          <div class="swrow" style="padding-top:0"><div class="sw on"></div><div><div class="stt">启用云同步</div><div class="sd">关闭后仅保留本地整理与备份能力。</div></div></div>
+          <div class="f"><span class="lb">同步地址 (WebDAV)</span><div class="in">https://dav.jianguoyun.com/dav/测试</div></div>
+          <div class="f"><span class="lb">用户名</span><div class="in">424199603@qq.com</div></div>
+          <div class="rowbtn"><button class="btn outline block">测试连接</button></div>
+          <p class="hint">测的是当前填写的值，不需要先保存。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="delta">
+      <h4>C 的可见结果</h4>
+      <ul>
+        <li><span class="tag">统一</span>两页的测试按钮都是<b>整宽</b>，位置一致</li>
+        <li><span class="tag">统一</span>分区之间有一条<b>分隔线</b>，不用靠空白区分</li>
+        <li><span class="tag">统一</span>两列对齐：说明文字统一挪到两列<b>下方一行</b>，不再一边高一边空</li>
+        <li><span class="tag">统一</span>操作区上方固定 14px、说明固定 6px，改一次全站生效</li>
+        <li><span class="tag same">代价</span>要写一个骨架组件，并把 backup 页排除在外（它是列表形态，套不进来）</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<p class="note" style="max-width:1180px;margin:16px auto 0">两版都以「关闭总开关全部置灰」「接口模式紧跟服务地址」「卡片内不再有撤销」为前提；这些是 A 里就修掉的缺陷，不属于 B/C 的差别。</p>
+
+</body></html>
