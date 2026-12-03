@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>边框加深一档 · 云端同步设置页对比</title>
+<style>
+:root{
+  --primary:224 76% 56%; --fg:222 47% 11%; --mfg:215.4 16.3% 46.9%;
+  --muted:210 40% 96.1%; --danger:0 84.2% 60.2%;
+  --canvas:hsl(210 40% 97%); --card:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe6ef;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 16px 46px}
+.lead,.sec,.zoom,.tbl{max-width:1120px;margin:0 auto}
+.lead h1{font-size:18px;font-weight:800;margin:0 0 8px}
+.lead p{margin:0 0 7px;font-size:12.5px;line-height:1.75;color:#475569}
+.lead .rule{background:#fff;border-left:3px solid hsl(var(--primary));padding:9px 12px;border-radius:8px;margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#475569}
+code{font-size:.94em}
+
+/* 唯一变量：线色 */
+.now{--line:#e1e7ef}
+.deep{--line:#d8e1ee}
+
+.sec{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:16px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{font-size:15px;font-weight:800;margin:0}
+.sech .who{font-size:11.5px;color:#94a3b8;font-weight:700}
+.secp{font-size:12px;color:#475569;line-height:1.7;margin:7px 0 0}
+.frames{display:flex;gap:20px;align-items:flex-start;margin-top:13px;flex-wrap:wrap}
+
+.phone{width:360px;flex:none;border-radius:18px;border:1px solid var(--line);overflow:hidden;background:var(--canvas);box-shadow:0 2px 10px rgba(30,40,80,.07)}
+.pillbar{display:flex;gap:6px;padding:9px 10px;border-bottom:1px solid var(--line);overflow:hidden}
+.pill{flex:none;height:29px;display:inline-flex;align-items:center;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:hsl(var(--mfg));white-space:nowrap}
+.pill.on{background:#fff;border:1px solid var(--line);color:hsl(var(--fg))}
+.ptitle{padding:9px 12px 0;font-size:15px;font-weight:800}
+.pbody{padding:9px 9px 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px}
+.card+.card{margin-top:10px}
+.slabel{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:hsl(var(--mfg));margin:0 0 10px}
+.field{height:34px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);background:var(--canvas);border-radius:8px;padding:0 10px;font-size:12px;color:hsl(var(--fg))}
+.field .ph{color:#94a3b8}
+.lbl{font-size:11.5px;color:hsl(var(--mfg));margin:10px 0 5px}
+.hint{font-size:10.5px;color:hsl(var(--mfg));margin-top:4px;line-height:1.5}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:34px;border-radius:8px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:#fff;color:#334155;padding:0 12px;white-space:nowrap}
+.btn.primary{background:hsl(var(--primary));border-color:hsl(var(--primary));color:#fff}
+.btn.block{display:flex;width:100%}
+.sw{width:36px;height:21px;border-radius:999px;background:hsl(var(--primary));position:relative;flex:none}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;transform:translateX(15px)}
+.swrow{display:flex;align-items:flex-start;gap:9px;padding:7px 0}
+.swrow .t{font-size:12px;font-weight:700;line-height:1.35}
+.swrow .d{font-size:10.5px;color:hsl(var(--mfg));line-height:1.45;margin-top:2px}
+.dep{border-left:2px solid hsl(38 92% 50% / .5);padding-left:9px;margin-top:9px}
+.depnote{font-size:10.5px;font-weight:800;color:#a4690a;margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* 桌面 */
+.deskfit{width:600px;max-width:100%;flex:none;margin-top:3px;overflow:hidden}
+.desk{width:100%;background:var(--canvas);border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 2px 12px rgba(30,40,80,.09)}
+.dbar{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:10px;color:#8a97a8}
+.dot{width:8px;height:8px;border-radius:50%;background:#c9d4e2}
+.dbody{display:flex;min-height:392px}
+.dside{width:118px;background:var(--canvas);border-right:1px solid var(--line);padding:11px 9px;flex:none}
+.brand{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;margin-bottom:10px}
+.logo{width:18px;height:18px;border-radius:5px;background:hsl(var(--primary));color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800}
+.nav{font-size:9.5px;color:#566274;padding:5px 7px;border-radius:6px;margin-bottom:2px}
+.nav.on{background:#fff;border:1px solid var(--line);font-weight:800;color:hsl(var(--fg))}
+.dmain{flex:1;padding:11px 12px;min-width:0}
+.dhead{font-size:12.5px;font-weight:800;margin:0}
+.dsub{font-size:9.5px;color:#8a97a8;margin:2px 0 9px}
+.dgrid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.dcard{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px}
+.dslabel{font-size:8.5px;font-weight:800;letter-spacing:.07em;color:hsl(var(--mfg));margin:0 0 8px}
+.dfield{height:24px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);background:var(--canvas);border-radius:6px;padding:0 8px;font-size:9.5px}
+.dfield .ph{color:#94a3b8}
+.dlbl{font-size:8.5px;color:hsl(var(--mfg));margin:6px 0 3px}
+.mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:24px;padding:0 9px;border-radius:6px;font-size:9.5px;font-weight:700;background:#fff;border:1px solid var(--line);color:#48525f;white-space:nowrap}
+.mini.primary{background:hsl(var(--primary));border-color:hsl(var(--primary));color:#fff}
+.dsw{width:26px;height:15px;border-radius:999px;background:hsl(var(--primary));position:relative;flex:none}
+.dsw::after{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(11px)}
+.dswrow{display:flex;align-items:flex-start;gap:7px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dswrow:last-child{border-bottom:none}
+.dswrow .t{font-size:9.5px;font-weight:700}
+.dswrow .d{font-size:8.5px;color:hsl(var(--mfg));line-height:1.45;margin-top:1px}
+
+/* 放大样张 */
+.zoom{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:16px}
+.zoom h3{font-size:13.5px;font-weight:800;margin:0 0 4px}
+.zoom p{font-size:12px;color:#475569;margin:0 0 12px;line-height:1.7}
+.zoompair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.zcol{background:#f1f5f9;border:1px solid #ccd7e5;border-radius:10px;padding:12px}
+.zcol .cap{font-size:11.5px;font-weight:800;color:hsl(var(--mfg));margin-bottom:8px}
+.zband{height:46px;border-radius:9px;margin-bottom:10px;border:1px solid rgba(0,0,0,.04)}
+.zcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.zfield{height:44px;display:flex;align-items:center;border:1px solid var(--line);background:var(--canvas);border-radius:9px;padding:0 12px;font-size:14px;color:#94a3b8}
+.zbtn{display:flex;align-items:center;justify-content:center;height:44px;border:1px solid var(--line);background:#fff;border-radius:9px;font-size:14px;font-weight:700;color:#334155;margin-top:10px}
+.zrow{display:flex;gap:10px;margin-top:10px;font-size:11px;color:hsl(var(--mfg))}
+.zrow span{display:inline-block;width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:#fff}
+
+.ul{display:flex;gap:14px;flex-wrap:wrap;margin:11px 0 0;padding:0;list-style:none}
+.ul li{font-size:11.5px;line-height:1.7;color:#475569;flex:1 1 220px;min-width:190px}
+.ul b{color:hsl(var(--fg))}
+.tbl{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:14px 16px}
+.tbl h3{font-size:13.5px;font-weight:800;margin:0 0 10px}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th,.tbl td{padding:7px 8px;font-size:11px;text-align:left;border-bottom:1px solid #e6edf5}
+.tbl th{font-weight:800;color:hsl(var(--mfg))}
+.tbl td:first-child{font-weight:800;white-space:nowrap}
+.chip{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+.note{max-width:1120px;margin:14px auto 0;font-size:11.5px;color:#7b8798;line-height:1.7}
+@media (max-width:1020px){.frames{flex-direction:column;align-items:center}.phone{width:min(360px,100%)}.zoompair{grid-template-columns:1fr}}
+@media (max-width:660px){body{padding:16px 10px 36px}.sec,.zoom{padding:13px}.deskfit{width:100%;overflow-x:auto}.desk{min-width:580px}}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>边框加深一档 · 只改一个颜色值</h1>
+  <p>底色、画布、卡片一律不动，只把线条从 <code>#e1e7ef</code> 换成 <code>#d8e1ee</code>。用「云端同步设置」来比，这页控件最全：三个输入框、两个下拉、一面开关、一个整宽按钮。</p>
+  <div class="rule"><b>为什么上一版比不出来</b>：备份页只有下拉和三排小按钮；这页有整宽输入框和白底按钮并排，线条深一档的效果一眼能分辨。</div>
+</div>
+
+<!-- ===== 现状 ===== -->
+<section class="sec now">
+  <div class="sech"><h2>现状 · 线色 <code>#e1e7ef</code></h2><span class="who">白卡上的白底按钮，只剩一圈几乎看不见的边</span></div>
+  <p class="secp">输入框靠 <code>bg-background</code> 和白卡差 3% 撑住，白底按钮什么也没有。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill on">云端同步设置</span><span class="pill">AI 设置</span><span class="pill">备份与恢复</span></div>
+      <div class="ptitle">云端同步设置</div>
+      <div class="pbody">
+        <div class="card">
+          <p class="slabel">云端连接</p>
+          <div class="swrow"><div style="flex:1"><div class="t">启用云端同步</div><div class="d">关闭后仅保留本地整理。</div></div><div class="sw"></div></div>
+          <div class="lbl">同步地址（WebDAV）</div>
+          <div class="field"><span>https://dav.jianguoyun.com/dav/</span></div>
+          <div class="hint">建议填写完整的 WebDAV 根目录地址。</div>
+          <div class="lbl">用户名</div>
+          <div class="field"><span>424199603@qq.com</span></div>
+          <div class="lbl">密码</div>
+          <div class="field"><span>•••••••••</span></div>
+          <div class="lbl">认证方式</div>
+          <div class="field"><span>基础认证 (Basic)</span><span style="color:#94a3b8">▾</span></div>
+          <div class="swrow" style="margin-top:8px"><div style="flex:1"><div class="t">启用加密</div><div class="d">云端数据将以 AES-256-GCM 加密后存储。</div></div><div class="sw" style="background:hsl(var(--muted))"></div></div>
+          <button class="btn block" style="margin-top:8px">测试连接</button>
+          <div class="hint" style="text-align:center">测的是当前填的值，不需要先保存。</div>
+        </div>
+        <div class="card">
+          <p class="slabel">自动同步</p>
+          <div class="swrow"><div style="flex:1"><div class="t">基于时间的同步</div><div class="d">按设定间隔定期运行同步。</div></div><div class="sw" style="background:hsl(var(--muted))"></div></div>
+          <div class="swrow"><div style="flex:1"><div class="t">变更时同步</div><div class="d">本地书签变更后自动按当前策略同步一次。</div></div><div class="sw"></div></div>
+          <div class="dep">
+            <div class="depnote">以下两项依赖「变更时同步」</div>
+            <div class="lbl">变更同步延迟 (秒)</div>
+            <div class="field"><span>10</span></div>
+            <div class="hint">书签变更后等待几秒再同步，避免连续编辑时反复触发。</div>
+          </div>
+          <div class="lbl">同步策略</div>
+          <div class="field"><span>合并本地与云端更改（推荐）</span><span style="color:#94a3b8">▾</span></div>
+          <div class="two" style="margin-top:8px">
+            <div><div class="lbl" style="margin-top:0">同步间隔 (分钟)</div><div class="field"><span>60</span></div></div>
+            <div><div class="lbl" style="margin-top:0">备份保留上限</div><div class="field"><span>10</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 云端同步设置</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav on">云端同步设置</div><div class="nav">AI 设置</div><div class="nav">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">云端同步设置</p><p class="dsub">配置 WebDAV 同步地址、凭据与自动策略。</p>
+          <div class="dgrid2">
+            <div class="dcard">
+              <p class="dslabel">云端连接</p>
+              <div class="dswrow"><div style="flex:1"><div class="t">启用云端同步</div><div class="d">关闭后仅保留本地整理。</div></div><div class="dsw"></div></div>
+              <div class="dlbl">同步地址（WebDAV）</div>
+              <div class="dfield"><span>https://dav.jianguoyun.com/dav/</span></div>
+              <div class="dlbl">用户名</div>
+              <div class="dfield"><span>424199603@qq.com</span></div>
+              <div class="dlbl">密码</div>
+              <div class="dfield"><span>•••••••••</span></div>
+              <div class="dlbl">认证方式</div>
+              <div class="dfield"><span>基础认证 (Basic)</span><span style="color:#94a3b8">▾</span></div>
+              <span class="mini" style="display:flex;width:100%;height:26px;margin-top:8px">测试连接</span>
+            </div>
+            <div class="dcard">
+              <p class="dslabel">自动同步</p>
+              <div class="dswrow"><div style="flex:1"><div class="t">基于时间的同步</div><div class="d">按设定间隔定期运行同步。</div></div><div class="dsw" style="background:hsl(var(--muted))"></div></div>
+              <div class="dswrow"><div style="flex:1"><div class="t">启动时同步</div><div class="d">浏览器启动后按策略执行一次。</div></div><div class="dsw" style="background:hsl(var(--muted))"></div></div>
+              <div class="dswrow" style="border-bottom:none"><div style="flex:1"><div class="t">变更时同步</div><div class="d">本地书签变更后自动按当前策略同步一次。</div></div><div class="dsw"></div></div>
+              <div style="border-left:2px solid hsl(38 92% 50% / .5);padding-left:8px;margin-top:6px">
+                <div style="font-size:8.5px;font-weight:800;color:#a4690a;margin-bottom:5px">以下两项依赖「变更时同步」</div>
+                <div class="dlbl" style="margin-top:0">变更同步延迟 (秒)</div>
+                <div class="dfield"><span>10</span></div>
+              </div>
+              <div class="dlbl">同步策略</div>
+              <div class="dfield"><span>合并本地与云端更改（推荐）</span><span style="color:#94a3b8">▾</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+                <div><div class="dlbl" style="margin-top:0">同步间隔 (分钟)</div><div class="dfield"><span>60</span></div></div>
+                <div><div class="dlbl" style="margin-top:0">备份保留上限</div><div class="dfield"><span>10</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>问题</b>：输入框的边界主要靠 3% 的底色差；「测试连接」这种白底整宽按钮在白卡上几乎没有轮廓。</li><li><b>代价</b>：无。这就是现在装在你手机上的样子。</li></ul>
+</section>
+
+<!-- ===== 加深 ===== -->
+<section class="sec deep">
+  <div class="sech"><h2>边框加深一档 · 线色 <code>#d8e1ee</code></h2><span class="who">底色一个不动，只把线画清楚</span></div>
+  <p class="secp">输入框、下拉、白底按钮、卡片、分隔线用的是同一个线色，所以整页一起变清楚；填色的东西一个没变。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill on">云端同步设置</span><span class="pill">AI 设置</span><span class="pill">备份与恢复</span></div>
+      <div class="ptitle">云端同步设置</div>
+      <div class="pbody">
+        <div class="card">
+          <p class="slabel">云端连接</p>
+          <div class="swrow"><div style="flex:1"><div class="t">启用云端同步</div><div class="d">关闭后仅保留本地整理。</div></div><div class="sw"></div></div>
+          <div class="lbl">同步地址（WebDAV）</div>
+          <div class="field"><span>https://dav.jianguoyun.com/dav/</span></div>
+          <div class="hint">建议填写完整的 WebDAV 根目录地址。</div>
+          <div class="lbl">用户名</div>
+          <div class="field"><span>424199603@qq.com</span></div>
+          <div class="lbl">密码</div>
+          <div class="field"><span>•••••••••</span></div>
+          <div class="lbl">认证方式</div>
+          <div class="field"><span>基础认证 (Basic)</span><span style="color:#94a3b8">▾</span></div>
+          <div class="swrow" style="margin-top:8px"><div style="flex:1"><div class="t">启用加密</div><div class="d">云端数据将以 AES-256-GCM 加密后存储。</div></div><div class="sw" style="background:hsl(var(--muted))"></div></div>
+          <button class="btn block" style="margin-top:8px">测试连接</button>
+          <div class="hint" style="text-align:center">测的是当前填的值，不需要先保存。</div>
+        </div>
+        <div class="card">
+          <p class="slabel">自动同步</p>
+          <div class="swrow"><div style="flex:1"><div class="t">基于时间的同步</div><div class="d">按设定间隔定期运行同步。</div></div><div class="sw" style="background:hsl(var(--muted))"></div></div>
+          <div class="swrow"><div style="flex:1"><div class="t">变更时同步</div><div class="d">本地书签变更后自动按当前策略同步一次。</div></div><div class="sw"></div></div>
+          <div class="dep">
+            <div class="depnote">以下两项依赖「变更时同步」</div>
+            <div class="lbl">变更同步延迟 (秒)</div>
+            <div class="field"><span>10</span></div>
+            <div class="hint">书签变更后等待几秒再同步，避免连续编辑时反复触发。</div>
+          </div>
+          <div class="lbl">同步策略</div>
+          <div class="field"><span>合并本地与云端更改（推荐）</span><span style="color:#94a3b8">▾</span></div>
+          <div class="two" style="margin-top:8px">
+            <div><div class="lbl" style="margin-top:0">同步间隔 (分钟)</div><div class="field"><span>60</span></div></div>
+            <div><div class="lbl" style="margin-top:0">备份保留上限</div><div class="field"><span>10</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 云端同步设置</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav on">云端同步设置</div><div class="nav">AI 设置</div><div class="nav">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">云端同步设置</p><p class="dsub">配置 WebDAV 同步地址、凭据与自动策略。</p>
+          <div class="dgrid2">
+            <div class="dcard">
+              <p class="dslabel">云端连接</p>
+              <div class="dswrow"><div style="flex:1"><div class="t">启用云端同步</div><div class="d">关闭后仅保留本地整理。</div></div><div class="dsw"></div></div>
+              <div class="dlbl">同步地址（WebDAV）</div>
+              <div class="dfield"><span>https://dav.jianguoyun.com/dav/</span></div>
+              <div class="dlbl">用户名</div>
+              <div class="dfield"><span>424199603@qq.com</span></div>
+              <div class="dlbl">密码</div>
+              <div class="dfield"><span>•••••••••</span></div>
+              <div class="dlbl">认证方式</div>
+              <div class="dfield"><span>基础认证 (Basic)</span><span style="color:#94a3b8">▾</span></div>
+              <span class="mini" style="display:flex;width:100%;height:26px;margin-top:8px">测试连接</span>
+            </div>
+            <div class="dcard">
+              <p class="dslabel">自动同步</p>
+              <div class="dswrow"><div style="flex:1"><div class="t">基于时间的同步</div><div class="d">按设定间隔定期运行同步。</div></div><div class="dsw" style="background:hsl(var(--muted))"></div></div>
+              <div class="dswrow"><div style="flex:1"><div class="t">启动时同步</div><div class="d">浏览器启动后按策略执行一次。</div></div><div class="dsw" style="background:hsl(var(--muted))"></div></div>
+              <div class="dswrow" style="border-bottom:none"><div style="flex:1"><div class="t">变更时同步</div><div class="d">本地书签变更后自动按当前策略同步一次。</div></div><div class="dsw"></div></div>
+              <div style="border-left:2px solid hsl(38 92% 50% / .5);padding-left:8px;margin-top:6px">
+                <div style="font-size:8.5px;font-weight:800;color:#a4690a;margin-bottom:5px">以下两项依赖「变更时同步」</div>
+                <div class="dlbl" style="margin-top:0">变更同步延迟 (秒)</div>
+                <div class="dfield"><span>10</span></div>
+              </div>
+              <div class="dlbl">同步策略</div>
+              <div class="dfield"><span>合并本地与云端更改（推荐）</span><span style="color:#94a3b8">▾</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+                <div><div class="dlbl" style="margin-top:0">同步间隔 (分钟)</div><div class="dfield"><span>60</span></div></div>
+                <div><div class="dlbl" style="margin-top:0">备份保留上限</div><div class="dfield"><span>10</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>好处</b>：白底按钮终于有轮廓，输入框不靠底色差也认得出来；一次改一个值，四个页面统一。</li><li><b>代价</b>：线条整体变重，卡片之间、开关行之间的分隔线会比现在明显。</li></ul>
+</section>
+
+<!-- 放大样张 -->
+<section class="zoom">
+  <h3>放大看这条线</h3>
+  <p>左边这块是线色本身铺开的样子，右边是 1px 线放在白卡上的实际效果。色块之间的差就是你在页面里看到的那条线。</p>
+  <div class="zoompair">
+    <div class="zcol now">
+      <div class="cap">现状 · #e1e7ef</div>
+      <div class="zband" style="background:#e1e7ef"></div>
+      <div class="zcard">
+        <div class="zfield">https://dav.jianguoyun.com/dav/</div>
+        <div class="zbtn">测试连接</div>
+        <div class="zrow"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+    <div class="zcol deep">
+      <div class="cap">加深 · #d8e1ee</div>
+      <div class="zband" style="background:#d8e1ee"></div>
+      <div class="zcard">
+        <div class="zfield">https://dav.jianguoyun.com/dav/</div>
+        <div class="zbtn">测试连接</div>
+        <div class="zrow"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="tbl">
+  <h3>到底改了什么</h3>
+  <table>
+    <tr><th style="width:170px">项</th><th>现状</th><th>加深后</th></tr>
+    <tr><td>线色 <code>--border</code> / <code>--input</code></td><td><span class="chip" style="background:#e1e7ef"></span>#e1e7ef</td><td><span class="chip deep" style="background:#d8e1ee"></span>#d8e1ee</td></tr>
+    <tr><td>卡片 / 画布 / 输入框填充</td><td>#fff / #f7f9fc / #f7f9fc</td><td>完全不变</td></tr>
+    <tr><td>主按钮蓝</td><td><span class="chip" style="background:hsl(224 76% 56%)"></span>#3a67e4</td><td>完全不变</td></tr>
+    <tr><td>影响页面</td><td>—</td><td>云端、AI、备份、日志、弹窗共用同一个值</td></tr>
+    <tr><td>回滚方式</td><td>—</td><td>把一个变量改回 #e1e7ef</td></tr>
+  </table>
+</div>
+
+<p class="note">只动颜色，不动布局、文案、交互。真机上如果觉得线太重，还有更小的一档 <code>#dde5f0</code> 可以再降。</p>
+
+</body></html>
