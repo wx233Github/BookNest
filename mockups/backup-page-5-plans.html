@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>备份与恢复页 · 五个方案（三个动作全部可见）</title>
+<style>
+:root{--primary:224 76% 56%;--muted:210 40% 96.1%;--mfg:215.4 16.3% 46.9%;--border:214.3 32% 91%;--bg:210 40% 97%;--danger:0 72% 51%;--fg:222 47% 11%}
+*{box-sizing:border-box}
+body{margin:0;background:#e4eaf2;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 16px 46px}
+.lead,.sec,.tbl{max-width:1120px;margin:0 auto}
+.lead h1{font-size:18px;font-weight:800;margin:0 0 8px}
+.lead p{margin:0 0 7px;font-size:12.5px;line-height:1.75;color:#475569}
+.lead b{color:hsl(var(--fg))}
+.lead .rule{background:#fff;border-left:3px solid hsl(var(--primary));padding:9px 12px;border-radius:8px;margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#475569}
+.sec{margin-top:24px;background:#fff;border:1px solid #d3dde9;border-radius:14px;padding:16px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{font-size:15px;font-weight:800;margin:0}
+.sech .who{font-size:11.5px;color:#94a3b8;font-weight:700}
+.secp{font-size:12px;color:#475569;line-height:1.7;margin:7px 0 0}
+.frames{display:flex;gap:20px;align-items:flex-start;margin-top:13px;flex-wrap:wrap}
+.phone{width:360px;flex:none;background:hsl(var(--bg));border-radius:18px;border:1px solid #d0dae6;box-shadow:0 2px 10px rgba(30,40,80,.07);overflow:hidden}
+.pillbar{display:flex;gap:6px;padding:9px 10px;background:#fff;border-bottom:1px solid hsl(var(--border));overflow:hidden}
+.pill{flex:none;height:29px;display:inline-flex;align-items:center;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:hsl(var(--mfg));white-space:nowrap}
+.pill.on{background:#fff;border:1px solid hsl(var(--border));color:hsl(var(--fg))}
+.ptitle{padding:9px 12px 0;font-size:15px;font-weight:800}
+.body{padding:9px 9px 12px}
+.card{background:#fff;border-radius:13px;padding:13px;box-shadow:0 1px 3px rgba(30,40,80,.07)}
+.card+.card{margin-top:10px}
+.slabel{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:hsl(var(--mfg));margin:0 0 9px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid transparent;padding:0 10px;white-space:nowrap}
+.btn.outline{background:#fff;border-color:hsl(var(--border));color:#334155}
+.btn.primary{background:hsl(var(--primary));color:#fff}
+.btn.ghost{background:hsl(var(--muted));color:#3f4a5a}
+.btn.sm{height:29px;font-size:11.5px;padding:0 8px;border-radius:7px}
+.btn.danger{background:hsl(var(--danger)/.12);color:hsl(var(--danger))}
+.btn.dangerline{background:#fff;border-color:hsl(var(--danger)/.4);color:hsl(var(--danger))}
+.btn.active{background:hsl(var(--primary)/.12);color:hsl(var(--primary));font-weight:800}
+.btn[disabled]{opacity:.45}
+.sw{width:36px;height:21px;border-radius:999px;background:hsl(var(--primary));position:relative;flex:none}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;transform:translateX(15px)}
+.policy{font-size:10.5px;color:hsl(var(--mfg));background:hsl(var(--muted)/.6);border-radius:7px;padding:6px 8px;margin-bottom:9px;line-height:1.5}
+.thirds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tag{display:inline-block;background:hsl(38 92% 50% / .16);color:#a4690a;font-size:10px;font-weight:800;border-radius:999px;padding:1px 7px;margin-left:5px}
+/* A 行内联排 */
+.lrow{padding:8px 0;border-top:1px solid hsl(var(--border)/.7)}
+.lrow:first-of-type{border-top:none}
+.lmain{font-size:12.5px;font-weight:800}
+.lmeta{font-size:11px;color:hsl(var(--mfg));margin-top:2px}
+.lacts{display:flex;gap:5px;margin-top:7px}
+/* C 主从 */
+.mrow{display:flex;gap:9px;align-items:center;padding:9px 8px;border-radius:9px;border:1px solid transparent}
+.mrow.on{border-color:hsl(var(--primary));background:hsl(var(--primary)/.06)}
+.detail{margin-top:10px;background:hsl(var(--muted)/.5);border-radius:10px;padding:11px}
+/* D 时间轴 */
+.ritem{display:flex;gap:9px;padding:8px 0}
+.rdot{width:9px;height:9px;border-radius:50%;background:hsl(var(--border));flex:none;margin-top:8px}
+.ritem.now .rdot{background:hsl(var(--primary));box-shadow:0 0 0 3px hsl(var(--primary)/.16)}
+.ritem.kept .rdot{background:hsl(38 92% 50%)}
+.rbody{flex:1;min-width:0;border-top:1px solid hsl(var(--border)/.7);padding-top:7px}
+.ritem:first-child .rbody{border-top:none;padding-top:0}
+/* E 顶部工具条 */
+.toolbar{display:flex;gap:6px;align-items:center;background:hsl(var(--muted)/.55);border-radius:10px;padding:7px;margin-bottom:9px}
+.pick{display:flex;gap:9px;align-items:center;padding:8px;border-radius:9px;border:1px solid transparent}
+.pick.on{border-color:hsl(var(--primary));background:hsl(var(--primary)/.06)}
+.radio{width:15px;height:15px;border-radius:50%;border:1.5px solid hsl(var(--border));flex:none;background:#fff}
+.pick.on .radio{border-color:hsl(var(--primary));box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 8px hsl(var(--primary))}
+/* 桌面 */
+.deskfit{width:600px;max-width:100%;flex:none;margin-top:3px;overflow:hidden}
+.desk{width:100%;background:#f7f9fc;border:1px solid #cfd9e6;border-radius:13px;overflow:hidden;box-shadow:0 2px 12px rgba(30,40,80,.08)}
+.dbar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#eef2f8;border-bottom:1px solid #d8e1ec;font-size:10px;color:#8a97a8}
+.dot{width:8px;height:8px;border-radius:50%;background:#c9d4e2}
+.dbody{display:flex;min-height:290px}
+.dside{width:118px;background:#fff;border-right:1px solid #e3e9f1;padding:11px 9px;flex:none}
+.brand{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;margin-bottom:10px}
+.logo{width:18px;height:18px;border-radius:5px;background:hsl(var(--primary));color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800}
+.nav{font-size:9.5px;color:#566274;padding:5px 7px;border-radius:6px;margin-bottom:2px}
+.nav.on{background:#fff;border:1px solid hsl(var(--border));font-weight:800;color:hsl(var(--fg))}
+.dmain{flex:1;padding:11px 12px;min-width:0}
+.dhead{font-size:12.5px;font-weight:800;margin:0}
+.dsub{font-size:9.5px;color:#8a97a8;margin:2px 0 9px}
+.dcard{background:#fff;border-radius:9px;padding:10px;box-shadow:0 1px 2px rgba(30,40,80,.06)}
+.dslabel{font-size:8.5px;font-weight:800;letter-spacing:.07em;color:hsl(var(--mfg));margin:0 0 7px}
+.mini{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:9.5px;font-weight:700;background:hsl(var(--muted));color:#48525f;white-space:nowrap}
+.mini.primary{background:hsl(var(--primary));color:#fff}
+.mini.d{background:hsl(var(--danger)/.12);color:hsl(var(--danger))}
+.mini.line{background:#fff;border:1px solid hsl(var(--border))}
+.mini.active{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th{font-size:8.5px;font-weight:800;color:hsl(var(--mfg));text-align:left;padding:5px 6px;border-bottom:1px solid hsl(var(--border))}
+td{font-size:9.5px;padding:5px 6px;border-bottom:1px solid hsl(var(--border)/.6)}
+td.r,th.r{text-align:right}
+.dgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ul{display:flex;gap:14px;flex-wrap:wrap;margin:11px 0 0;padding:0;list-style:none}
+.ul li{font-size:11.5px;line-height:1.7;color:#475569;flex:1 1 200px;min-width:180px}
+.ul b{color:hsl(var(--fg))}
+.tbl{margin-top:24px;background:#fff;border:1px solid #d3dde9;border-radius:14px;padding:14px 16px}
+.tbl h3{font-size:13.5px;font-weight:800;margin:0 0 10px}
+.tbl table{font-size:11px}
+.tbl th,.tbl td{padding:7px 8px;font-size:11px;vertical-align:top}
+.tbl td:first-child{font-weight:800;white-space:nowrap}
+.note{max-width:1120px;margin:14px auto 0;font-size:11.5px;color:#94a3b8;line-height:1.7}
+@media (max-width:1020px){
+  .frames{flex-direction:column;align-items:center}
+  .phone{width:min(360px,100%)}
+}
+@media (max-width:660px){
+  body{padding:16px 10px 36px}
+  .sec{padding:13px}
+  .deskfit{width:100%;overflow-x:auto}
+  .desk{min-width:580px}
+}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>备份与恢复页 · 五个方案（三个动作一律可见）</h1>
+  <p>上一轮我错在把「永久保留 / 删除」收进 ⋯：备份这件事总共就三个动作，为省一行把它们藏起来，等于用一次点击换一点空间，纯亏。</p>
+  <div class="rule"><b>这一轮的硬约束</b>：每条备份的三个动作<b>永远平铺可见</b>，任何方案都不出现 ⋯ 折叠。五个方案的差别只在「三个动作排成什么样」和「重复几次」。</div>
+  <p style="margin-top:10px">共同修复保持不变：日期写全（<b>12-03 14:22</b>）、文件名不截断、计数精简成「842 项」、永久态文案翻成「取消永久」、错误态只留一个重试、标题与云端/AI 同款。</p>
+</div>
+
+<!-- ===== A ===== -->
+<section class="sec">
+  <div class="sech"><h2>方案 A · 行内联排（最密）</h2><span class="who">三个动作同一行、右对齐，信息压到左侧</span></div>
+  <p class="secp">一条备份只占两行：信息一行、动作一行。三按钮文字完整，不折叠。桌面就是表格 + 操作列。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">备份与恢复</span></div>
+      <div class="ptitle">备份与恢复</div>
+      <div class="body">
+        <div class="card">
+          <div class="row"><p class="slabel" style="margin:0">云端快照</p><span class="spacer"></span>
+            <button class="btn outline sm">刷新</button><button class="btn primary sm">+ 创建</button></div>
+          <div class="policy" style="margin-top:8px">自动保留最近 10 条 · 上次同步 16:22</div>
+          <div class="lrow"><div class="lmain">今天 14:22</div><div class="lmeta">842 项 · 148 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div></div>
+          <div class="lrow"><div class="lmain">昨天 09:30<span class="tag">永久</span></div><div class="lmeta">838 项 · 146 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn active sm">取消永久</button><button class="btn danger sm">删除</button></div></div>
+          <div class="lrow"><div class="lmain">11-29 20:45</div><div class="lmeta">812 项 · 132 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div></div>
+          <div class="lrow"><div class="lmain">11-20 10:10</div><div class="lmeta">790 项 · 128 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 备份与恢复</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav on">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">备份与恢复</p><p class="dsub">自动保留最近 10 条 · 上次同步 16:22</p>
+          <div class="dcard">
+            <div class="row"><p class="dslabel" style="margin:0">云端快照</p><span class="spacer"></span>
+              <span class="mini line">刷新</span><span class="mini primary">+ 创建</span></div>
+            <table>
+              <tr><th>时间</th><th style="width:56px">条目</th><th style="width:60px">容量</th><th class="r" style="width:196px">操作</th></tr>
+              <tr><td><b>今天 14:22</b> <span style="color:#8a97a8">2 小时前</span></td><td>842</td><td>148 KB</td><td class="r"><span class="mini">恢复</span> <span class="mini">永久保留</span> <span class="mini d">删除</span></td></tr>
+              <tr><td><b>昨天 09:30</b> <span style="color:#a4690a">永久</span></td><td>838</td><td>146 KB</td><td class="r"><span class="mini">恢复</span> <span class="mini active">取消永久</span> <span class="mini d">删除</span></td></tr>
+              <tr><td><b>11-29 20:45</b> <span style="color:#8a97a8">4 天前</span></td><td>812</td><td>132 KB</td><td class="r"><span class="mini">恢复</span> <span class="mini">永久保留</span> <span class="mini d">删除</span></td></tr>
+              <tr><td><b>11-20 10:10</b> <span style="color:#8a97a8">13 天前</span></td><td>790</td><td>128 KB</td><td class="r"><span class="mini">恢复</span> <span class="mini">永久保留</span> <span class="mini d">删除</span></td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>优点</b>：最省纵向空间，手机一屏 5～6 条。</li><li><b>缺点</b>：每行三个彩色按钮仍显吵，红色「删除」重复 4 次。</li></ul>
+</section>
+
+<!-- ===== B ===== -->
+<section class="sec">
+  <div class="sech"><h2>方案 B · 快照卡 + 三等分按钮</h2><span class="who">每条一张小卡，三个动作等宽铺满</span></div>
+  <p class="secp">把每条备份当成一张卡片，按钮三等分撑满卡片宽度，触控面积最大。桌面排成两列卡，不是表格。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">备份与恢复</span></div>
+      <div class="ptitle">备份与恢复</div>
+      <div class="body">
+        <div class="card">
+          <div class="row"><p class="slabel" style="margin:0">云端快照</p><span class="spacer"></span>
+            <button class="btn outline sm">刷新</button><button class="btn primary sm">+ 创建</button></div>
+          <div class="policy" style="margin-top:8px">自动保留最近 10 条 · 上次同步 16:22</div>
+          <div style="border:1px solid hsl(var(--primary)/.35);background:hsl(var(--primary)/.04);border-radius:10px;padding:9px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">今天 14:22</b><span style="font-size:10.5px;color:hsl(var(--primary));font-weight:800">最新</span></div>
+            <div class="lmeta">2 小时前 · 842 项 · 148 KB</div>
+            <div class="thirds" style="margin-top:8px"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div>
+          </div>
+          <div style="border:1px solid hsl(var(--border));border-radius:10px;padding:9px;margin-top:8px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">昨天 09:30<span class="tag">永久</span></b></div>
+            <div class="lmeta">1 天前 · 838 项 · 146 KB</div>
+            <div class="thirds" style="margin-top:8px"><button class="btn ghost sm">恢复</button><button class="btn active sm">取消永久</button><button class="btn danger sm">删除</button></div>
+          </div>
+          <div style="border:1px solid hsl(var(--border));border-radius:10px;padding:9px;margin-top:8px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">11-29 20:45</b></div>
+            <div class="lmeta">4 天前 · 812 项 · 132 KB</div>
+            <div class="thirds" style="margin-top:8px"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 备份与恢复</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav on">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">备份与恢复</p><p class="dsub">自动保留最近 10 条 · 上次同步 16:22</p>
+          <div class="row" style="margin-bottom:8px"><p class="dslabel" style="margin:0">云端快照</p><span class="spacer"></span><span class="mini line">刷新</span><span class="mini primary">+ 创建</span></div>
+          <div class="dgrid">
+            <div class="dcard" style="border:1px solid hsl(var(--primary)/.35);background:hsl(var(--primary)/.04)">
+              <div style="display:flex;justify-content:space-between"><b style="font-size:10.5px">今天 14:22</b><span style="font-size:9px;color:hsl(var(--primary));font-weight:800">最新</span></div>
+              <div style="font-size:9px;color:hsl(var(--mfg));margin-top:2px">2 小时前 · 842 项 · 148 KB</div>
+              <div class="thirds" style="margin-top:7px"><span class="mini">恢复</span><span class="mini">永久保留</span><span class="mini d">删除</span></div>
+            </div>
+            <div class="dcard">
+              <div style="display:flex;justify-content:space-between"><b style="font-size:10.5px">昨天 09:30</b><span style="font-size:9px;color:#a4690a;font-weight:800">永久</span></div>
+              <div style="font-size:9px;color:hsl(var(--mfg));margin-top:2px">1 天前 · 838 项 · 146 KB</div>
+              <div class="thirds" style="margin-top:7px"><span class="mini">恢复</span><span class="mini active">取消永久</span><span class="mini d">删除</span></div>
+            </div>
+            <div class="dcard">
+              <div style="display:flex;justify-content:space-between"><b style="font-size:10.5px">11-29 20:45</b></div>
+              <div style="font-size:9px;color:hsl(var(--mfg));margin-top:2px">4 天前 · 812 项 · 132 KB</div>
+              <div class="thirds" style="margin-top:7px"><span class="mini">恢复</span><span class="mini">永久保留</span><span class="mini d">删除</span></div>
+            </div>
+            <div class="dcard">
+              <div style="display:flex;justify-content:space-between"><b style="font-size:10.5px">11-20 10:10</b></div>
+              <div style="font-size:9px;color:hsl(var(--mfg));margin-top:2px">13 天前 · 790 项 · 128 KB</div>
+              <div class="thirds" style="margin-top:7px"><span class="mini">恢复</span><span class="mini">永久保留</span><span class="mini d">删除</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>优点</b>：三按钮等宽，拇指好点；「最新」这张一眼可辨。</li><li><b>缺点</b>：一屏只看 3 条；桌面卡片网格里「操作」不对齐，扫读成本略高。</li></ul>
+</section>
+
+<!-- ===== C ===== -->
+<section class="sec">
+  <div class="sech"><h2>方案 C · 主从（选中一条，动作出现一次）</h2><span class="who">列表只负责选，三个动作只在详情里出现一份</span></div>
+  <p class="secp">列表每行只有时间和条目数，点一行展开详情，详情里三个按钮整宽平铺。全页只有一组动作，不再重复 12 个按钮。桌面左侧列表、右侧详情。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">备份与恢复</span></div>
+      <div class="ptitle">备份与恢复</div>
+      <div class="body">
+        <div class="card">
+          <div class="row"><p class="slabel" style="margin:0">云端快照</p><span class="spacer"></span>
+            <button class="btn outline sm">刷新</button><button class="btn primary sm">+ 创建</button></div>
+          <div class="policy" style="margin-top:8px">自动保留最近 10 条 · 上次同步 16:22</div>
+          <div class="mrow"><div style="flex:1"><div class="lmain">今天 14:22</div><div class="lmeta">842 项 · 148 KB</div></div><span style="color:#94a3b8">⌄</span></div>
+          <div class="mrow on"><div style="flex:1"><div class="lmain">昨天 09:30<span class="tag">永久</span></div><div class="lmeta">838 项 · 146 KB</div></div><span style="color:hsl(var(--primary))">⌃</span></div>
+          <div class="detail">
+            <div style="font-size:11px;color:hsl(var(--mfg));line-height:1.6">将把 <b>838 项</b> 写回当前 842 项书签</div>
+            <div style="display:grid;gap:6px;margin-top:8px">
+              <button class="btn primary" style="width:100%">恢复到这一份</button>
+              <div class="thirds" style="grid-template-columns:1fr 1fr">
+                <button class="btn active">取消永久</button><button class="btn danger">删除这份</button>
+              </div>
+            </div>
+          </div>
+          <div class="mrow"><div style="flex:1"><div class="lmain">11-29 20:45</div><div class="lmeta">812 项 · 132 KB</div></div><span style="color:#94a3b8">⌄</span></div>
+          <div class="mrow" style="border-top:1px solid hsl(var(--border)/.7);border-radius:0"><div style="flex:1"><div class="lmain">11-20 10:10</div><div class="lmeta">790 项 · 128 KB</div></div><span style="color:#94a3b8">⌄</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 备份与恢复</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav on">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">备份与恢复</p><p class="dsub">自动保留最近 10 条 · 上次同步 16:22</p>
+          <div style="display:flex;gap:9px">
+            <div class="dcard" style="flex:0 0 224px">
+              <p class="dslabel">云端快照</p>
+              <div style="display:flex;flex-direction:column;gap:4px">
+                <div style="padding:6px 7px;border-radius:7px;border:1px solid hsl(var(--border))"><b style="font-size:10px">今天 14:22</b><div style="font-size:9px;color:hsl(var(--mfg))">842 项 · 148 KB</div></div>
+                <div style="padding:6px 7px;border-radius:7px;border:1px solid hsl(var(--primary));background:hsl(var(--primary)/.06)"><b style="font-size:10px">昨天 09:30</b><div style="font-size:9px;color:#a4690a">永久 · 838 项</div></div>
+                <div style="padding:6px 7px;border-radius:7px;border:1px solid hsl(var(--border))"><b style="font-size:10px">11-29 20:45</b><div style="font-size:9px;color:hsl(var(--mfg))">812 项 · 132 KB</div></div>
+                <div style="padding:6px 7px;border-radius:7px;border:1px solid hsl(var(--border))"><b style="font-size:10px">11-20 10:10</b><div style="font-size:9px;color:hsl(var(--mfg))">790 项 · 128 KB</div></div>
+              </div>
+              <div class="row" style="margin-top:8px"><span class="mini line">刷新</span><span class="mini primary">+ 创建</span></div>
+            </div>
+            <div class="dcard" style="flex:1">
+              <p class="dslabel">昨天 09:30 · 永久保留</p>
+              <div style="font-size:9.5px;color:hsl(var(--mfg));line-height:1.7">838 项书签（含 63 个文件夹）· 146 KB<br>将把 838 项写回当前 842 项</div>
+              <div style="display:grid;gap:6px;margin-top:9px">
+                <span class="mini primary" style="justify-content:center;height:26px">恢复到这一份</span>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><span class="mini active" style="justify-content:center;height:26px">取消永久</span><span class="mini d" style="justify-content:center;height:26px">删除这份</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>优点</b>：全页只有一组动作，恢复前能读到「将写回什么」。</li><li><b>缺点</b>：恢复从 1 次点击变 2 次；列表本身不显示动作，新用户可能找不到。</li></ul>
+</section>
+
+<!-- ===== D ===== -->
+<section class="sec">
+  <div class="sech"><h2>方案 D · 时间轴 + 行内三按钮</h2><span class="who">时间成为主线，动作跟在每个时间点下面</span></div>
+  <p class="secp">左侧一条时间轴，圆点标最新（蓝）与永久（黄），每个时间点下方三个按钮平铺。读起来像「历史记录」，而不是文件清单。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">备份与恢复</span></div>
+      <div class="ptitle">备份与恢复</div>
+      <div class="body">
+        <div class="card">
+          <div class="row"><p class="slabel" style="margin:0">云端快照</p><span class="spacer"></span>
+            <button class="btn outline sm">刷新</button><button class="btn primary sm">+ 创建</button></div>
+          <div class="policy" style="margin-top:8px">自动保留最近 10 条 · 上次同步 16:22</div>
+          <div class="ritem now"><div class="rdot"></div><div class="rbody">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">今天 14:22</b><span style="font-size:10px;color:hsl(var(--primary));font-weight:800">最新</span></div>
+            <div class="lmeta">2 小时前 · 842 项 · 148 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div>
+          </div></div>
+          <div class="ritem kept"><div class="rdot"></div><div class="rbody">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">昨天 09:30</b><span class="tag" style="margin:0">永久</span></div>
+            <div class="lmeta">1 天前 · 838 项 · 146 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn active sm">取消永久</button><button class="btn danger sm">删除</button></div>
+          </div></div>
+          <div class="ritem"><div class="rdot"></div><div class="rbody">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:12.5px">11-29 20:45</b></div>
+            <div class="lmeta">4 天前 · 812 项 · 132 KB</div>
+            <div class="lacts"><button class="btn ghost sm">恢复</button><button class="btn ghost sm">永久保留</button><button class="btn danger sm">删除</button></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 备份与恢复</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav on">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">备份与恢复</p><p class="dsub">自动保留最近 10 条 · 上次同步 16:22</p>
+          <div style="display:flex;gap:9px">
+            <div class="dcard" style="flex:1">
+              <div class="row"><p class="dslabel" style="margin:0">云端快照</p><span class="spacer"></span><span class="mini line">刷新</span><span class="mini primary">+ 创建</span></div>
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;gap:8px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:hsl(var(--primary));margin-top:4px;flex:none;box-shadow:0 0 0 3px hsl(var(--primary)/.16)"></span>
+                  <div style="flex:1"><b style="font-size:10px">今天 14:22</b> <span style="font-size:9px;color:#8a97a8">2 小时前 · 842 项 · 148 KB</span>
+                    <div style="display:flex;gap:4px;margin-top:4px"><span class="mini">恢复</span><span class="mini">永久保留</span><span class="mini d">删除</span></div></div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:hsl(38 92% 50%);margin-top:4px;flex:none"></span>
+                  <div style="flex:1"><b style="font-size:10px">昨天 09:30</b> <span style="font-size:9px;color:#a4690a">永久 · 838 项 · 146 KB</span>
+                    <div style="display:flex;gap:4px;margin-top:4px"><span class="mini">恢复</span><span class="mini active">取消永久</span><span class="mini d">删除</span></div></div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:hsl(var(--border));margin-top:4px;flex:none"></span>
+                  <div style="flex:1"><b style="font-size:10px">11-29 20:45</b> <span style="font-size:9px;color:#8a97a8">4 天前 · 812 项 · 132 KB</span>
+                    <div style="display:flex;gap:4px;margin-top:4px"><span class="mini">恢复</span><span class="mini">永久保留</span><span class="mini d">删除</span></div></div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:hsl(var(--border));margin-top:4px;flex:none"></span>
+                  <div style="flex:1"><b style="font-size:10px">11-20 10:10</b> <span style="font-size:9px;color:#8a97a8">13 天前 · 790 项 · 128 KB</span>
+                    <div style="display:flex;gap:4px;margin-top:4px"><span class="mini">恢复</span><span class="mini">永久保留</span><span class="mini d">删除</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="dcard" style="flex:0 0 176px">
+              <p class="dslabel">保留策略</p>
+              <div style="font-size:9.5px;color:hsl(var(--mfg));line-height:1.7">自动保留最近 10 条<br>标记永久的不会被清理<br>当前占用 4 条 · 552 KB</div>
+              <div style="margin-top:8px"><span class="mini line">管理设置文件</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>优点</b>：时间轴让人一眼看出「多久没备份了」；策略卡与列表分开。</li><li><b>缺点</b>：圆点 + 三个按钮让每条占 3 行，一屏 3 条。</li></ul>
+</section>
+
+<!-- ===== E ===== -->
+<section class="sec">
+  <div class="sech"><h2>方案 E · 顶部工具条 + 单选列表</h2><span class="who">三个动作固定在顶上，作用在选中的那一条</span></div>
+  <p class="secp">恢复/永久/删除三条动作做成顶部工具条，永远可见、永不折叠；列表只负责单选。没选中时工具条是灰的，选了才亮——「我现在要动哪一条」始终清楚。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">备份与恢复</span></div>
+      <div class="ptitle">备份与恢复</div>
+      <div class="body">
+        <div class="card">
+          <div class="toolbar">
+            <button class="btn primary sm" style="flex:1">恢复到选中</button>
+            <button class="btn ghost sm" style="flex:1">永久</button>
+            <button class="btn danger sm" style="flex:1">删除</button>
+          </div>
+          <div style="font-size:10.5px;color:hsl(var(--mfg));margin-bottom:7px">已选：昨天 09:30（838 项）</div>
+          <div class="pick"><div class="radio"></div><div style="flex:1"><div class="lmain">今天 14:22</div><div class="lmeta">842 项 · 148 KB</div></div></div>
+          <div class="pick on"><div class="radio"></div><div style="flex:1"><div class="lmain">昨天 09:30<span class="tag">永久</span></div><div class="lmeta">838 项 · 146 KB</div></div></div>
+          <div class="pick"><div class="radio"></div><div style="flex:1"><div class="lmain">11-29 20:45</div><div class="lmeta">812 项 · 132 KB</div></div></div>
+          <div class="pick"><div class="radio"></div><div style="flex:1"><div class="lmain">11-20 10:10</div><div class="lmeta">790 项 · 128 KB</div></div></div>
+          <div class="row" style="margin-top:9px"><button class="btn outline sm">刷新</button><button class="btn primary sm">+ 创建</button>
+            <span class="spacer"></span><span style="font-size:10px;color:hsl(var(--mfg))">保留 10 条</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">设置 · 备份与恢复</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav on">备份与恢复</div><div class="nav">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">备份与恢复</p><p class="dsub">选中一条，再用上方动作处理它</p>
+          <div class="dcard">
+            <div class="toolbar" style="margin-bottom:9px">
+              <span class="mini primary" style="height:26px;padding:0 12px">恢复到选中</span>
+              <span class="mini" style="height:26px;padding:0 12px">永久</span>
+              <span class="mini d" style="height:26px;padding:0 12px">删除</span>
+              <span class="spacer"></span>
+              <span style="font-size:9px;color:#8a97a8">已选：昨天 09:30</span>
+              <span class="mini line">刷新</span><span class="mini primary">+ 创建</span>
+            </div>
+            <table>
+              <tr><th style="width:22px"></th><th>时间</th><th style="width:56px">条目</th><th style="width:60px">容量</th><th class="r" style="width:56px">状态</th></tr>
+              <tr><td><span style="display:block;width:12px;height:12px;border-radius:50%;border:1.5px solid hsl(var(--border));background:#fff"></span></td><td><b>今天 14:22</b> <span style="color:#8a97a8">2 小时前</span></td><td>842</td><td>148 KB</td><td class="r">—</td></tr>
+              <tr style="background:hsl(var(--primary)/.06)"><td><span style="display:block;width:12px;height:12px;border-radius:50%;border:1.5px solid hsl(var(--primary));box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 7px hsl(var(--primary))"></span></td><td><b>昨天 09:30</b> <span style="color:#a4690a">1 天前</span></td><td>838</td><td>146 KB</td><td class="r" style="color:#a4690a;font-weight:800">永久</td></tr>
+              <tr><td><span style="display:block;width:12px;height:12px;border-radius:50%;border:1.5px solid hsl(var(--border));background:#fff"></span></td><td><b>11-29 20:45</b> <span style="color:#8a97a8">4 天前</span></td><td>812</td><td>132 KB</td><td class="r">—</td></tr>
+              <tr><td><span style="display:block;width:12px;height:12px;border-radius:50%;border:1.5px solid hsl(var(--border));background:#fff"></span></td><td><b>11-20 10:10</b> <span style="color:#8a97a8">13 天前</span></td><td>790</td><td>128 KB</td><td class="r">—</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>优点</b>：三个动作只出现一次、永远可见、永不折叠；一次只处理一条，误删风险最低。</li><li><b>缺点</b>：需要「先选再操作」的认知；桌面表格多一列单选。</li></ul>
+</section>
+
+<div class="tbl">
+  <h3>五个方案怎么选</h3>
+  <table>
+    <tr><th style="width:130px"></th><th>A 行内联排</th><th>B 快照卡</th><th>C 主从</th><th>D 时间轴</th><th>E 顶部工具条</th></tr>
+    <tr><td>三个动作是否可见</td><td>每条可见</td><td>每条可见</td><td>只有选中那条可见</td><td>每条可见</td><td>顶部一处可见</td></tr>
+    <tr><td>手机一屏条数</td><td><b>5～6</b></td><td>3</td><td>4（展开时 2）</td><td>3</td><td><b>5～6</b></td></tr>
+    <tr><td>恢复点击数</td><td>1</td><td>1</td><td>2</td><td>1</td><td>2</td></tr>
+    <tr><td>误删风险</td><td>中（红色按钮重复）</td><td>中</td><td>低</td><td>中</td><td><b>最低</b></td></tr>
+    <tr><td>桌面形态</td><td>表格</td><td>卡片网格</td><td>左右分栏</td><td>时间轴 + 侧卡</td><td>工具条 + 表格</td></tr>
+    <tr><td>改动量</td><td>小</td><td>中</td><td>中大</td><td>中</td><td>中</td></tr>
+  </table>
+</div>
+
+<p class="note">五个方案都还没动代码。上一轮的「⋯ 折叠」已全部移除，不再出现在任何一版里。</p>
+
+</body></html>
