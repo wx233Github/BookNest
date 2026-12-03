@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultSettings } from '@/lib/dashboard-defaults';
-import { getActiveAiProfile, getActiveAiProvider, normalizeAiSettings, switchAiProvider, updateAiProfile } from '@/lib/ai-settings';
-import { getAiDraftState } from '@/lib/ai-draft-state';
+import { getActiveAiProfile, getActiveAiProvider, normalizeAiSettings, switchAiProvider } from '@/lib/ai-settings';
 import { optionsBackupMeta, aiProviderMeta, optionsCloudFieldMeta, optionsFeedbackText, optionsLogsMeta, optionsTabMeta, optionsToastText, optionsNavItems, type OptionsTabId } from '@/lib/app-config';
 import { extensionApi, type ConnectionTestResult } from '@/lib/extension';
 import type { DashboardData, SettingsData } from '@/lib/dashboard-types';
@@ -10,7 +9,7 @@ import type { ConfigBackupScope } from '@/core/types/config-backup';
 import type { ConfigBackupImportSummary } from '@/lib/config-backup-entry-actions';
 import type { SyncProgress } from '@/core/types/sync';
 import type { OptionsFieldPath, OptionsFormFieldSchema } from '@/lib/app-config';
-import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, getPageSaveAction, resolveCloudFieldDisabled, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
+import { getLastSavedSettingsBaseline, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, describeLogFilters, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, getPageSaveAction, resolveAiFieldDisabled, resolveCloudFieldDisabled, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
 import { getSyncCenterDetailItems, getSyncCenterViewModel } from '@/lib/sync-center-view-model';
 import { LOG_RETENTION_DAYS, MAX_LOG_COUNT } from '@/lib/logs';
 import { BUILD_STAMP, getExtensionVersion } from '@/lib/build-stamp';
@@ -102,7 +101,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     state: 'idle',
     message: '',
   });
-  const [aiFeedback, setAiFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   /** 关闭书签箱确认：锚点是 AI 分区容器 */
   const inboxDisableConfirm = useConfirmRequest();
   const aiSectionRef = useRef<HTMLDivElement | null>(null);
@@ -210,18 +208,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const activeProvider = getActiveAiProvider(displayedAiSettings);
   const activeProfile = getActiveAiProfile(displayedAiSettings);
   const providerMeta = aiProviderMeta[activeProvider] ?? aiProviderMeta.openai;
-  const {
-    hasPendingChanges: hasAiPendingChanges,
-    shouldShowUndo: shouldShowUndoAiChanges,
-  } = useMemo(
-    () =>
-      getAiDraftState({
-        draft,
-        persisted: persistedBaseline,
-        selectedProvider: selectedAiProvider,
-      }),
-    [draft, persistedBaseline, selectedAiProvider]
-  );
   const isWebdavTestReady = useMemo(() => {
     if (!draft.webdav.enabled) return false;
     if (!draft.webdav.baseUrl?.trim()) return false;
@@ -252,7 +238,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     if (previousTabRef.current !== activeTab) {
       setWebdavTest({ state: 'idle', message: '' });
       setAiTest({ state: 'idle', message: '' });
-      setAiFeedback(null);
       setSaveState('idle');
       setBackupFeedback(null);
       setBackupDialogError('');
@@ -329,15 +314,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   }, [saveState]);
 
   useEffect(() => {
-    if (!aiFeedback) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => setAiFeedback(null), 1600);
-    return () => window.clearTimeout(timer);
-  }, [aiFeedback]);
-
-  useEffect(() => {
     if (webdavTest.state !== 'idle' || webdavTest.message) {
       setWebdavTest({ state: 'stale', message: optionsFeedbackText.testState.stale });
     }
@@ -347,7 +323,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     if (aiTest.state !== 'idle' || aiTest.message) {
       setAiTest({ state: 'stale', message: optionsFeedbackText.testState.stale });
     }
-    setAiFeedback(null);
   }, [activeProfile.baseUrl, activeProfile.apiKey, activeProfile.model, activeProvider, draft.ai.enabled]);
 
   // 只有用户真正操作过页面后再挂 beforeunload，避免首次加载/刷新时
@@ -383,13 +358,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
 
   const getAiSavePayload = () => (selectedAiProvider === getActiveAiProvider(draft) ? draft : switchAiProvider(draft, selectedAiProvider));
   const getSavePayload = () => (activeTab === 'ai' ? getAiSavePayload() : draft);
-
-  const handleUndoAiChanges = () => {
-    const restoredProfile = getActiveAiProfile(persistedDisplayedAiSettings);
-    handleAiSettingsChange(updateAiProfile(draft, selectedAiProvider, () => ({ ...restoredProfile })));
-    setAiTest({ state: 'idle', message: '' });
-    setAiFeedback({ tone: 'success', message: '已撤销当前供应商的修改。' });
-  };
 
   const handleSave = async () => {
     try {
@@ -550,7 +518,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     onDraftChange(normalizedPersistedSettings);
     setWebdavTest({ state: 'idle', message: '' });
     setAiTest({ state: 'idle', message: '' });
-    setAiFeedback({ tone: 'info', message: '' });
     setSaveState('idle');
   };
 
@@ -669,7 +636,11 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
             ...row,
             field: {
               ...row.field,
-              disabled: row.field.path === 'ai.enabled' ? false : !draft.ai.enabled,
+              disabled: resolveAiFieldDisabled({
+                path: row.field.path,
+                enabled: draft.ai.enabled,
+                providerSupported: providerMeta.supported,
+              }),
             },
           };
         }
@@ -677,45 +648,33 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
         return {
           ...row,
           fields: row.fields.map((field) => {
+            const disabled = resolveAiFieldDisabled({
+              path: field.path,
+              enabled: draft.ai.enabled,
+              providerSupported: providerMeta.supported,
+            });
+
             if (field.path === 'ai.baseUrl') {
-              return {
-                ...field,
-                description: providerMeta.baseUrlDescription,
-                placeholder: providerMeta.baseUrlPlaceholder,
-                disabled: !providerMeta.supported,
-              };
+              return { ...field, description: providerMeta.baseUrlDescription, placeholder: providerMeta.baseUrlPlaceholder, disabled };
             }
 
             if (field.path === 'ai.apiKey') {
-              return {
-                ...field,
-                label: providerMeta.apiKeyLabel,
-                description: providerMeta.apiKeyDescription,
-                disabled: !providerMeta.supported,
-              };
+              return { ...field, label: providerMeta.apiKeyLabel, description: providerMeta.apiKeyDescription, disabled };
             }
 
             if (field.path === 'ai.model') {
-              return {
-                ...field,
-                description: providerMeta.modelDescription,
-                placeholder: providerMeta.modelPlaceholder,
-                disabled: !providerMeta.supported,
-              };
+              return { ...field, description: providerMeta.modelDescription, placeholder: providerMeta.modelPlaceholder, disabled };
             }
 
-            return {
-              ...field,
-              disabled: !providerMeta.supported,
-            };
+            return { ...field, disabled };
           }),
         };
       }),
     [aiFormSchema, providerMeta, draft.ai.enabled]
   );
   const cloudSection = getOptionsSectionActions('cloud', { testWebdav: handleTestWebdav, saveCloud: handleSave });
-  const aiSection = getOptionsSectionActions('ai', { testAi: handleTestAi, saveAi: handleSave });
-  const backupSection = getOptionsSectionActions('backup', { createBackup: onCreateBackup, saveBackup: handleSave });
+  const aiSection = getOptionsSectionActions('ai', { testAi: handleTestAi });
+  const backupSection = getOptionsSectionActions('backup', { createBackup: onCreateBackup });
   const handleResetLogFilters = () => {
     setLogLevel('all');
     setLogKeyword('');
@@ -1002,6 +961,11 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     testState: webdavTest.state,
     testMessage: webdavTest.message,
   });
+  /** AI 分区同理：只显示连接测试结果 */
+  const aiTestFeedback = getOptionsActionFeedback({
+    testState: aiTest.state,
+    testMessage: aiTest.message,
+  });
   /** 页头保存按钮：整页一个动作，各分区不再各挂一个 */
   const pageSave = getPageSaveAction({ saveState, isDirty });
   const activeTabMeta = optionsTabMeta[activeTab];
@@ -1014,11 +978,11 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     activeProvider,
     activeTab,
     activeTabButtonRef,
-    aiFeedback,
     aiFormSchema,
     aiSection,
     aiSectionRef,
     aiTest,
+    aiTestFeedback,
     areCloudActionsAvailable,
     backupConfirm,
     backupDialogError,
@@ -1084,8 +1048,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     handleTestAi,
     handleTestWebdav,
     handleToggleBackupPermanent,
-    handleUndoAiChanges,
-    hasAiPendingChanges,
     hasLogFilters,
     inboxDisableConfirm,
     isAiTestReady,
@@ -1123,7 +1085,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     scheduleBackupRefreshTimer,
     selectedAiProvider,
     setActiveTab,
-    setAiFeedback,
     setAiTest,
     setBackupDialogError,
     setBackupFeedback,
@@ -1151,7 +1112,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setSyncDetailLimit,
     setSyncDetailNodeType,
     setWebdavTest,
-    shouldShowUndoAiChanges,
     showEncryptionPassword,
     showScrollToTop,
     showSyncDetails,

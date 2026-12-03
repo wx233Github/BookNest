@@ -718,6 +718,31 @@ export const getOptionsFormSchema = (kind: 'cloud' | 'ai') => (kind === 'cloud' 
 
 export const getOptionsSectionSchema = (tab: keyof typeof optionsSectionSchemas) => optionsSectionSchemas[tab];
 
+/**
+ * AI 字段的置灰规则：与云端页的 resolveCloudFieldDisabled 同一个思路——
+ * 关闭总开关后整块失效（只有总开关本身可点），provider 不支持时接入字段再失效。
+ * 提供商下拉只受总开关控制，否则选了不支持的 provider 就换不回来。
+ */
+export const resolveAiFieldDisabled = ({
+  path,
+  enabled,
+  providerSupported,
+}: {
+  path: string;
+  enabled: boolean;
+  providerSupported: boolean;
+}): boolean => {
+  if (path === 'ai.enabled') {
+    return false;
+  }
+
+  if (path === 'ai.provider') {
+    return !enabled;
+  }
+
+  return !enabled || !providerSupported;
+};
+
 export const getOptionsSectionActions = (tab: keyof typeof optionsSectionSchemas, handlers: Record<string, () => void>) => {
   const schema = getOptionsSectionSchema(tab);
   const bindAction = (action: NonNullable<typeof schema.footerActions>[number]) => ({

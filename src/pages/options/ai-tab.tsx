@@ -8,7 +8,6 @@ export function AiTab({ page }: { page: OptionsPageState }) {
   const {
     activeProfile,
     activeProvider,
-    aiFeedback,
     aiSection,
     aiSectionRef,
     aiTest,
@@ -19,13 +18,10 @@ export function AiTab({ page }: { page: OptionsPageState }) {
     handleAiFieldChange,
     handleAiSettingsChange,
     handleTestAi,
-    handleUndoAiChanges,
-    hasAiPendingChanges,
+    aiTestFeedback,
     isAiTestReady,
     providerMeta,
-    saveState,
     selectedAiProvider,
-    shouldShowUndoAiChanges,
   } = page;
 
   return (
@@ -44,12 +40,8 @@ export function AiTab({ page }: { page: OptionsPageState }) {
       providerMeta={providerMeta}
       footerActions={aiSection.footerActions}
       aiTest={aiTest}
-      saveState={saveState}
       isAiTestReady={isAiTestReady}
-      hasAiPendingChanges={hasAiPendingChanges}
-      shouldShowUndoAiChanges={shouldShowUndoAiChanges}
-      onUndoAiChanges={handleUndoAiChanges}
-      aiFeedback={aiFeedback}
+      testFeedback={aiTestFeedback}
       onTestAi={handleTestAi}
     />
   </div>

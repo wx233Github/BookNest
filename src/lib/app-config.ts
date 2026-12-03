@@ -20,6 +20,7 @@ import {
   Wifi,
   WandSparkles,
 } from 'lucide-react';
+import type { AIProvider } from '@/core/types/settings';
 import type { DashboardData } from '@/lib/dashboard-types';
 import { resolveRuntimeConfigSection } from '@/lib/runtime-config';
 
@@ -278,7 +279,6 @@ export const optionsAiFieldMeta = {
   modelLabel: '模型名称 (Model)',
   maxBookmarksLabel: '单次整理上限',
   testButtonLabel: '测试 AI 连接',
-  saveButtonLabel: '保存 AI 设置',
   providerOptions: [
     { value: 'openai', label: 'OpenAI' },
     { value: 'deepseek', label: 'DeepSeek' },
@@ -448,7 +448,7 @@ export type OptionsFormFieldSchema =
       path: 'webdav.authType' | 'ai.provider' | 'ai.openaiApiMode' | 'general.syncStrategy';
       label: string;
       placeholder: string;
-      options: ReadonlyArray<{ value: string; label: string }>;
+      options: ReadonlyArray<{ value: string; label: string; disabled?: boolean }>;
       disabled?: boolean;
     };
 
@@ -456,7 +456,13 @@ export type OptionsFormFieldSchema =
  * 表单行所属的分区。页面按顺序把同一分区的行放进同一张卡：
  * 'dependent' 表示这一行依赖上一个开关，需要缩进并置灰呈现。
  */
-export type OptionsFormSection = 'connection' | 'automation' | 'dependent';
+export type OptionsFormSection =
+  | 'connection'
+  | 'automation'
+  | 'dependent'
+  | 'feature'
+  | 'access'
+  | 'tuning';
 
 export type OptionsFormRowSchema =
   | {
@@ -635,6 +641,7 @@ export const optionsCloudFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
 export const optionsAiFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
   {
     kind: 'field',
+    section: 'feature',
     field: {
       kind: 'switch',
       path: 'ai.enabled',
@@ -644,6 +651,7 @@ export const optionsAiFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
   },
   {
     kind: 'field',
+    section: 'feature',
     field: {
       kind: 'switch',
       path: 'ai.autoOrganizeNewBookmarks',
@@ -653,6 +661,7 @@ export const optionsAiFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
   },
   {
     kind: 'field',
+    section: 'feature',
     field: {
       kind: 'switch',
       path: 'ai.enableInbox',
@@ -662,24 +671,33 @@ export const optionsAiFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
   },
   {
     kind: 'field',
+    section: 'access',
     field: {
       kind: 'select',
       path: 'ai.provider',
       label: optionsAiFieldMeta.providerLabel,
       placeholder: optionsAiFieldMeta.providerPlaceholder,
-      options: optionsAiFieldMeta.providerOptions,
+      // 暂不支持的 provider 直接禁选：选中后整块字段置灰、测试按钮不可点，存下去也用不了
+      options: optionsAiFieldMeta.providerOptions.map((option) => ({
+        ...option,
+        disabled: !(aiProviderMeta[option.value as AIProvider]?.supported ?? false),
+      })),
     },
   },
+  // 地址与密钥单独占整行：并排两列会把 URL 截成半截（430px 下只剩 170px）
   {
-    kind: 'group',
-    columns: 'grid-cols-2',
-    fields: [
-      { kind: 'input', path: 'ai.baseUrl', label: optionsAiFieldMeta.baseUrlLabel, placeholder: '留空则使用该 provider 默认地址' },
-      { kind: 'input', path: 'ai.apiKey', label: optionsAiFieldMeta.apiKeyLabel, inputType: 'password', placeholder: '输入 API Key' },
-    ],
+    kind: 'field',
+    section: 'access',
+    field: { kind: 'input', path: 'ai.baseUrl', label: optionsAiFieldMeta.baseUrlLabel, placeholder: '留空则使用该 provider 默认地址' },
+  },
+  {
+    kind: 'field',
+    section: 'access',
+    field: { kind: 'input', path: 'ai.apiKey', label: optionsAiFieldMeta.apiKeyLabel, inputType: 'password', placeholder: '输入 API Key' },
   },
   {
     kind: 'group',
+    section: 'tuning',
     columns: 'grid-cols-2',
     fields: [
       { kind: 'input', path: 'ai.model', label: optionsAiFieldMeta.modelLabel, placeholder: '填写模型名称' },
