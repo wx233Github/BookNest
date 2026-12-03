@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系统日志页 · 三个方向</title>
+<style>
+:root{
+  --primary:224 76% 56%; --fg:222 47% 11%; --mfg:215.4 16.3% 46.9%;
+  --border:214.3 32% 91%; --muted:210 40% 96.1%; --danger:0 84.2% 60.2%;
+  --warning:38 92% 50%; --canvas:hsl(210 40% 97%);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe6ef;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:hsl(var(--fg));padding:22px 16px 46px}
+.lead,.sec,.tbl{max-width:1400px;margin:0 auto}
+.lead h1{font-size:18px;font-weight:800;margin:0 0 8px}
+.lead p{margin:0 0 7px;font-size:12.5px;line-height:1.75;color:#475569}
+.lead .rule{background:#fff;border-left:3px solid hsl(var(--primary));padding:9px 12px;border-radius:8px;margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#475569}
+code{font-size:.94em}
+.sec{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:16px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{font-size:15px;font-weight:800;margin:0}
+.sech .who{font-size:11.5px;color:#94a3b8;font-weight:700}
+.secp{font-size:12px;color:#475569;line-height:1.7;margin:7px 0 0}
+.frames{display:flex;gap:18px;align-items:flex-start;margin-top:13px;flex-wrap:wrap}
+
+/* 手机 */
+.phone{width:340px;flex:none;border-radius:18px;border:1px solid #ccd7e5;overflow:hidden;background:var(--canvas);box-shadow:0 2px 10px rgba(30,40,80,.07)}
+.phone+.phone{margin-left:0}
+.pillbar{display:flex;gap:6px;padding:8px 9px;border-bottom:1px solid hsl(var(--border));overflow:hidden}
+.pill{flex:none;height:26px;display:inline-flex;align-items:center;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:600;color:hsl(var(--mfg));white-space:nowrap}
+.pill.on{background:#fff;border:1px solid hsl(var(--border));color:hsl(var(--fg))}
+.ptitle{padding:8px 11px 0;font-size:14px;font-weight:800}
+.pbody{padding:8px 8px 11px}
+.cap{font-size:10.5px;font-weight:800;color:hsl(var(--mfg));letter-spacing:.06em;margin:0 0 6px}
+
+/* 工具栏 */
+.tools{display:flex;gap:6px;align-items:center}
+.search{flex:1;min-width:0;height:32px;display:flex;align-items:center;gap:6px;border:1px solid hsl(var(--border));background:#fff;border-radius:8px;padding:0 8px;font-size:11.5px;color:#94a3b8}
+.search b{color:hsl(var(--fg));font-weight:600}
+.typesel{height:32px;display:flex;align-items:center;gap:8px;border:1px solid hsl(var(--border));background:#f7f9fc;border-radius:8px;padding:0 9px;font-size:11.5px;color:hsl(var(--fg));white-space:nowrap}
+
+/* 计数行 */
+.count{display:flex;align-items:center;gap:6px;background:#fff;border-radius:10px;padding:7px 9px;font-size:11px;color:hsl(var(--mfg));box-shadow:0 1px 2px rgba(30,40,80,.05);margin-top:7px}
+.count .dot{width:5px;height:5px;border-radius:50%;background:hsl(var(--danger));flex:none}
+.count b{color:hsl(var(--fg));font-weight:800}
+.count .lnk{margin-left:auto;color:hsl(var(--primary));font-weight:800;white-space:nowrap}
+.count .mut{color:hsl(var(--mfg))}
+
+/* 列表 */
+.list{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(30,40,80,.05);margin-top:7px}
+.row{display:flex;gap:8px;padding:8px 9px;border-bottom:1px solid hsl(var(--border)/.55)}
+.row:last-child{border-bottom:none}
+.stripe{width:3px;border-radius:2px;flex:none;background:hsl(var(--border))}
+.stripe.e{background:hsl(var(--danger))}
+.stripe.w{background:hsl(var(--warning))}
+.rmain{min-width:0;flex:1}
+.rtitle{font-size:12px;font-weight:600;line-height:1.35;color:hsl(var(--fg));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmeta{font-size:9.5px;color:hsl(var(--mfg));margin-top:2px;font-family:ui-monospace,Menlo,monospace}
+mark{background:hsl(48 96% 76%);color:inherit;border-radius:2px;padding:0 1px}
+
+/* 方向 A：两行（标题 / 时间·级别） */
+/* 方向 B：桌面一行三栏 */
+/* 方向 C：分组 */
+
+.ghead{display:flex;align-items:center;gap:6px;padding:6px 9px;background:hsl(var(--muted)/.7);font-size:10px;font-weight:800;color:hsl(var(--mfg))}
+.ghead .n{margin-left:auto;font-weight:700}
+.ghead .n.e{color:hsl(var(--danger))}
+.glist{background:#fff}
+
+.lvl{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:800;white-space:nowrap}
+.lvl.e{color:hsl(var(--danger))}
+.lvl.w{color:#a4690a}
+.lvl.i{color:hsl(var(--mfg))}
+
+/* 底部 */
+.foot{display:flex;align-items:center;gap:6px;padding:8px 4px 0;font-size:9.5px;color:hsl(var(--mfg))}
+.foot .clear{margin-left:auto;border:1px solid hsl(var(--border));background:#fff;border-radius:7px;padding:3px 8px;font-size:9.5px;font-weight:700;color:hsl(var(--mfg))}
+.empty{background:#fff;border-radius:12px;padding:18px 10px;text-align:center;font-size:11.5px;color:hsl(var(--mfg));box-shadow:0 1px 2px rgba(30,40,80,.05);margin-top:7px}
+.empty .b{display:inline-block;margin-top:8px;border:1px solid hsl(var(--border));border-radius:7px;padding:4px 10px;font-size:11px;font-weight:700;color:hsl(var(--fg))}
+
+/* 桌面 */
+.deskfit{width:600px;max-width:100%;flex:none;overflow:hidden}
+.desk{width:100%;background:var(--canvas);border:1px solid #ccd7e5;border-radius:13px;overflow:hidden;box-shadow:0 2px 12px rgba(30,40,80,.09)}
+.dbar{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid hsl(var(--border));font-size:10px;color:#8a97a8}
+.dot3{width:8px;height:8px;border-radius:50%;background:#c9d4e2}
+.dbody{display:flex;min-height:360px}
+.dside{width:112px;border-right:1px solid hsl(var(--border));padding:10px 8px;flex:none}
+.brand{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;margin-bottom:9px}
+.logo{width:17px;height:17px;border-radius:5px;background:hsl(var(--primary));color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800}
+.nav{font-size:9.5px;color:#566274;padding:5px 7px;border-radius:6px;margin-bottom:2px}
+.nav.on{background:#fff;border:1px solid hsl(var(--border));font-weight:800;color:hsl(var(--fg))}
+.dmain{flex:1;padding:10px 11px;min-width:0}
+.dhead{font-size:12.5px;font-weight:800;margin:0}
+.dsub{font-size:9.5px;color:#8a97a8;margin:2px 0 8px}
+.dtools{display:flex;gap:6px;align-items:center}
+.dsearch{flex:1;height:26px;display:flex;align-items:center;gap:5px;border:1px solid hsl(var(--border));background:#fff;border-radius:6px;padding:0 7px;font-size:9.5px;color:#94a3b8}
+.dsel{height:26px;display:flex;align-items:center;gap:6px;border:1px solid hsl(var(--border));background:#f7f9fc;border-radius:6px;padding:0 7px;font-size:9.5px;white-space:nowrap}
+.dcount{display:flex;align-items:center;gap:5px;background:#fff;border-radius:8px;padding:5px 8px;font-size:9px;color:hsl(var(--mfg));margin-top:6px;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.dcount b{color:hsl(var(--fg));font-weight:800}
+.dcount .lnk{margin-left:auto;color:hsl(var(--primary));font-weight:800}
+.dlist{background:#fff;border-radius:9px;overflow:hidden;margin-top:6px;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.drow{display:flex;gap:7px;padding:6px 8px;border-bottom:1px solid hsl(var(--border)/.55);align-items:flex-start}
+.drow:last-child{border-bottom:none}
+.dstripe{width:2px;border-radius:2px;flex:none;background:hsl(var(--border));align-self:stretch}
+.dstripe.e{background:hsl(var(--danger))}
+.dstripe.w{background:hsl(var(--warning))}
+.dtime{font-size:9px;color:hsl(var(--mfg));font-family:ui-monospace,Menlo,monospace;white-space:nowrap;flex:none}
+.dmsg{font-size:9.5px;line-height:1.4;color:hsl(var(--fg));min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlvl{font-size:8.5px;font-weight:800;white-space:nowrap;flex:none}
+.dlvl.e{color:hsl(var(--danger))}
+.dlvl.w{color:#a4690a}
+.dlvl.i{color:hsl(var(--mfg))}
+.dghead{display:flex;align-items:center;gap:6px;padding:4px 8px;background:hsl(var(--muted)/.7);font-size:8.5px;font-weight:800;color:hsl(var(--mfg))}
+.dghead .n{margin-left:auto;font-weight:700}
+.dghead .n.e{color:hsl(var(--danger))}
+.dfoot{display:flex;align-items:center;padding:6px 2px 0;font-size:8.5px;color:hsl(var(--mfg))}
+.dfoot .clear{margin-left:auto;border:1px solid hsl(var(--border));background:#fff;border-radius:5px;padding:2px 6px;font-size:8.5px;font-weight:700;color:hsl(var(--mfg))}
+
+.ul{display:flex;gap:14px;flex-wrap:wrap;margin:11px 0 0;padding:0;list-style:none}
+.ul li{font-size:11.5px;line-height:1.7;color:#475569;flex:1 1 220px;min-width:190px}
+.ul b{color:hsl(var(--fg))}
+.tbl{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:14px 16px}
+.tbl h3{font-size:13.5px;font-weight:800;margin:0 0 10px}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th,.tbl td{padding:7px 8px;font-size:11px;text-align:left;border-bottom:1px solid #e6edf5;vertical-align:top}
+.tbl th{font-weight:800;color:hsl(var(--mfg))}
+.tbl td:first-child{font-weight:800;white-space:nowrap}
+.note{max-width:1400px;margin:14px auto 0;font-size:11.5px;color:#7b8798;line-height:1.7}
+@media (max-width:1370px){.frames{flex-direction:column;align-items:center}.phone{width:min(340px,100%)}}
+@media (max-width:660px){body{padding:16px 10px 36px}.sec{padding:13px}.deskfit{width:100%;overflow-x:auto}.desk{min-width:580px}}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>系统日志页 · 三个方向</h1>
+  <p>三个方向都先修掉已确认的缺陷：时间补日期、搜索命中高亮、级别只说一遍、计数只出现一次、清空日志移出筛选行、展开区对齐。差别只在列表怎么排。</p>
+  <div class="rule"><b>三个方向共用的规则</b>：搜索时列表显示命中片段（<mark>高亮</mark>）；时间写「今天 00:06 / 昨天 23:59 / 12-03 23:45」；级别只留左侧色条；计数只在列表上方出现一次；「清空日志」放进底部统计行。</div>
+</div>
+
+<!-- ================= A ================= -->
+<section class="sec">
+  <div class="sech"><h2>方向 A · 只修缺陷，列表结构不动</h2><span class="who">还是「标题一行 + 时间级别一行」</span></div>
+  <p class="secp">最小的改动：保留现在的两行结构，把日期补上、命中高亮出来、重复的级别文字去掉。风险最低，改完跟现在看着是一页。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">系统日志</span></div>
+      <div class="ptitle">系统日志</div>
+      <div class="pbody">
+        <div class="tools">
+          <div class="search">搜索日志内容…</div>
+          <div class="typesel">全部类型 <span style="color:#94a3b8">▾</span></div>
+        </div>
+        <div class="count"><span class="dot"></span><b>3 错误</b> · 4 警告 <span class="mut">· 共 15 条</span><span class="lnk">只看错误</span></div>
+        <div class="list">
+          <div class="row"><span class="stripe e"></span><div class="rmain"><div class="rtitle">同步失败：WebDAV 返回 401 Unauthorized</div><div class="rmeta">今天 00:20:27</div></div></div>
+          <div class="row"><span class="stripe w"></span><div class="rmain"><div class="rtitle">合并时跳过 3 个无法解析的节点</div><div class="rmeta">今天 00:13:27</div></div></div>
+          <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">同步完成：新增 12，修改 4，删除 0</div><div class="rmeta">今天 00:06:27</div></div></div>
+          <div class="row"><span class="stripe e"></span><div class="rmain"><div class="rtitle">AI 供货商返回 429：请求过于频繁</div><div class="rmeta">昨天 23:59:27</div></div></div>
+          <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">自动整理：已归档 8 个书签到「技术文档」</div><div class="rmeta">昨天 23:52:27</div></div></div>
+          <div class="row"><span class="stripe w"></span><div class="rmain"><div class="rtitle">备份创建耗时 8.2 秒，超过 5 秒阈值</div><div class="rmeta">12-03 23:45:27</div></div></div>
+          <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">设置已保存</div><div class="rmeta">12-02 22:41:11</div></div></div>
+        </div>
+        <div class="foot">保留 14 天 · 上限 100 条 · 已显示 7 / 15<span class="clear">清空日志</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">系统日志</span></div>
+      <div class="ptitle">系统日志</div>
+      <div class="pbody">
+        <div class="cap">A · 搜索「新增」后</div>
+        <div class="tools">
+          <div class="search"><b>新增</b><span style="margin-left:auto">✕</span></div>
+          <div class="typesel">全部类型 <span style="color:#94a3b8">▾</span></div>
+        </div>
+        <div class="count"><span class="mut">已筛选 · 2 条</span><span class="lnk">清除筛选</span></div>
+        <div class="list">
+          <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">同步完成：<mark>新增</mark> 12，修改 4，删除 0</div><div class="rmeta">今天 00:06:27</div></div></div>
+          <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">同步完成：<mark>新增</mark> 0，修改 0，删除 0</div><div class="rmeta">昨天 23:03:27</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot3"></span><span class="dot3"></span><span class="dot3"></span><span style="margin-left:6px">设置 · 系统日志</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav">备份与恢复</div><div class="nav on">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">系统日志</p><p class="dsub">检索与筛选运行日志。</p>
+          <div class="dtools"><div class="dsearch">搜索日志内容…</div><div class="dsel">全部类型 <span style="color:#94a3b8">▾</span></div></div>
+          <div class="dcount"><b>3 错误</b> · 4 警告 · 共 15 条<span class="lnk">只看错误</span></div>
+          <div class="dlist">
+            <div class="drow"><span class="dstripe e"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">同步失败：WebDAV 返回 401 Unauthorized</div><div class="dtime" style="margin-top:1px">今天 00:20:27</div></div></div>
+            <div class="drow"><span class="dstripe w"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">合并时跳过 3 个无法解析的节点</div><div class="dtime" style="margin-top:1px">今天 00:13:27</div></div></div>
+            <div class="drow"><span class="dstripe"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">同步完成：新增 12，修改 4，删除 0</div><div class="dtime" style="margin-top:1px">今天 00:06:27</div></div></div>
+            <div class="drow"><span class="dstripe e"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">AI 供货商返回 429：请求过于频繁</div><div class="dtime" style="margin-top:1px">昨天 23:59:27</div></div></div>
+            <div class="drow"><span class="dstripe"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">自动整理：已归档 8 个书签到「技术文档」</div><div class="dtime" style="margin-top:1px">昨天 23:52:27</div></div></div>
+            <div class="drow"><span class="dstripe w"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">备份创建耗时 8.2 秒，超过 5 秒阈值</div><div class="dtime" style="margin-top:1px">12-03 23:45:27</div></div></div>
+            <div class="drow"><span class="dstripe"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">设置已保存</div><div class="dtime" style="margin-top:1px">12-02 22:41:11</div></div></div>
+            <div class="drow"><span class="dstripe"></span><div style="min-width:0;flex:1"><div class="dmsg" style="font-weight:600">书签变更监听已启动</div><div class="dtime" style="margin-top:1px">12-02 22:31:05</div></div></div>
+          </div>
+          <div class="dfoot">保留 14 天 · 上限 100 条 · 已显示 8 / 15<span class="clear">清空日志</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>好处</b>：改动最小，现有展开交互不用碰。</li><li><b>代价</b>：桌面 890px 宽还是一行一句话，右边大片空白；时间挤在小字第二行。</li></ul>
+</section>
+
+<!-- ================= B ================= -->
+<section class="sec">
+  <div class="sech"><h2>方向 B · 桌面一行三栏，手机两行带片段</h2><span class="who">时间 · 级别 · 消息 排成一行</span></div>
+  <p class="secp">桌面把一行拆成三栏，同样高度放得下更多条、扫得更快；手机上仍两行，但第一行是消息本身，第二行才是时间。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">系统日志</span></div>
+      <div class="ptitle">系统日志</div>
+      <div class="pbody">
+        <div class="tools">
+          <div class="search">搜索日志内容…</div>
+          <div class="typesel">全部类型 <span style="color:#94a3b8">▾</span></div>
+        </div>
+        <div class="count"><span class="dot"></span><b>3 错误</b> · 4 警告 <span class="mut">· 共 15 条</span><span class="lnk">只看错误</span></div>
+        <div class="list">
+          <div class="row" style="padding:7px 9px"><span class="stripe e"></span><div class="rmain"><div class="rtitle">WebDAV 返回 401 Unauthorized</div><div class="rmeta">今天 00:20:27 · 同步失败</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe w"></span><div class="rmain"><div class="rtitle">跳过 3 个无法解析的节点</div><div class="rmeta">今天 00:13:27 · 合并</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe"></span><div class="rmain"><div class="rtitle">新增 12，修改 4，删除 0</div><div class="rmeta">今天 00:06:27 · 同步完成</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe e"></span><div class="rmain"><div class="rtitle">AI 返回 429，请求过于频繁</div><div class="rmeta">昨天 23:59:27 · AI</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe"></span><div class="rmain"><div class="rtitle">已归档 8 个书签到「技术文档」</div><div class="rmeta">昨天 23:52:27 · 自动整理</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe w"></span><div class="rmain"><div class="rtitle">备份创建耗时 8.2 秒，超过 5 秒阈值</div><div class="rmeta">12-03 23:45:27 · 备份</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe"></span><div class="rmain"><div class="rtitle">设置已保存</div><div class="rmeta">12-02 22:41:11 · 设置</div></div></div>
+        </div>
+        <div class="foot">保留 14 天 · 上限 100 条 · 已显示 7 / 15<span class="clear">清空日志</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">系统日志</span></div>
+      <div class="ptitle">系统日志</div>
+      <div class="pbody">
+        <div class="cap">B · 搜索「新增」后</div>
+        <div class="tools">
+          <div class="search"><b>新增</b><span style="margin-left:auto">✕</span></div>
+          <div class="typesel">全部类型 <span style="color:#94a3b8">▾</span></div>
+        </div>
+        <div class="count"><span class="mut">已筛选 · 2 条</span><span class="lnk">清除筛选</span></div>
+        <div class="list">
+          <div class="row" style="padding:7px 9px"><span class="stripe"></span><div class="rmain"><div class="rtitle"><mark>新增</mark> 12，修改 4，删除 0</div><div class="rmeta">今天 00:06:27 · 同步完成</div></div></div>
+          <div class="row" style="padding:7px 9px"><span class="stripe"></span><div class="rmain"><div class="rtitle"><mark>新增</mark> 0，修改 0，删除 0</div><div class="rmeta">昨天 23:03:27 · 同步完成</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot3"></span><span class="dot3"></span><span class="dot3"></span><span style="margin-left:6px">设置 · 系统日志</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav">备份与恢复</div><div class="nav on">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">系统日志</p><p class="dsub">检索与筛选运行日志。</p>
+          <div class="dtools"><div class="dsearch">搜索日志内容…</div><div class="dsel">全部类型 <span style="color:#94a3b8">▾</span></div></div>
+          <div class="dcount"><b>3 错误</b> · 4 警告 · 共 15 条<span class="lnk">只看错误</span></div>
+          <div class="dlist">
+            <div class="drow" style="align-items:center"><span class="dstripe e"></span><span class="dtime">今天 00:20:27</span><span class="dlvl e">错误</span><div class="dmsg">同步失败：WebDAV 返回 401 Unauthorized（请求 PUT，耗时 482ms）</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe w"></span><span class="dtime">今天 00:13:27</span><span class="dlvl w">警告</span><div class="dmsg">合并时跳过 3 个无法解析的节点</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">今天 00:06:27</span><span class="dlvl i">信息</span><div class="dmsg">同步完成：新增 12，修改 4，删除 0</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe e"></span><span class="dtime">昨天 23:59:27</span><span class="dlvl e">错误</span><div class="dmsg">AI 供货商返回 429：请求过于频繁，请稍后再试</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">昨天 23:52:27</span><span class="dlvl i">信息</span><div class="dmsg">自动整理：已归档 8 个书签到「技术文档」</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe w"></span><span class="dtime">12-03 23:45:27</span><span class="dlvl w">警告</span><div class="dmsg">备份创建耗时 8.2 秒，超过 5 秒阈值</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">12-03 23:38:27</span><span class="dlvl i">信息</span><div class="dmsg">设置已保存</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">12-02 22:41:11</span><span class="dlvl i">信息</span><div class="dmsg">自动整理建议已生成：6 条</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe w"></span><span class="dtime">12-02 22:31:05</span><span class="dlvl w">警告</span><div class="dmsg">检测到两端都有改动，已按合并策略处理</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">12-02 22:20:41</span><span class="dlvl i">信息</span><div class="dmsg">书签变更监听已启动</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">12-02 22:10:02</span><span class="dlvl i">信息</span><div class="dmsg">清理过期日志 21 条</div></div>
+          </div>
+          <div class="dfoot">保留 14 天 · 上限 100 条 · 已显示 11 / 15<span class="clear">清空日志</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>好处</b>：桌面同样高度多看 4 条，时间在固定列，扫起来是表格。<mark>命中片段</mark>直接可见。</li><li><b>代价</b>：手机要改文案组织方式（标题变成「动作 + 结果」），需要重新过一遍日志文案。</li></ul>
+</section>
+
+<!-- ================= C ================= -->
+<section class="sec">
+  <div class="sech"><h2>方向 C · 按天分组</h2><span class="who">组头写日期与当天错误数，行内只剩时分</span></div>
+  <p class="secp">日期从每一行提到组头，行内只留时分。适合「先按天定位、再看当天发生了什么」的排查方式。</p>
+  <div class="frames">
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">系统日志</span></div>
+      <div class="ptitle">系统日志</div>
+      <div class="pbody">
+        <div class="tools">
+          <div class="search">搜索日志内容…</div>
+          <div class="typesel">全部类型 <span style="color:#94a3b8">▾</span></div>
+        </div>
+        <div class="count"><span class="dot"></span><b>3 错误</b> · 4 警告 <span class="mut">· 共 15 条</span><span class="lnk">只看错误</span></div>
+        <div class="list">
+          <div class="ghead">今天 · 12-04<span class="n e">1 错误</span></div>
+          <div class="glist">
+            <div class="row"><span class="stripe e"></span><div class="rmain"><div class="rtitle">同步失败：WebDAV 返回 401 Unauthorized</div><div class="rmeta">00:20:27</div></div></div>
+            <div class="row"><span class="stripe w"></span><div class="rmain"><div class="rtitle">合并时跳过 3 个无法解析的节点</div><div class="rmeta">00:13:27</div></div></div>
+            <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">同步完成：新增 12，修改 4，删除 0</div><div class="rmeta">00:06:27</div></div></div>
+          </div>
+          <div class="ghead">昨天 · 12-03<span class="n e">1 错误</span></div>
+          <div class="glist">
+            <div class="row"><span class="stripe e"></span><div class="rmain"><div class="rtitle">AI 供货商返回 429：请求过于频繁</div><div class="rmeta">23:59:27</div></div></div>
+            <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">自动整理：已归档 8 个书签到「技术文档」</div><div class="rmeta">23:52:27</div></div></div>
+          </div>
+          <div class="ghead">12-02<span class="n">1 错误</span></div>
+          <div class="glist">
+            <div class="row"><span class="stripe w"></span><div class="rmain"><div class="rtitle">备份创建耗时 8.2 秒，超过 5 秒阈值</div><div class="rmeta">23:45:27</div></div></div>
+            <div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">设置已保存</div><div class="rmeta">22:41:11</div></div></div>
+          </div>
+        </div>
+        <div class="foot">保留 14 天 · 上限 100 条 · 已显示 7 / 15<span class="clear">清空日志</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="pillbar"><span class="pill">同步中心</span><span class="pill">云端同步设置</span><span class="pill">AI 设置</span><span class="pill on">系统日志</span></div>
+      <div class="ptitle">系统日志</div>
+      <div class="pbody">
+        <div class="cap">C · 搜索「新增」后</div>
+        <div class="tools">
+          <div class="search"><b>新增</b><span style="margin-left:auto">✕</span></div>
+          <div class="typesel">全部类型 <span style="color:#94a3b8">▾</span></div>
+        </div>
+        <div class="count"><span class="mut">已筛选 · 2 条</span><span class="lnk">清除筛选</span></div>
+        <div class="list">
+          <div class="ghead">今天 · 12-04</div>
+          <div class="glist"><div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">同步完成：<mark>新增</mark> 12，修改 4，删除 0</div><div class="rmeta">00:06:27</div></div></div></div>
+          <div class="ghead">昨天 · 12-03</div>
+          <div class="glist"><div class="row"><span class="stripe"></span><div class="rmain"><div class="rtitle">同步完成：<mark>新增</mark> 0，修改 0，删除 0</div><div class="rmeta">23:03:27</div></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deskfit"><div class="desk">
+      <div class="dbar"><span class="dot3"></span><span class="dot3"></span><span class="dot3"></span><span style="margin-left:6px">设置 · 系统日志</span></div>
+      <div class="dbody">
+        <div class="dside"><div class="brand"><span class="logo">S</span> Shelvo</div>
+          <div class="nav">同步中心</div><div class="nav">云端同步设置</div><div class="nav">AI 设置</div><div class="nav">备份与恢复</div><div class="nav on">系统日志</div></div>
+        <div class="dmain">
+          <p class="dhead">系统日志</p><p class="dsub">检索与筛选运行日志。</p>
+          <div class="dtools"><div class="dsearch">搜索日志内容…</div><div class="dsel">全部类型 <span style="color:#94a3b8">▾</span></div></div>
+          <div class="dcount"><b>3 错误</b> · 4 警告 · 共 15 条<span class="lnk">只看错误</span></div>
+          <div class="dlist">
+            <div class="dghead">今天 · 12-04<span class="n e">1 错误</span></div>
+            <div class="drow" style="align-items:center"><span class="dstripe e"></span><span class="dtime">00:20:27</span><span class="dlvl e">错误</span><div class="dmsg">同步失败：WebDAV 返回 401 Unauthorized（请求 PUT，耗时 482ms）</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe w"></span><span class="dtime">00:13:27</span><span class="dlvl w">警告</span><div class="dmsg">合并时跳过 3 个无法解析的节点</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">00:06:27</span><span class="dlvl i">信息</span><div class="dmsg">同步完成：新增 12，修改 4，删除 0</div></div>
+            <div class="dghead">昨天 · 12-03<span class="n e">1 错误</span></div>
+            <div class="drow" style="align-items:center"><span class="dstripe e"></span><span class="dtime">23:59:27</span><span class="dlvl e">错误</span><div class="dmsg">AI 供货商返回 429：请求过于频繁，请稍后再试</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">23:52:27</span><span class="dlvl i">信息</span><div class="dmsg">自动整理：已归档 8 个书签到「技术文档」</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe w"></span><span class="dtime">23:45:27</span><span class="dlvl w">警告</span><div class="dmsg">备份创建耗时 8.2 秒，超过 5 秒阈值</div></div>
+            <div class="dghead">12-02<span class="n">1 错误</span></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">22:41:11</span><span class="dlvl i">信息</span><div class="dmsg">设置已保存</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe"></span><span class="dtime">22:31:05</span><span class="dlvl i">信息</span><div class="dmsg">书签变更监听已启动</div></div>
+            <div class="drow" style="align-items:center"><span class="dstripe w"></span><span class="dtime">22:20:41</span><span class="dlvl w">警告</span><div class="dmsg">检测到两端都有改动，已按合并策略处理</div></div>
+          </div>
+          <div class="dfoot">保留 14 天 · 上限 100 条 · 已显示 9 / 15<span class="clear">清空日志</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <ul class="ul"><li><b>好处</b>：跨天排查最省事，「哪天出过问题」看组头就知道。</li><li><b>代价</b>：多一层分组容器；条数少的时候（比如 3 条日志）组头比内容还多。</li></ul>
+</section>
+
+<div class="tbl">
+  <h3>三个方向怎么选</h3>
+  <table>
+    <tr><th style="width:150px"></th><th>A 只修缺陷</th><th>B 三栏 + 片段</th><th>C 按天分组</th></tr>
+    <tr><td>搜索命中是否可见</td><td>是（行内高亮）</td><td>是</td><td>是</td></tr>
+    <tr><td>日期怎么出现</td><td>每行「今天 00:20:27」</td><td>每行同左</td><td>只在组头</td></tr>
+    <tr><td>桌面一屏条数（同等高度）</td><td>约 7</td><td><b>约 11</b></td><td>约 9</td></tr>
+    <tr><td>手机改动量</td><td>无（只加日期）</td><td>中（消息文案重组）</td><td>中（分组容器）</td></tr>
+    <tr><td>跨天排查</td><td>需逐行看时间</td><td>同左</td><td><b>组头直读</b></td></tr>
+    <tr><td>日志很少时的观感</td><td>正常</td><td>正常</td><td>组头偏多</td></tr>
+  </table>
+</div>
+
+<p class="note">三个方向都已把「时间无日期、命中不可见、级别重复、计数两套、清空日志挤在筛选行、展开错位」算进稿子里。展开态、空态、确认弹层未画。</p>
+
+</body></html>
