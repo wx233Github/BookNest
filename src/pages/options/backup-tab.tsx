@@ -150,7 +150,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
             <Button
               ref={importButtonRef}
               variant="outline"
-              className="h-9 w-full sm:w-auto sm:px-4"
+              className="h-9 w-full bg-card sm:w-auto sm:px-4"
               onClick={() => importInputRef.current?.click()}
               disabled={configBackupBusy !== null}
             >
@@ -160,7 +160,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
             <Button
               ref={clearBookmarksButtonRef}
               variant="outline"
-              className="h-9 w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto sm:px-4"
+              className="h-9 w-full border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto sm:px-4"
               disabled={clearBookmarksBusy}
               onClick={() => clearBookmarksConfirm.open(clearBookmarksButtonRef.current as HTMLButtonElement)}
             >
@@ -181,7 +181,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
                 variant="outline"
                 size="sm"
                 className={cn(
-                  'h-8 px-2.5 text-xs',
+                  'h-8 bg-card px-2.5 text-xs',
                   backupRefreshPhase === 'success' && 'border-success/40 text-success hover:bg-success/10 hover:text-success',
                   backupRefreshPhase === 'error' && 'border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
                 )}
@@ -251,9 +251,7 @@ export function BackupTab({ page }: { page: OptionsPageState }) {
           ) : null}
 
           {!isCloudReady ? (
-            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              请先完成 WebDAV 配置，再创建、恢复或删除备份。
-            </div>
+            <div className="py-4 text-center text-xs text-muted-foreground">{optionsBackupMeta.cloudDisabledHint}</div>
           ) : backupLoadError ? (
             // 重试入口就是上面的刷新按钮，这里不再重复一个链接
             <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-2.5 py-2 text-xs leading-5 text-destructive">

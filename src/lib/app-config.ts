@@ -90,7 +90,7 @@ const baseOptionsTabMeta = {
   },
   backup: {
     title: '备份与恢复',
-    description: '管理备份快照并执行恢复操作。',
+    description: '云端快照与设置文件。',
   },
   logs: {
     title: '系统日志',
@@ -709,10 +709,7 @@ export const optionsAiFormSchema: ReadonlyArray<OptionsFormRowSchema> = [
 export const optionsBackupMeta = {
   sectionTitle: '备份与恢复',
   snapshotSectionTitle: '云端快照',
-  snapshotSectionHint: '每条快照都是某个时间点的书签全集，恢复会用当时的内容覆盖现在。',
   createButtonLabel: '创建',
-  lastUpdatedPrefix: '最后更新',
-  lastUpdatedPlaceholder: '—',
   latestTagLabel: '最新',
   itemCountTemplate: '{count}\u00a0项',
   itemCountPlaceholder: '—',
@@ -725,6 +722,7 @@ export const optionsBackupMeta = {
   retryLabel: '重试',
   loadFailedMessage: '云端备份列表加载失败，已保留上次结果。',
   idleHint: '点击「刷新」查看云端备份',
+  cloudDisabledHint: '启用云同步后可创建快照。',
   loadingHint: '正在读取云端备份…',
   emptyHint: '暂无备份记录，点击上方「创建」按钮开始备份',
   restoreActionLabel: '恢复',
@@ -734,15 +732,15 @@ export const optionsBackupMeta = {
   permanentReleaseLabel: '取消永久',
   restoringTemplate: '正在恢复 {processed} / {total}',
   backupOnSyncLabel: '同步时备份',
-  backupOnSyncDescription: '每次云端同步前自动创建备份，需先启用云同步。',
-  backupOnSyncDisabledDescription: '需先启用云同步；启用后会在每次云端同步前自动创建备份。',
+  backupOnSyncDescription: '每次同步前先创建一份。',
+  backupOnSyncDisabledDescription: '需先启用云同步。',
   openCloudSettingsLabel: '前往开启',
 } as const;
 
 /** 本地配置备份（设置快照）分区的文案 */
 export const optionsConfigBackupMeta = {
   sectionTitle: '本地备份（设置文件）',
-  sectionHint: '导出成一个文件，需要时从文件导入还原。文件已加密，但只为防误读——拿到文件的人仍能解开，内含 WebDAV 密码与 AI Key，不要外传。',
+  sectionHint: '含 WebDAV 密码与 AI Key，文件已加密但只为防误读。',
   scopeFieldLabel: '备份范围',
   exportButtonLabel: '导出到本地',
   importButtonLabel: '从本地导入',
