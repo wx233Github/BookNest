@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Popup 页 · 环状同步 · 五套高级感方案</title>
+<style>
+:root{
+  --ink:#0f172a;--mute:#64748b;--line:rgba(15,23,42,.075);--card:#fff;--bg:#f5f7fb;
+  --blue:#2563eb;--blue-l:#60a5fa;--green:#16a34a;--warn:#d97706;--red:#dc2626;
+  --d-ink:#e8eef9;--d-mute:#8fa3c0;--d-line:rgba(255,255,255,.08);--d-card:rgba(255,255,255,.04);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e6ebf3;color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:22px 16px 48px}
+.lead,.sec,.tbl{max-width:1200px;margin:0 auto}
+.lead h1{font-size:18px;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}
+.lead p{margin:0 0 7px;font-size:12.5px;line-height:1.75;color:#475569}
+.lead .rule{background:#fff;border-left:3px solid var(--blue);padding:9px 12px;border-radius:8px;margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#475569}
+.sec{margin-top:24px;background:#fff;border:1px solid #d5dfec;border-radius:14px;padding:16px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{font-size:15px;font-weight:800;margin:0;letter-spacing:-.01em}
+.sech .who{font-size:11.5px;color:#94a3b8;font-weight:700}
+.secp{font-size:12px;color:#475569;line-height:1.7;margin:7px 0 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 9px;background:#eef4ff;color:#1e40af}
+.chip.alt{background:#f1f5f9;color:#475569}
+.frames{display:flex;gap:16px;align-items:flex-start;margin-top:13px;flex-wrap:wrap}
+.cap{font-size:10.5px;font-weight:800;color:var(--mute);letter-spacing:.08em;margin:0 0 6px}
+.ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ===== 弹窗框架：360 × 520 ===== */
+.pop{width:360px;height:520px;flex:none;border-radius:14px;overflow:hidden;position:relative;display:flex;flex-direction:column;
+  background:var(--bg);border:1px solid rgba(15,23,42,.1);box-shadow:0 10px 30px rgba(15,23,42,.14), 0 1px 0 rgba(255,255,255,.6) inset}
+.pop.dk{background:radial-gradient(130% 80% at 50% -10%,#16233d 0%,#0b1322 55%,#070b14 100%);border-color:rgba(255,255,255,.09);box-shadow:0 12px 34px rgba(3,7,18,.5)}
+.ph{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 12px;flex:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.7));border-bottom:1px solid var(--line)}
+.dk .ph{background:rgba(255,255,255,.03);border-bottom:1px solid var(--d-line)}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.logo{width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex:none;
+  background:linear-gradient(160deg,#334155,#0f172a);color:#fff;box-shadow:0 1px 2px rgba(15,23,42,.25)}
+.dk .logo{background:linear-gradient(160deg,#3b82f6,#1d4ed8);box-shadow:0 0 12px rgba(59,130,246,.5)}
+.bname{font-size:12px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+.bsub{font-size:9px;color:var(--mute);letter-spacing:.04em;margin-top:1px}
+.dk .bname{color:var(--d-ink)}.dk .bsub{color:var(--d-mute)}
+.icons{display:flex;gap:5px;flex:none}
+.ibtn{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mute);
+  border:1px solid var(--line);background:rgba(255,255,255,.7)}
+.dk .ibtn{border-color:var(--d-line);background:rgba(255,255,255,.04);color:var(--d-mute)}
+.pb{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;}
+
+/* 状态微行 */
+.microrow{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.06em;color:var(--mute)}
+.microrow .dot{width:5px;height:5px;border-radius:50%;flex:none}
+.microrow b{font-size:10.5px;letter-spacing:.02em}
+.microrow .r{margin-left:auto;font-variant-numeric:tabular-nums}
+.dk .microrow{color:var(--d-mute)}
+
+/* 数字排版 */
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.03em;font-weight:800}
+
+/* ===== 一：液态环 ===== */
+.liq{position:relative;width:150px;height:150px;margin:2px auto 0;display:grid;place-items:center}
+.liq .band{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from -90deg,#3b82f6 0%,#22d3ee 32%,#6366f1 62%,#3b82f6 100%);
+  filter:blur(.4px) saturate(1.05);
+  animation:spin 9s linear infinite;opacity:.95}
+.liq .band2{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -90deg,#3b82f6,#6366f1,#22d3ee,#3b82f6);
+  filter:blur(12px);opacity:.4;animation:spin 6s linear infinite reverse}
+.liq .hole{position:absolute;inset:9px;border-radius:50%;
+  background:radial-gradient(90% 90% at 50% 20%,#ffffff,#f3f6fc);box-shadow:0 2px 10px rgba(37,99,235,.14) inset}
+.liq .in{position:relative;text-align:center;line-height:1.05}
+.liq .in .v{font-size:30px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.liq .in .k{font-size:8.5px;letter-spacing:.18em;color:var(--mute);margin-top:5px;font-weight:700}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.06);opacity:.9}}
+
+/* 玻璃按键 */
+.glassrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gbtn{height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:800;
+  color:#1e293b;border:1px solid rgba(15,23,42,.09);
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.62));
+  box-shadow:0 1px 2px rgba(15,23,42,.05), inset 0 1px 0 #fff;
+  backdrop-filter:blur(10px);position:relative}
+.gbtn .cnt{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:9px;background:#2563eb;color:#fff;
+  font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;box-shadow:0 2px 6px rgba(37,99,235,.45)}
+
+/* ===== 二：刻度盘 ===== */
+.dial{position:relative;width:148px;height:148px;margin:0 auto;display:grid;place-items:center}
+.dial .ticks{position:absolute;inset:-6px;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(15,23,42,.22) 0deg .7deg,transparent .7deg 6deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 86%,#000 87%);
+          mask:radial-gradient(closest-side,transparent 86%,#000 87%)}
+.dial .arc{position:absolute;inset:6px;border-radius:50%;
+  background:conic-gradient(from -90deg,var(--green) 0 100%); 
+  -webkit-mask:radial-gradient(closest-side,transparent 81%,#000 82%);
+          mask:radial-gradient(closest-side,transparent 81%,#000 82%);opacity:.85}
+.dial .arc.part{background:conic-gradient(from -90deg,#2563eb 0 58%,rgba(15,23,42,.1) 58% 100%)}
+.dial .face{position:absolute;inset:22px;border-radius:50%;background:#fbfdff;border:1px solid var(--line);
+  box-shadow:0 6px 16px rgba(15,23,42,.07) inset;display:grid;place-items:center;text-align:center}
+.dial .face .v{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.dial .face .k{font-size:8px;letter-spacing:.2em;color:var(--mute);margin-top:3px;font-weight:700}
+.dial .pointer{position:absolute;top:-3px;left:50%;width:2px;height:13px;background:#0f172a;border-radius:2px;transform-origin:50% 76px}
+
+/* 底部 dock（分舱） */
+.dock{display:flex;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.dock .d{padding:9px 10px;display:flex;flex-direction:column;justify-content:center;gap:1px}
+.dock .d.main{flex:2}
+.dock .d.side{flex:1;border-left:1px solid var(--line);align-items:center;text-align:center}
+.dock .dt{font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:5px}
+.dock .ds{font-size:9px;color:var(--mute);letter-spacing:.03em}
+.dock .dn{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
+
+/* ===== 三：同心双环（深色） ===== */
+.twin{position:relative;width:152px;height:152px;margin:0 auto;display:grid;place-items:center}
+.twin .outer,.twin .inner{position:absolute;border-radius:50%;
+  -webkit-mask:radial-gradient(closest-side,transparent 80%,#000 81%);
+          mask:radial-gradient(closest-side,transparent 80%,#000 81%)}
+.twin .outer{inset:0;background:conic-gradient(from -98deg,transparent 0 16deg,#38bdf8 16deg 360deg)}
+.twin .outer.part{background:conic-gradient(from -98deg,transparent 0 16deg,#38bdf8 16deg 236deg,rgba(148,163,184,.2) 236deg 360deg)}
+.twin .inner{inset:20px;background:conic-gradient(from -98deg,transparent 0 16deg,#818cf8 16deg 360deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 74%,#000 75%);
+          mask:radial-gradient(closest-side,transparent 74%,#000 75%)}
+.twin .inner.part{background:conic-gradient(from 18deg,transparent 0 16deg,#818cf8 16deg 300deg,rgba(148,163,184,.18) 300deg 360deg)}
+.twin .glow{position:absolute;inset:-14px;border-radius:50%;background:radial-gradient(closest-side,rgba(56,189,248,.28),transparent 72%);animation:breathe 4.5s ease-in-out infinite}
+.twin .core{position:relative;text-align:center}
+.twin .core .v{font-size:27px;font-weight:800;color:#eaf2ff;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.twin .core .k{font-size:8px;letter-spacing:.2em;color:#8fa3c0;margin-top:4px;font-weight:700}
+.twin .tag{position:absolute;font-size:8px;letter-spacing:.14em;font-weight:800;color:#7f93b0}
+.twin .tag.t{top:-2px;left:50%;transform:translateX(-50%)}
+.twin .tag.b{bottom:-2px;left:50%;transform:translateX(-50%)}
+.dk .microrow b{color:var(--d-ink)}
+
+/* 连体双舱（深色） */
+.bay{display:flex;border:1px solid var(--d-line);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.03);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.bay .b{flex:1;padding:10px;display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;color:var(--d-ink)}
+.bay .b+.b{border-left:1px solid var(--d-line)}
+.bay .b .ico{color:#7dd3fc}
+.bay .b .n{margin-left:auto;font-size:12px;font-weight:800;color:#7dd3fc;font-variant-numeric:tabular-nums}
+
+/* ===== 四：轨道环 ===== */
+.orbit{position:relative;width:150px;height:150px;margin:0 auto;display:grid;place-items:center}
+.orbit .track{position:absolute;inset:0;border-radius:50%;border:1.5px dashed rgba(15,23,42,.16)}
+.orbit .prog{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from -90deg,#2563eb 0 72%,transparent 72% 100%);
+  -webkit-mask:radial-gradient(closest-side,transparent 88%,#000 89%);
+          mask:radial-gradient(closest-side,transparent 88%,#000 89%)}
+.orbit .ball{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#93c5fd,#1d4ed8);
+  box-shadow:0 0 0 3px rgba(37,99,235,.14),0 2px 6px rgba(37,99,235,.4)}
+.orbit .core{text-align:center}
+.orbit .core .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.orbit .core .k{font-size:8px;letter-spacing:.2em;color:var(--mute);margin-top:3px;font-weight:700}
+.sat{display:flex;justify-content:center;gap:26px;margin-top:-4px;position:relative}
+.sat .s{width:56px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.sat .sb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid var(--line);
+  box-shadow:0 2px 6px rgba(15,23,42,.07);color:#334155;position:relative}
+.sat .sl{font-size:9px;font-weight:800;color:var(--mute);letter-spacing:.06em}
+.sat .s .badge{position:absolute;top:-2px;right:-2px;min-width:15px;height:15px;border-radius:8px;background:#2563eb;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center;padding:0 3px}
+.sat .line{position:absolute;top:20px;height:1px;background:linear-gradient(90deg,transparent,rgba(15,23,42,.14),transparent)}
+
+/* ===== 五：四段弧（深色） ===== */
+.arcs{position:relative;width:154px;height:154px;margin:0 auto;display:grid;place-items:center}
+.arcs .ring{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from -45deg,
+    #22d3ee 0 76deg, transparent 76deg 90deg,
+    #60a5fa 90deg 166deg, transparent 166deg 180deg,
+    #a78bfa 180deg 256deg, transparent 256deg 270deg,
+    #38bdf8 270deg 346deg, transparent 346deg 360deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 74%,#000 75%);
+          mask:radial-gradient(closest-side,transparent 74%,#000 75%);
+  filter:drop-shadow(0 0 10px rgba(96,165,250,.35))}
+.arcs .ring.dim{opacity:.45}
+.arcs .lab{position:absolute;font-size:8px;font-weight:800;letter-spacing:.12em;color:#8fa3c0}
+.arcs .core{text-align:center}
+.arcs .core .v{font-size:28px;font-weight:800;color:#eaf2ff;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.arcs .core .k{font-size:8px;letter-spacing:.2em;color:#8fa3c0;margin-top:3px;font-weight:700}
+.splitbar{display:flex;border:1px solid var(--d-line);border-radius:13px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+.splitbar .sp{padding:10px 11px;display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;color:var(--d-ink)}
+.splitbar .sp.l{flex:1.55}
+.splitbar .sp.r{flex:1;border-left:1px solid var(--d-line);justify-content:center;gap:5px}
+.splitbar .sp .n{font-size:12px;font-weight:800;color:#7dd3fc;font-variant-numeric:tabular-nums}
+
+/* ===== 进度环（执行中） ===== */
+.busy{position:relative;width:130px;height:130px;margin:0 auto;display:grid;place-items:center}
+.busy .ringp{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from -90deg,#3b82f6 0 62%,rgba(148,163,184,.22) 62% 100%);
+  -webkit-mask:radial-gradient(closest-side,transparent 80%,#000 81%);
+          mask:radial-gradient(closest-side,transparent 80%,#000 81%)}
+.busy .core{text-align:center}
+.busy .core .v{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.busy .core .k{font-size:8px;letter-spacing:.18em;color:var(--mute);margin-top:3px;font-weight:700}
+.dk .busy .core .k{color:var(--d-mute)}
+.dk .busy .core .v{color:#eaf2ff}
+
+/* ===== 活动（紧凑） ===== */
+.sub{font-size:9.5px;letter-spacing:.03em;line-height:1.55;color:var(--mute);text-align:center;padding:0 6px}
+.dk .sub{color:#7d90ad}
+.acth{display:flex;align-items:baseline;justify-content:space-between;margin-top:auto;border-top:1px solid var(--line);padding-top:9px}
+.dk .acth{border-top:1px solid var(--d-line)}
+.acth .t{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--mute)}
+.acth .m{font-size:10px;font-weight:800;color:var(--blue)}
+.dk .acth .t{color:var(--d-mute)}
+.dk .acth .m{color:#7dd3fc}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid var(--line)}
+.dk .row{border-bottom:1px solid rgba(255,255,255,.05)}
+.row:last-child{border-bottom:none}
+.row .st{width:2px;height:14px;border-radius:1px;background:rgba(15,23,42,.15);flex:none}
+.row .st.ok{background:var(--green)}.row .st.w{background:var(--warn)}.row .st.e{background:var(--red)}
+.dk .row .st{background:rgba(148,163,184,.3)}
+.dk .row .st.ok{background:#22c55e}.dk .row .st.w{background:#f59e0b}.dk .row .st.e{background:#f87171}
+.row .tx{font-size:10.5px;font-weight:600;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk .row .tx{color:#cdd9ec}
+.row .tm{font-size:9px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.dk .row .tm{color:var(--d-mute)}
+
+/* 主进度条（深色） */
+.bar{height:3px;border-radius:2px;background:rgba(148,163,184,.2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#38bdf8,#818cf8)}
+
+.ul{display:flex;gap:14px;flex-wrap:wrap;margin:11px 0 0;padding:0;list-style:none}
+.ul li{font-size:11.5px;line-height:1.7;color:#475569;flex:1 1 240px;min-width:190px}
+.ul b{color:var(--ink)}
+.tbl{margin-top:24px;background:#fff;border:1px solid #d5dfec;border-radius:14px;padding:14px 16px}
+.tbl h3{font-size:13.5px;font-weight:800;margin:0 0 10px}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th,.tbl td{padding:7px 8px;font-size:11px;text-align:left;border-bottom:1px solid #e6edf5;vertical-align:top}
+.tbl th{font-weight:800;color:var(--mute)}
+.tbl td:first-child{font-weight:800;white-space:nowrap}
+.note{max-width:1200px;margin:14px auto 0;font-size:11.5px;color:#7b8798;line-height:1.7}
+@media (max-width:900px){body{padding:16px 10px 36px}.sec{padding:12px}.frames{flex-direction:column;align-items:flex-start;overflow-x:auto;max-width:100%}}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>Popup 页 · 环状同步 · 五套高级感方案</h1>
+  <p>全部按 popup 真实尺寸 <b>360 × 520</b> 画（Android 是全屏，只是高度更宽裕）。同步统一用环，五套的差别是<strong>环怎么被操作</strong>；管理书签与书签箱由我按各套的质感重新设计，五种形态各不同。</p>
+  <div class="rule"><b>共同底线</b>：管理书签 / 书签箱都是按键（位置固定、状态无关）；同步能力任何状态可达；环内数字用等宽数字（tabular-nums），小字带字距——高级感靠字距、发丝线、微渐变与留白，不靠大色块。</div>
+</div>
+
+<!-- ================= 1 液态环 ================= -->
+<section class="sec">
+  <div class="sech"><h2>1 · 液态环</h2><span class="who">拖动环旋转 = 改方向，松手回弹</span></div>
+  <p class="secp">环是流动的渐变带（缓慢自转 + 外发光），中心大数字。按住环向左右拖可以改同步方向（左 = 下载、右 = 上传），松手回弹到合并位；点中心直接执行。</p>
+  <div class="chips"><span class="chip">交互：旋转拖拽 + 回弹</span><span class="chip">按键：两枚毛玻璃胶囊，计数做角标</span><span class="chip alt">浅色</span></div>
+  <div class="frames">
+    <div><p class="cap">1 · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:var(--green)"></span><b style="color:#15803d">已同步</b><span class="r">35 分钟前 · 842 项</span></div>
+          <div class="liq"><span class="band2"></span><span class="band"></span><span class="hole"></span>
+            <div class="in"><div class="v num">842</div><div class="k">一致</div></div></div>
+          <div class="glassrow">
+            <span class="gbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="gbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></span>
+          </div>
+          <div class="sub">变更后 10 秒自动上传 · 下次定时 12:20</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+            <div class="row"><span class="st"></span><span class="tx">备份创建成功 · 842 项 / 148 KB</span><span class="tm">40 分钟前</span></div>
+            <div class="row"><span class="st w"></span><span class="tx">合并时跳过 3 个无法解析的节点</span><span class="tm">2 小时前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">1 · 16 项待上传</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:var(--blue)"></span><b style="color:#1d4ed8">16 项待上传</b><span class="r">842 本地 · 838 云端</span></div>
+          <div class="liq"><span class="band2"></span>
+            <span class="band" style="background:conic-gradient(from -90deg,#3b82f6 0 58%,rgba(148,163,184,.18) 58% 100%);animation:none"></span>
+            <span class="hole"></span>
+            <div class="in"><div class="v num" style="color:#1d4ed8">16</div><div class="k" style="color:#3b82f6">待上传</div></div></div>
+          <div class="glassrow">
+            <span class="gbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="gbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></span>
+          </div>
+          <div class="sub">上传会覆盖云端同 id 条目</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">检测到本地变更：新增 12 · 修改 4</span><span class="tm">5 分钟前</span></div>
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">1 · 上传中</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><b style="color:#1d4ed8">正在上传</b><span class="r">11 / 16</span></div>
+          <div class="liq"><span class="band2" style="animation-duration:2.4s"></span>
+            <span class="band" style="background:conic-gradient(from -90deg,#3b82f6 0 62%,rgba(148,163,184,.18) 62% 100%)"></span>
+            <span class="hole"></span>
+            <div class="in"><div class="v num">68<span style="font-size:14px">%</span></div><div class="k" style="color:#3b82f6">上传中</div></div></div>
+          <div class="glassrow">
+            <span class="gbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="gbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></span>
+          </div>
+          <div class="sub">可关闭窗口，上传在后台继续</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">上传中 · 技术文档 / 12 条</span><span class="tm">刚刚</span></div>
+            <div class="row"><span class="st ok"></span><span class="tx">已上传 11 项，剩 5 项</span><span class="tm">刚刚</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>按键</b>：两枚毛玻璃胶囊，书签箱计数做成右上角蓝色小圆角标（不占文字位）。</li><li><b>风险</b>：自转动画常驻耗电、且 Android WebView 上毛玻璃可能失效退化成纯白；拖拽改方向需要防误触阈值。</li></ul>
+</section>
+
+<!-- ================= 2 刻度盘 ================= -->
+<section class="sec">
+  <div class="sech"><h2>2 · 刻度盘</h2><span class="who">长按中心裂成左右两个方向扇区</span></div>
+  <p class="secp">环外圈有 60 根发丝刻度，差异用一段扇形弧表示；长按中心，环裂成左「下载」右「上传」两个扇区，滑向哪边亮哪边，松手执行。</p>
+  <div class="chips"><span class="chip">交互：长按 → 扇区 → 滑动选择</span><span class="chip">按键：底部分舱 dock（主键 2/3 + 计数舱 1/3）</span><span class="chip alt">浅色</span></div>
+  <div class="frames">
+    <div><p class="cap">2 · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:var(--green)"></span><b style="color:#15803d">已同步</b><span class="r">35 分钟前</span></div>
+          <div class="dial">
+            <span class="ticks"></span><span class="arc"></span>
+            <span class="pointer"></span>
+            <span class="face"><div class="v num">842</div><div class="k">一致</div></span>
+          </div>
+          <div class="dock">
+            <span class="d main"><span class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span><span class="ds">整理建议 · 重复 · 失效</span></span>
+            <span class="d side"><span class="dn num">3</span><span class="ds">书签箱</span></span>
+          </div>
+          <div class="sub">变更后 10 秒自动上传 · 下次定时 12:20</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+            <div class="row"><span class="st"></span><span class="tx">备份创建成功 · 842 项 / 148 KB</span><span class="tm">40 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">2 · 长按裂开（扇区选择）</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><b style="color:#1d4ed8">选择方向</b><span class="r">16 项待上传</span></div>
+          <div class="dial">
+            <span class="ticks"></span>
+            <span class="arc" style="background:conic-gradient(from 180deg,rgba(148,163,184,.28) 0 88deg,transparent 88deg 92deg,#2563eb 92deg 180deg)"></span>
+            <span class="face" style="inset:26px"><div class="v num" style="font-size:20px;color:#1d4ed8">上传</div><div class="k">松手执行</div></span>
+            <span style="position:absolute;left:-30px;top:50%;transform:translateY(-50%);font-size:8px;letter-spacing:.14em;font-weight:800;color:var(--mute)">下载</span>
+            <span style="position:absolute;right:-30px;top:50%;transform:translateY(-50%);font-size:8px;letter-spacing:.14em;font-weight:800;color:#1d4ed8">上传</span>
+          </div>
+          <div class="dock">
+            <span class="d main"><span class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span><span class="ds">整理建议 · 重复 · 失效</span></span>
+            <span class="d side"><span class="dn num">3</span><span class="ds">书签箱</span></span>
+          </div>
+          <div class="sub">松手即执行，滑到另一侧可改方向</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">检测到本地变更：新增 12 · 修改 4</span><span class="tm">5 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">2 · 上传中（刻度变进度）</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><b style="color:#1d4ed8">上传中</b><span class="r">11 / 16</span></div>
+          <div class="dial">
+            <span class="ticks"></span>
+            <span class="arc part"></span>
+            <span class="face"><div class="v num">68<span style="font-size:13px">%</span></div><div class="k">上传中</div></span>
+          </div>
+          <div class="dock">
+            <span class="d main"><span class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span><span class="ds">整理建议 · 重复 · 失效</span></span>
+            <span class="d side"><span class="dn num">3</span><span class="ds">书签箱</span></span>
+          </div>
+          <div class="sub">刻度随进度走，期间可以继续浏览</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">上传中 · 技术文档 / 12 条</span><span class="tm">刚刚</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>按键</b>：一体式分舱条——左边 2/3 是「管理书签 + 一行解释」，右边 1/3 只剩大数字 3 和「书签箱」两字，计数直接成为版式主角。</li><li><b>风险</b>：长按 + 滑动是双重隐藏交互；分舱里「3」离开「书签箱」两字单独看会不清楚，需要字距与字号配合。</li></ul>
+</section>
+
+<!-- ================= 3 同心双环（深色） ================= -->
+<section class="sec">
+  <div class="sech"><h2>3 · 同心双环</h2><span class="who">两环缺口对齐 = 一致，错位就是差异</span></div>
+  <p class="secp">外环代表云端、内环代表本地；缺口对齐表示完全一致，有差异时两环错位、缺口张开的扇区就是差量。点两环之间即可把两环「对到一起」。</p>
+  <div class="chips"><span class="chip">交互：点缺口对齐 / 反向拨环错位</span><span class="chip">按键：连体双舱（一条舱体两个格）</span><span class="chip alt">深色</span></div>
+  <div class="frames">
+    <div><p class="cap">3 · 已同步（两环对齐）</p>
+      <div class="pop dk"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:#22c55e"></span><b style="color:#4ade80">已同步</b><span class="r">35 分钟前</span></div>
+          <div class="twin"><span class="glow"></span><span class="outer"></span><span class="inner"></span>
+            <div class="core"><div class="v num">842</div><div class="k">两环一致</div></div></div>
+          <div class="bay">
+            <span class="b"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="b"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="n">3</span></span>
+          </div>
+          <div class="sub">两环缺口对齐即表示完全一致</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+            <div class="row"><span class="st"></span><span class="tx">备份创建成功 · 842 项 / 148 KB</span><span class="tm">40 分钟前</span></div>
+            <div class="row"><span class="st w"></span><span class="tx">合并时跳过 3 个无法解析的节点</span><span class="tm">2 小时前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">3 · 16 项待上传（内环多出一段）</p>
+      <div class="pop dk"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:#38bdf8"></span><b style="color:#7dd3fc">16 项只在本地</b><span class="r">842 / 838</span></div>
+          <div class="twin"><span class="glow"></span><span class="outer part"></span><span class="inner part"></span>
+            <div class="core"><div class="v num">16</div><div class="k">缺口张开</div></div></div>
+          <div class="bay">
+            <span class="b"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="b"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="n">3</span></span>
+          </div>
+          <div class="sub">缺口张开的扇区就是差量</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">检测到本地变更：新增 12 · 修改 4</span><span class="tm">5 分钟前</span></div>
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">3 · 上传中（两环靠拢）</p>
+      <div class="pop dk"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><b style="color:#7dd3fc">正在对齐两环</b><span class="r">11 / 16</span></div>
+          <div class="twin"><span class="glow" style="animation-duration:2s"></span>
+            <span class="outer part"></span>
+            <span class="inner" style="background:conic-gradient(from 18deg,transparent 0 16deg,#818cf8 16deg 150deg,rgba(148,163,184,.18) 150deg 360deg)"></span>
+            <div class="core"><div class="v num">68<span style="font-size:13px">%</span></div><div class="k">上传中</div></div></div>
+          <div class="bay">
+            <span class="b"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="b"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="n">3</span></span>
+          </div>
+          <div class="sub">上传完成后两环会重新对齐</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">上传中 · 技术文档 / 12 条</span><span class="tm">刚刚</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>按键</b>：一条连体舱体、中间一道发丝隔线，两格等宽；书签箱的数字右对齐贴边，像仪表上的两个读数窗。</li><li><b>风险</b>：双环语义要靠一句说明才懂；深色在白天户外可用性差，且和设置页浅色主题不一致（可作为 Android 全屏专属）。</li></ul>
+</section>
+
+<!-- ================= 4 轨道环 ================= -->
+<section class="sec">
+  <div class="sech"><h2>4 · 轨道环</h2><span class="who">环上一个小球，拖它选方向</span></div>
+  <p class="secp">环是一条细轨道，进度用弧线画，环上有一颗小球。拖小球向左滑到「本地」= 上传，向右滑到「云端」= 下载，留在顶部 = 合并。管理书签与书签箱是环两侧的卫星键，用细引线连着环。</p>
+  <div class="chips"><span class="chip">交互：拖动轨道小球</span><span class="chip">按键：环两侧卫星键 + 细引线</span><span class="chip alt">浅色</span></div>
+  <div class="frames">
+    <div><p class="cap">4 · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:var(--green)"></span><b style="color:#15803d">已同步</b><span class="r">35 分钟前</span></div>
+          <div class="orbit"><span class="track"></span><span class="prog" style="background:conic-gradient(from -90deg,#16a34a 0 100%);-webkit-mask:radial-gradient(closest-side,transparent 88%,#000 89%);mask:radial-gradient(closest-side,transparent 88%,#000 89%)"></span>
+            <span class="ball" style="top:-4px;left:50%;transform:translateX(-50%);background:radial-gradient(circle at 35% 30%,#86efac,#15803d)"></span>
+            <div class="core"><div class="v num">842</div><div class="k">一致</div></div></div>
+          <div class="sat">
+            <span class="line" style="left:56px;width:34px"></span><span class="line" style="right:56px;width:34px"></span>
+            <span class="s"><span class="sb"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span class="sl">管理书签</span></span>
+            <span class="s"><span class="sb"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg><span class="badge">3</span></span><span class="sl">书签箱</span></span>
+          </div>
+          <div class="sub">小球停在顶部＝智能合并</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+            <div class="row"><span class="st"></span><span class="tx">备份创建成功 · 842 项 / 148 KB</span><span class="tm">40 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">4 · 小球滑到「上传」</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:var(--blue)"></span><b style="color:#1d4ed8">16 项待上传</b><span class="r">松手执行</span></div>
+          <div class="orbit"><span class="track"></span><span class="prog" style="background:conic-gradient(from -90deg,#2563eb 0 58%,rgba(148,163,184,.22) 58% 100%);-webkit-mask:radial-gradient(closest-side,transparent 88%,#000 89%);mask:radial-gradient(closest-side,transparent 88%,#000 89%)"></span>
+            <span class="ball" style="bottom:6px;left:6px"></span>
+            <div class="core"><div class="v num" style="color:#1d4ed8">16</div><div class="k" style="color:#3b82f6">→ 上传</div></div>
+            <span style="position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);font-size:8px;letter-spacing:.14em;font-weight:800;color:#1d4ed8">本地</span>
+            <span style="position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-size:8px;letter-spacing:.14em;font-weight:800;color:var(--mute)">合并</span></div>
+          <div class="sat">
+            <span class="line" style="left:56px;width:34px"></span><span class="line" style="right:56px;width:34px"></span>
+            <span class="s"><span class="sb"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span class="sl">管理书签</span></span>
+            <span class="s"><span class="sb"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg><span class="badge">3</span></span><span class="sl">书签箱</span></span>
+          </div>
+          <div class="sub">小球的位置就是数据流向</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">检测到本地变更：新增 12 · 修改 4</span><span class="tm">5 分钟前</span></div>
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">4 · 上传中（小球沿轨道走）</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><b style="color:#1d4ed8">上传中</b><span class="r">11 / 16</span></div>
+          <div class="orbit"><span class="track"></span><span class="prog"></span>
+            <span class="ball"></span>
+            <div class="core"><div class="v num">68<span style="font-size:13px">%</span></div><div class="k" style="color:#3b82f6">上传中</div></div></div>
+          <div class="sat">
+            <span class="line" style="left:56px;width:34px"></span><span class="line" style="right:56px;width:34px"></span>
+            <span class="s"><span class="sb"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span class="sl">管理书签</span></span>
+            <span class="s"><span class="sb"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg><span class="badge">3</span></span><span class="sl">书签箱</span></span>
+          </div>
+          <div class="sub">上传中小球沿轨道前进</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">上传中 · 技术文档 / 12 条</span><span class="tm">刚刚</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>按键</b>：两枚 40px 卫星圆键挂在环两侧，用一条极细引线连到环；计数用右上角小蓝点。</li><li><b>风险</b>：卫星键只有 40px，文字在键外只有 9px，可读性靠字距撑；圆键 + 引线的「装饰感」重，若用户不在乎美感会显得轻。</li></ul>
+</section>
+
+<!-- ================= 5 四段弧（深色） ================= -->
+<section class="sec">
+  <div class="sech"><h2>5 · 四段弧菜单</h2><span class="who">环自己就是四个同步动作</span></div>
+  <p class="secp">环被切成四段弧，每段一个动作：上＝上传、右＝下载、下＝检查云端、左＝创建备份。点哪段就执行哪个，中心数字随选择变化。环即菜单，不额外占一行按钮。</p>
+  <div class="chips"><span class="chip">交互：点弧段执行</span><span class="chip">按键：底部通栏分栏条（管理书签 1.55 : 书签箱 1）</span><span class="chip alt">深色</span></div>
+  <div class="frames">
+    <div><p class="cap">5 · 已同步</p>
+      <div class="pop dk"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:#22c55e"></span><b style="color:#4ade80">已同步</b><span class="r">35 分钟前</span></div>
+          <div class="arcs"><span class="ring"></span>
+            <span class="lab" style="top:-6px;left:50%;transform:translateX(-50%)">上传</span>
+            <span class="lab" style="right:-8px;top:50%;transform:translateY(-50%)">下载</span>
+            <span class="lab" style="bottom:-6px;left:50%;transform:translateX(-50%)">检查</span>
+            <span class="lab" style="left:-8px;top:50%;transform:translateY(-50%)">备份</span>
+            <div class="core"><div class="v num">842</div><div class="k">一致</div></div></div>
+          <div class="splitbar">
+            <span class="sp l"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="sp r"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="n">3</span></span>
+          </div>
+          <div class="sub">点弧段执行 · 环自己就是菜单</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+            <div class="row"><span class="st"></span><span class="tx">备份创建成功 · 842 项 / 148 KB</span><span class="tm">40 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">5 · 16 项待上传（上弧发光）</p>
+      <div class="pop dk"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><span class="dot" style="background:#38bdf8"></span><b style="color:#7dd3fc">16 项待上传</b><span class="r">842 / 838</span></div>
+          <div class="arcs"><span class="ring"></span>
+            <span class="lab" style="top:2px;left:50%;transform:translateX(-50%);color:#7dd3fc">上传 16↑</span>
+            <span class="lab" style="right:-8px;top:50%;transform:translateY(-50%)">下载</span>
+            <span class="lab" style="bottom:-6px;left:50%;transform:translateX(-50%)">检查</span>
+            <span class="lab" style="left:-8px;top:50%;transform:translateY(-50%)">备份</span>
+            <div class="core"><div class="v num" style="color:#7dd3fc">16</div><div class="k">点上方弧执行</div></div></div>
+          <div class="splitbar">
+            <span class="sp l"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="sp r"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="n">3</span></span>
+          </div>
+          <div class="sub">上方弧写着 16，就是待上传的数量</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">检测到本地变更：新增 12 · 修改 4</span><span class="tm">5 分钟前</span></div>
+            <div class="row"><span class="st ok"></span><span class="tx">同步完成，与云端完全一致</span><span class="tm">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">5 · 上传中（上弧跑进度）</p>
+      <div class="pop dk"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="microrow"><b style="color:#7dd3fc">正在上传</b><span class="r">11 / 16</span></div>
+          <div class="arcs"><span class="ring dim"></span>
+            <span class="ring" style="background:conic-gradient(from -135deg,#22d3ee 0 50deg,transparent 50deg 360deg);filter:drop-shadow(0 0 14px rgba(34,211,238,.6))"></span>
+            <div class="core"><div class="v num">68<span style="font-size:13px">%</span></div><div class="k">上传中 · 剩 5 项</div></div></div>
+          <div class="bar"><i style="width:68%"></i></div>
+          <div class="splitbar">
+            <span class="sp l"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</span>
+            <span class="sp r"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="n">3</span></span>
+          </div>
+          <div class="sub">执行时只有那一段弧亮着</div>
+          <div class="acth"><span class="t">最近活动</span><span class="m">全部</span></div>
+          <div class="rows">
+            <div class="row"><span class="st"></span><span class="tx">上传中 · 技术文档 / 12 条</span><span class="tm">刚刚</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>按键</b>：底部通栏分栏条，左 1.55 份是「管理书签」，右 1 份是「书签箱 + 数字」，两栏之间一道竖线。</li><li><b>风险</b>：四段弧每段只有约 76°、指尖落点偏窄（建议每段触控区扩到 90°）；弧上的 8px 标签最容易读不清。</li></ul>
+</section>
+
+<div class="tbl">
+  <h3>五套对照</h3>
+  <table>
+    <tr><th style="width:120px"></th><th>1 液态环</th><th>2 刻度盘</th><th>3 同心双环</th><th>4 轨道环</th><th>5 四段弧</th></tr>
+    <tr><td>环怎么用</td><td>拖动旋转改方向</td><td>长按裂成左右扇区</td><td>两环对齐 / 错位</td><td>拖动轨道小球</td><td>点弧段执行</td></tr>
+    <tr><td>管理书签 / 书签箱</td><td>两枚毛玻璃胶囊 + 角标</td><td>分舱 dock：主键 2/3 + 计数舱 1/3</td><td>连体双舱（发丝隔线）</td><td>环两侧卫星圆键 + 引线</td><td>底部通栏分栏条 1.55:1</td></tr>
+    <tr><td>配色</td><td>浅色 + 渐变发光</td><td>浅色 + 金属刻度</td><td><b>深色</b></td><td>浅色 + 极简线</td><td><b>深色</b></td></tr>
+    <tr><td>发现成本</td><td>中（要试拖）</td><td><b>高</b>（长按隐藏）</td><td>中（要懂双环）</td><td>中（小球可拖不明显）</td><td><b>低</b>（弧上写着字）</td></tr>
+    <tr><td>实现难度</td><td>中高（手势 + 动画）</td><td>高（长按 + 扇区 + 滑动）</td><td>中（纯视觉，无手势）</td><td>中高（拖拽贴轨）</td><td>低（点区域即可）</td></tr>
+    <tr><td>最大风险</td><td>常驻动画耗电、毛玻璃退化</td><td>双重隐藏交互</td><td>深色与设置页不一致</td><td>卫星键字小、装饰偏重</td><td>弧段触控偏窄</td></tr>
+  </table>
+</div>
+
+<p class="note">五套都用 360×520 真实尺寸绘制（Android 全屏时高度更宽裕，环可以放大到 160–180）。1 与 2 的动画已在页面里真实运行（自转 / 呼吸），可以直接滚上去看手感；3、5 是深色款，若要落地需确认是否只用于 Android 全屏。未画：9 种同步状态组合、搜索展开、确认弹层。</p>
+
+</body></html>
