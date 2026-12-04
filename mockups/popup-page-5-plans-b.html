@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Popup 页 · 第二批五套方案</title>
+<style>
+:root{--primary:hsl(224 76% 56%);--fg:hsl(222 47% 11%);--mfg:hsl(215 16% 47%);--border:hsl(214 32% 91%);--muted:hsl(210 40% 96%);--danger:hsl(0 84% 60%);--warning:hsl(38 92% 50%);--green:hsl(142 71% 40%);--canvas:hsl(210 40% 97%)}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe6ef;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);padding:22px 16px 46px}
+.lead,.sec,.tbl{max-width:1200px;margin:0 auto}
+.lead h1{font-size:18px;font-weight:800;margin:0 0 8px}
+.lead p{margin:0 0 7px;font-size:12.5px;line-height:1.75;color:#475569}
+.lead .rule{background:#fff;border-left:3px solid var(--primary);padding:9px 12px;border-radius:8px;margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#475569}
+.sec{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:16px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{font-size:15px;font-weight:800;margin:0}
+.sech .who{font-size:11.5px;color:#94a3b8;font-weight:700}
+.secp{font-size:12px;color:#475569;line-height:1.7;margin:7px 0 0}
+.frames{display:flex;gap:16px;align-items:flex-start;margin-top:13px;flex-wrap:wrap}
+.cap{font-size:10.5px;font-weight:800;color:var(--mfg);letter-spacing:.06em;margin:0 0 6px}
+.ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ibtn .ico{width:14px;height:14px}
+.btn .ico{width:12px;height:12px}
+
+.pop{width:400px;flex:none;background:var(--canvas);border:1px solid #ccd7e5;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(30,40,80,.09);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 12px;background:#fff;border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:7px;min-width:0}
+.logo{width:26px;height:26px;border-radius:8px;background:#1f2937;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:none}
+.bname{font-size:12.5px;font-weight:800;line-height:1.15}
+.bsub{font-size:10px;color:var(--mfg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icons{display:flex;gap:4px;flex:none}
+.ibtn{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--mfg);border:1px solid var(--border)}
+.pb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}
+
+/* 状态行 */
+.stline{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--mfg);padding:0 2px}
+.stline .dot{width:6px;height:6px;border-radius:50%;flex:none}
+.stline b{font-size:12px;font-weight:800}
+.stline .time{margin-left:auto}
+
+/* 按钮 */
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid var(--border);background:#fff;color:var(--fg);white-space:nowrap}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.big{height:38px;font-size:12.5px}
+.btn.off{border-color:hsl(215 16% 47% / .25);background:hsl(210 40% 96% / .45);color:var(--mfg)}
+.btn.sm{height:28px;font-size:11px;border-radius:7px;padding:0 10px;flex:none}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--mfg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px}
+.hint{font-size:10.5px;color:var(--mfg);line-height:1.5;padding:0 2px}
+.link{color:var(--primary);font-weight:800}
+
+/* F 任务清单 */
+.tasks{background:#fff;border:1px solid var(--border);border-radius:11px;overflow:hidden;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.task{display:flex;align-items:center;gap:9px;padding:9px 10px;border-bottom:1px solid hsl(214 32% 91% / .6)}
+.task:last-child{border-bottom:none}
+.task .tg{width:22px;height:22px;border-radius:50%;border:1.5px solid hsl(215 16% 47% / .35);flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mfg)}
+.task .tg.done{background:hsl(142 71% 45% / .14);border-color:transparent;color:hsl(142 71% 28%)}
+.task .tg.pri{border-color:var(--primary);color:var(--primary)}
+.task .tm{min-width:0;flex:1}
+.task .tt{font-size:11.5px;font-weight:800;line-height:1.25}
+.task .ts{font-size:10.5px;color:var(--mfg);line-height:1.25;margin-top:1px}
+
+/* G 页签 */
+.tabs{display:flex;gap:4px;background:hsl(210 40% 96%);border-radius:9px;padding:3px}
+.tabs .tab{flex:1;height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--mfg);border-radius:7px}
+.tabs .tab.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(30,40,80,.08)}
+
+/* H 数字块 */
+.tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.tile{background:#fff;border:1px solid var(--border);border-radius:11px;padding:9px 8px;text-align:center;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.tile .tv{font-size:17px;font-weight:800;line-height:1.15}
+.tile .tl{font-size:10px;color:var(--mfg);margin-top:2px}
+.tile.hot{background:hsl(224 76% 56% / .05);border-color:hsl(224 76% 56% / .35)}
+.tile.hot .tv{color:var(--primary)}
+.tile.ghost{background:transparent;border-style:dashed;border-color:hsl(224 76% 56% / .3)}
+
+/* I 时间轴 */
+.tl{position:relative;padding-left:16px}
+.tl:before{content:'';position:absolute;left:5px;top:4px;bottom:4px;width:1px;background:hsl(214 32% 91%)}
+.tnode{position:relative;padding:0 0 11px 0}
+.tnode:last-child{padding-bottom:0}
+.tnode .nd{position:absolute;left:-14px;top:4px;width:8px;height:8px;border-radius:50%;background:#fff;border:2px solid hsl(215 16% 47% / .4)}
+.tnode .nd.e{border-color:var(--danger)}
+.tnode .nd.w{border-color:var(--warning)}
+.tnode .nd.ok{border-color:var(--green)}
+.tnode .row{display:flex;align-items:center;gap:8px}
+.tnode .tt{font-size:11.5px;font-weight:700;line-height:1.3;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tnode .tm{font-size:10px;color:var(--mfg);margin-top:1px}
+.tgroup{font-size:10px;font-weight:800;color:var(--mfg);letter-spacing:.06em;margin:0 0 7px}
+
+/* J 收件箱 */
+.inbox{display:flex;flex-direction:column;gap:8px}
+.icard{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--border);border-radius:11px;padding:9px 10px;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.icard.bad{border-color:hsl(0 84% 60% / .35);background:hsl(0 84% 60% / .04)}
+.icard.pri{border-color:hsl(224 76% 56% / .3);background:hsl(224 76% 56% / .04)}
+.icard .ig{width:26px;height:26px;border-radius:8px;background:hsl(210 40% 96%);display:flex;align-items:center;justify-content:center;color:var(--mfg);flex:none}
+.icard.bad .ig{background:hsl(0 84% 60% / .1);color:var(--danger)}
+.icard.pri .ig{background:hsl(224 76% 56% / .12);color:var(--primary)}
+.icard .im{min-width:0;flex:1}
+.icard .it{font-size:11.5px;font-weight:800;line-height:1.25}
+.icard .is{font-size:10.5px;color:var(--mfg);line-height:1.3;margin-top:1px}
+.empty-ok{background:#fff;border:1px solid hsl(142 71% 45% / .3);border-radius:12px;padding:16px 12px;text-align:center;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.empty-ok .ek{width:34px;height:34px;border-radius:50%;background:hsl(142 71% 45% / .12);color:hsl(142 71% 30%);display:flex;align-items:center;justify-content:center;margin:0 auto 7px}
+.empty-ok .et{font-size:13px;font-weight:800}
+.empty-ok .es{font-size:10.5px;color:var(--mfg);margin-top:3px}
+
+/* 活动 */
+.act-h{display:flex;align-items:center;justify-content:space-between}
+.act-h .t{font-size:12px;font-weight:800}
+.act-h .m{font-size:11px;font-weight:800;color:var(--primary)}
+.list{background:#fff;border:1px solid var(--border);border-radius:11px;overflow:hidden;box-shadow:0 1px 2px rgba(30,40,80,.05)}
+.arow{display:flex;align-items:stretch;gap:8px;padding:7px 10px;border-bottom:1px solid hsl(214 32% 91% / .6)}
+.arow:last-child{border-bottom:none}
+.stripe{width:3px;border-radius:2px;flex:none;background:var(--border)}
+.stripe.e{background:var(--danger)}
+.stripe.w{background:var(--warning)}
+.stripe.ok{background:var(--green)}
+.amain{min-width:0;flex:1}
+.at{font-size:11.5px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as{font-size:10px;color:var(--mfg);margin-top:1px}
+.atime{flex:none;align-self:center;font-size:10px;color:var(--mfg)}
+.pill{flex:none;align-self:center;white-space:nowrap;font-size:9.5px;font-weight:800;border-radius:999px;padding:2px 7px}
+.pill.ok{background:hsl(142 71% 45% / .14);color:hsl(142 71% 28%)}
+.pill.i{background:hsl(210 40% 96%);color:var(--mfg)}
+.pill.w{background:hsl(38 92% 50% / .16);color:#a4690a}
+
+.ul{display:flex;gap:14px;flex-wrap:wrap;margin:11px 0 0;padding:0;list-style:none}
+.ul li{font-size:11.5px;line-height:1.7;color:#475569;flex:1 1 250px;min-width:200px}
+.ul b{color:var(--fg)}
+.tbl{margin-top:24px;background:#fff;border:1px solid #ccd7e5;border-radius:14px;padding:14px 16px}
+.tbl h3{font-size:13.5px;font-weight:800;margin:0 0 10px}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th,.tbl td{padding:7px 8px;font-size:11px;text-align:left;border-bottom:1px solid #e6edf5;vertical-align:top}
+.tbl th{font-weight:800;color:var(--mfg)}
+.tbl td:first-child{font-weight:800;white-space:nowrap}
+.note{max-width:1200px;margin:14px auto 0;font-size:11.5px;color:#7b8798;line-height:1.7}
+@media (max-width:900px){body{padding:16px 10px 36px}.sec{padding:12px}.frames{flex-direction:column;align-items:flex-start;overflow-x:auto;max-width:100%}}
+</style></head>
+<body>
+
+<div class="lead">
+  <h1>Popup 页 · 第二批五套方案</h1>
+  <p>跟上一批（状态条 / 单主按钮 / 仪表盘列表 / 双业务卡 / 极简）刻意错开：这一批改的是<strong>「popup 到底以什么组织内容」</strong>——按待办、按子页、按指标、按时间、按需处理。</p>
+  <div class="rule"><b>五套共用</b>：头部保留；状态不与区块标题同行；无重复「检查」入口；已同步时不出现无事可做的按钮；徽章去掉「日志 / 待审」，级别用左侧色条；时间统一「35 分钟前」。<b>差别在内容主轴</b>：F 待办清单、G 子页签、H 指标块、I 时间轴、J 收件箱。</div>
+</div>
+
+<!-- =================== F =================== -->
+<section class="sec">
+  <div class="sech"><h2>F · 任务清单</h2><span class="who">把 popup 变成「接下来可以做这几件事」</span></div>
+  <p class="secp">不再有状态卡和按钮组，只有一份清单：每行一件事，右侧一个按钮，做完就变灰。状态缩成顶部一行字。</p>
+  <div class="frames">
+    <div><p class="cap">F · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline"><span class="dot" style="background:var(--green)"></span><b style="color:hsl(142 71% 26%)">已同步</b><span class="time">35 分钟前 · 842 项一致</span></div>
+          <div class="tasks">
+            <div class="task"><span class="tg done">✓</span><div class="tm"><div class="tt">本地与云端一致</div><div class="ts">无需上传或下载</div></div></div>
+            <div class="task"><span class="tg"></span><div class="tm"><div class="tt">整理 6 条建议</div><div class="ts">重复 2 组 · 失效 1 条 · 可归类 3 个</div></div><span class="btn sm primary">开始</span></div>
+            <div class="task"><span class="tg"></span><div class="tm"><div class="tt">归档 3 个书签</div><div class="ts">还在书签箱里等你处理</div></div><span class="btn sm">去处理</span></div>
+          </div>
+          <div class="act-h"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe ok"></span><div class="amain"><div class="at">同步完成，本地与云端完全一致</div></div><span class="atime">35 分钟前</span></div>
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">备份创建成功：842 项 · 148 KB</div></div><span class="atime">40 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">F · 本地有新改动</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline"><span class="dot" style="background:var(--primary)"></span><b style="color:var(--primary)">本地有新改动</b><span class="time">16 项待上传</span></div>
+          <div class="tasks">
+            <div class="task"><span class="tg pri">1</span><div class="tm"><div class="tt">上传 16 项到云端</div><div class="ts">新增 12 · 修改 4 · 删除 0</div></div><span class="btn sm primary">上传</span></div>
+            <div class="task"><span class="tg">2</span><div class="tm"><div class="tt">整理 6 条建议</div><div class="ts">重复 2 组 · 失效 1 条 · 可归类 3 个</div></div><span class="btn sm">开始</span></div>
+            <div class="task"><span class="tg">3</span><div class="tm"><div class="tt">归档 3 个书签</div><div class="ts">还在书签箱里等你处理</div></div><span class="btn sm">去处理</span></div>
+          </div>
+          <div class="act-h"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">检测到本地变更：新增 12 · 修改 4</div></div><span class="atime">5 分钟前</span></div>
+            <div class="arow"><span class="stripe ok"></span><div class="amain"><div class="at">同步完成，本地与云端完全一致</div></div><span class="atime">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">F · 未配置</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline"><span class="dot" style="background:#94a3b8"></span><b style="color:var(--mfg)">未配置</b><span class="time">本地 842 项只存本机</span></div>
+          <div class="tasks">
+            <div class="task"><span class="tg pri">1</span><div class="tm"><div class="tt">连接 WebDAV</div><div class="ts">连接后云端就有备份，换机不丢</div></div><span class="btn sm primary">去配置</span></div>
+            <div class="task"><span class="tg">2</span><div class="tm"><div class="tt">先整理一遍</div><div class="ts">整理后上传，云端一开始就干净</div></div><span class="btn sm">开始</span></div>
+            <div class="task"><span class="tg">3</span><div class="tm"><div class="tt">整理 6 条建议</div><div class="ts">重复 2 组 · 失效 1 条 · 可归类 3 个</div></div><span class="btn sm">查看</span></div>
+          </div>
+          <div class="act-h"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">导入书签 842 条</div></div><span class="atime">2 小时前</span></div>
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">扩展已安装</div></div><span class="atime">2 小时前</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>主轴</b>：待办。用户不需要读懂状态，只需要把清单划掉。</li><li><b>代价</b>：清单行高较大，活动只剩 2 条；「整理建议 6 条」这类条目在没建议时会空。</li></ul>
+</section>
+
+<!-- =================== G =================== -->
+<section class="sec">
+  <div class="sech"><h2>G · 内部页签</h2><span class="who">同步 / 整理 / 记录，popup 里分三页</span></div>
+  <p class="secp">popup 内部再分页：默认落在与你当前状态相关的那一页。信息不再互相挤压，代价是多一层导航。</p>
+  <div class="frames">
+    <div><p class="cap">G · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="tabs"><span class="tab on">同步</span><span class="tab">整理 6</span><span class="tab">记录</span></div>
+          <div class="stline"><span class="dot" style="background:var(--green)"></span><b style="color:hsl(142 71% 26%)">已同步</b><span class="time">35 分钟前</span></div>
+          <div style="display:flex;align-items:baseline;gap:10px;padding:0 2px">
+            <div><div style="font-size:17px;font-weight:800">842</div><div style="font-size:10px;color:var(--mfg)">本地</div></div>
+            <div style="font-size:11px;color:#cbd5e1">=</div>
+            <div><div style="font-size:17px;font-weight:800">842</div><div style="font-size:10px;color:var(--mfg)">云端</div></div>
+            <div style="margin-left:auto;font-size:10.5px;color:var(--mfg);text-align:right">变更后 10 秒<br/>自动上传</div>
+          </div>
+          <div class="row2"><span class="btn">立即检查</span><span class="btn">管理书签</span></div>
+          <div class="hint">13:20 定时同步。上次备份 40 分钟前。</div>
+        </div></div></div>
+
+    <div><p class="cap">G · 本地有新改动</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="tabs"><span class="tab on">同步</span><span class="tab">整理 6</span><span class="tab">记录</span></div>
+          <div class="stline"><span class="dot" style="background:var(--primary)"></span><b style="color:var(--primary)">待上传 16 项</b><span class="time">5 分钟前</span></div>
+          <div style="display:flex;align-items:baseline;gap:10px;padding:0 2px">
+            <div><div style="font-size:17px;font-weight:800">842</div><div style="font-size:10px;color:var(--mfg)">本地</div></div>
+            <div style="font-size:11px;color:#cbd5e1">≠</div>
+            <div><div style="font-size:17px;font-weight:800">838</div><div style="font-size:10px;color:var(--mfg)">云端</div></div>
+            <div style="margin-left:auto;font-size:10.5px;color:var(--mfg);text-align:right">新增 12 · 修改 4<br/>删除 0</div>
+          </div>
+          <span class="btn primary big">上传 16 项到云端</span>
+          <div class="row2"><span class="btn">改为下载</span><span class="btn">立即检查</span></div>
+          <div class="hint">下载会按云端结构重建本地，本地独有条目会消失。</div>
+        </div></div></div>
+
+    <div><p class="cap">G · 未配置</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="tabs"><span class="tab on">同步</span><span class="tab">整理 6</span><span class="tab">记录</span></div>
+          <div class="stline"><span class="dot" style="background:#94a3b8"></span><b style="color:var(--mfg)">未配置</b><span class="time">本地 842 项只存本机</span></div>
+          <div style="border:1px dashed hsl(224 76% 56% / .35);background:hsl(224 76% 56% / .05);border-radius:10px;padding:12px;text-align:center">
+            <div style="font-size:11.5px;font-weight:800;color:var(--primary)">填一个 WebDAV 地址就能同步</div>
+            <div style="font-size:10.5px;color:var(--mfg);margin-top:3px">坚果云、Nextcloud 都支持</div>
+            <span class="btn primary" style="height:30px;font-size:11px;margin-top:8px;width:100%">去配置</span>
+          </div>
+          <div class="hint">未配置时书签只在本机，重装浏览器会丢。</div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>主轴</b>：功能分区。适合功能继续长大（整理 / 备份 / 还原都能各占一页）。</li><li><b>代价</b>：popup 里套页签要两次定位；「记录」默认藏在第三页，排查时不跟手。</li></ul>
+</section>
+
+<!-- =================== H =================== -->
+<section class="sec">
+  <div class="sech"><h2>H · 指标块</h2><span class="who">三个数字占首屏，点数字进对应页</span></div>
+  <p class="secp">首屏是三个可点的数字块：本地 / 云端 / 待处理。状态压成一行窄条，动作在下方一行。数字即入口。</p>
+  <div class="frames">
+    <div><p class="cap">H · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="tiles">
+            <div class="tile"><div class="tv">842</div><div class="tl">本地书签</div></div>
+            <div class="tile"><div class="tv">842</div><div class="tl">云端书签</div></div>
+            <div class="tile"><div class="tv">3</div><div class="tl">待处理</div></div>
+          </div>
+          <div class="stline"><span class="dot" style="background:var(--green)"></span><b style="color:hsl(142 71% 26%)">已同步</b><span class="time">35 分钟前</span></div>
+          <div class="row2"><span class="btn primary">管理书签</span><span class="btn">整理建议 6</span></div>
+          <div class="act-h"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe ok"></span><div class="amain"><div class="at">同步完成，本地与云端完全一致</div></div><span class="atime">35 分钟前</span></div>
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">备份创建成功：842 项 · 148 KB</div></div><span class="atime">40 分钟前</span></div>
+            <div class="arow"><span class="stripe w"></span><div class="amain"><div class="at">合并时跳过 3 个无法解析的节点</div></div><span class="atime">2 小时前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">H · 本地有新改动</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="tiles">
+            <div class="tile hot"><div class="tv">16</div><div class="tl">待上传</div></div>
+            <div class="tile"><div class="tv">842</div><div class="tl">本地书签</div></div>
+            <div class="tile"><div class="tv">838</div><div class="tl">云端书签</div></div>
+          </div>
+          <div class="stline"><span class="dot" style="background:var(--primary)"></span><b style="color:var(--primary)">本地有新改动</b><span class="time">新增 12 · 修改 4</span></div>
+          <span class="btn primary big">上传 16 项到云端</span>
+          <div class="row2"><span class="btn">改为下载</span><span class="btn">立即检查</span></div>
+          <div class="act-h"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">检测到本地变更：新增 12 · 修改 4</div></div><span class="atime">5 分钟前</span></div>
+            <div class="arow"><span class="stripe ok"></span><div class="amain"><div class="at">同步完成，本地与云端完全一致</div></div><span class="atime">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">H · 未配置</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="tiles">
+            <div class="tile"><div class="tv">842</div><div class="tl">本地书签</div></div>
+            <div class="tile ghost"><div class="tv" style="color:var(--primary);font-size:13px;padding-top:3px">未连接</div><div class="tl">云端书签</div></div>
+            <div class="tile"><div class="tv">6</div><div class="tl">待整理</div></div>
+          </div>
+          <div class="stline"><span class="dot" style="background:#94a3b8"></span><b style="color:var(--mfg)">未配置</b><span class="time">本地 842 项只存本机</span></div>
+          <span class="btn primary big">配置云同步</span>
+          <div class="hint">配置后自动上传，换设备或重装浏览器都不丢。</div>
+          <div class="act-h"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">导入书签 842 条</div></div><span class="atime">2 小时前</span></div>
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">扩展已安装</div></div><span class="atime">2 小时前</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>主轴</b>：数字。一眼知道差多少，点数字进对应页面。</li><li><b>代价</b>：三块都在首屏，最大的那块是数字而非结论；「待处理 3」的口径要产品定义清楚。</li></ul>
+</section>
+
+<!-- =================== I =================== -->
+<section class="sec">
+  <div class="sech"><h2>I · 时间轴</h2><span class="who">记录就是首页，动作挂在节点上</span></div>
+  <p class="secp">把最近活动升级成时间轴，失败节点直接带「重试」，待上传节点带「上传」。当前状态压成顶部一行。</p>
+  <div class="frames">
+    <div><p class="cap">I · 已同步</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline" style="padding-bottom:2px"><span class="dot" style="background:var(--green)"></span><b style="color:hsl(142 71% 26%)">已同步</b><span class="time">842 项 · 35 分钟前</span></div>
+          <div class="tl">
+            <div class="tgroup">今天</div>
+            <div class="tnode"><span class="nd ok"></span><div class="row"><div class="tt">同步完成，本地与云端完全一致</div></div><div class="tm">12:20 · 942ms</div></div>
+            <div class="tnode"><span class="nd"></span><div class="row"><div class="tt">备份创建成功：842 项 · 148 KB</div></div><div class="tm">12:15</div></div>
+            <div class="tnode"><span class="nd w"></span><div class="row"><div class="tt">合并时跳过 3 个无法解析的节点</div></div><div class="tm">10:31</div></div>
+            <div class="tgroup" style="margin-top:9px">昨天</div>
+            <div class="tnode"><span class="nd"></span><div class="row"><div class="tt">自动整理：已归档 8 个书签到「技术文档」</div></div><div class="tm">21:04</div></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">I · 本地有新改动</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline" style="padding-bottom:2px"><span class="dot" style="background:var(--primary)"></span><b style="color:var(--primary)">本地有新改动</b><span class="time">16 项待上传</span></div>
+          <div class="tl">
+            <div class="tgroup">待处理</div>
+            <div class="tnode"><span class="nd" style="border-color:var(--primary)"></span>
+              <div class="row"><div class="tt">新增 12 · 修改 4，等待上传</div><span class="btn sm primary">上传</span></div><div class="tm">5 分钟前</div></div>
+            <div class="tgroup" style="margin-top:9px">今天</div>
+            <div class="tnode"><span class="nd ok"></span><div class="row"><div class="tt">同步完成，本地与云端完全一致</div></div><div class="tm">12:20</div></div>
+            <div class="tnode"><span class="nd w"></span><div class="row"><div class="tt">合并时跳过 3 个无法解析的节点</div><span class="btn sm">查看</span></div><div class="tm">10:31</div></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">I · 未配置</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline" style="padding-bottom:2px"><span class="dot" style="background:#94a3b8"></span><b style="color:var(--mfg)">未配置</b><span class="time">本地 842 项只存本机</span></div>
+          <div class="tl">
+            <div class="tgroup">待处理</div>
+            <div class="tnode"><span class="nd"></span>
+              <div class="row"><div class="tt">还没有连接云端</div><span class="btn sm primary">去配置</span></div><div class="tm">连接后自动备份</div></div>
+            <div class="tgroup" style="margin-top:9px">今天</div>
+            <div class="tnode"><span class="nd"></span><div class="row"><div class="tt">导入书签 842 条</div></div><div class="tm">10:31</div></div>
+            <div class="tnode"><span class="nd"></span><div class="row"><div class="tt">书签变更监听已启动</div></div><div class="tm">10:29</div></div>
+            <div class="tnode"><span class="nd"></span><div class="row"><div class="tt">扩展已安装</div></div><div class="tm">10:28</div></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>主轴</b>：时间。排查最直观：什么时候出过什么事，动作就在那条记录上。</li><li><b>代价</b>：常规入口（检查同步、备份、详情）没有落点；时间轴长了要滚动，而 popup 高度只有 600。</li></ul>
+</section>
+
+<!-- =================== J =================== -->
+<section class="sec">
+  <div class="sech"><h2>J · 收件箱</h2><span class="who">只列「需要你动手的事」，没事时整屏极简</span></div>
+  <p class="secp">页面内容由待办数量决定：有 N 件事就列 N 条卡片（每条带一句后果 + 一个按钮），一件事都没有时收敛成一块「一切正常」。这是把 popup 当通知中心来设计。</p>
+  <div class="frames">
+    <div><p class="cap">J · 已同步（0 件事）</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="empty-ok">
+            <div class="ek"><svg class="ico" viewBox="0 0 24 24" style="width:17px;height:17px"><path d="M20 6 9 17l-5-5"/></svg></div>
+            <div class="et">一切正常</div>
+            <div class="es">842 项一致 · 35 分钟前同步</div>
+          </div>
+          <div class="hint" style="display:flex;gap:12px;justify-content:center"><span class="link">管理书签</span><span class="link">书签箱 3</span><span class="link">全部记录</span></div>
+          <div class="act-h" style="margin-top:2px"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe ok"></span><div class="amain"><div class="at">同步完成，本地与云端完全一致</div></div><span class="atime">35 分钟前</span></div>
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">备份创建成功：842 项 · 148 KB</div></div><span class="atime">40 分钟前</span></div>
+            <div class="arow"><span class="stripe w"></span><div class="amain"><div class="at">合并时跳过 3 个无法解析的节点</div></div><span class="atime">2 小时前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">J · 本地有新改动（2 件事）</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline"><b style="color:var(--fg)">2 件事等你处理</b><span class="time">其余正常</span></div>
+          <div class="inbox">
+            <div class="icard pri"><span class="ig"><svg class="ico" viewBox="0 0 24 24"><path d="M6.5 19a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.5A3.75 3.75 0 0 1 17.5 19z"/></svg></span>
+              <div class="im"><div class="it">16 项改动还没上传</div><div class="is">只存在本机，换设备会丢</div></div><span class="btn sm primary">上传</span></div>
+            <div class="icard"><span class="ig"><svg class="ico" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg></span>
+              <div class="im"><div class="it">3 个书签还在箱子里</div><div class="is">归档后本地与云端一起更新</div></div><span class="btn sm">去处理</span></div>
+          </div>
+          <div class="act-h" style="margin-top:2px"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">检测到本地变更：新增 12 · 修改 4</div></div><span class="atime">5 分钟前</span></div>
+            <div class="arow"><span class="stripe ok"></span><div class="amain"><div class="at">同步完成，本地与云端完全一致</div></div><span class="atime">35 分钟前</span></div>
+          </div>
+        </div></div></div>
+
+    <div><p class="cap">J · 未配置（1 件事）</p>
+      <div class="pop"><div class="ph"><div class="brand"><span class="logo">S</span><div><div class="bname">Shelvo</div><div class="bsub">让书签整理更简单</div></div></div>
+        <div class="icons"><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span><span class="ibtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></span></div></div>
+        <div class="pb">
+          <div class="stline"><b style="color:var(--fg)">1 件事等你处理</b><span class="time">本地 842 项只存本机</span></div>
+          <div class="inbox">
+            <div class="icard bad"><span class="ig"><svg class="ico" viewBox="0 0 24 24"><path d="M6.5 19a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.5A3.75 3.75 0 0 1 17.5 19z"/></svg></span>
+              <div class="im"><div class="it">还没有连接云端</div><div class="is">现在重装浏览器，842 项书签就没了</div></div><span class="btn sm primary">去配置</span></div>
+          </div>
+          <div class="hint">配置后可自动上传、定时同步、在云端留快照。</div>
+          <div class="act-h" style="margin-top:2px"><span class="t">最近活动</span><span class="m">查看全部</span></div>
+          <div class="list">
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">导入书签 842 条</div></div><span class="atime">2 小时前</span></div>
+            <div class="arow"><span class="stripe"></span><div class="amain"><div class="at">扩展已安装</div></div><span class="atime">2 小时前</span></div>
+          </div>
+        </div></div></div>
+  </div>
+  <ul class="ul"><li><b>主轴</b>：需不需要你动手。没事时整屏只有一句「一切正常」。</li><li><b>代价</b>：正常态信息量极低，习惯看数字的人会觉得空；「N 件事」的口径（哪些算待办）需要先定义清楚，否则卡片时有时无。</li></ul>
+</section>
+
+<div class="tbl">
+  <h3>这五套怎么选</h3>
+  <table>
+    <tr><th style="width:140px"></th><th>F 任务清单</th><th>G 页签</th><th>H 指标块</th><th>I 时间轴</th><th>J 收件箱</th></tr>
+    <tr><td>内容主轴</td><td>待办</td><td>功能分区</td><td>数字</td><td>时间</td><td>要不要动手</td></tr>
+    <tr><td>已同步时的样子</td><td>清单 3 条，首条打勾</td><td>同步页：842 = 842</td><td>三块数字 + 主按钮</td><td>时间轴全是记录</td><td><b>一句「一切正常」</b></td></tr>
+    <tr><td>能否看到数量</td><td>只在文案里</td><td>有（大数字）</td><td><b>最突出</b></td><td>看不到</td><td>只有一句</td></tr>
+    <tr><td>首屏活动条数</td><td>2</td><td>0（在第三页）</td><td>3</td><td><b>4–5（就是活动）</b></td><td>2–3</td></tr>
+    <tr><td>排查失败原因</td><td>要去记录页</td><td>切到记录页</td><td>去记录页</td><td><b>直接看见并重试</b></td><td>看见最近一条</td></tr>
+    <tr><td>改动量</td><td>中</td><td>大（多一层导航）</td><td>小（数字块）</td><td>大（时间轴组件）</td><td>中（待办口径）</td></tr>
+    <tr><td>主要风险</td><td>清单空项（没建议时）</td><td>两跳才到记录</td><td>数字大但结论弱</td><td>常规入口没落点</td><td>正常态太空</td></tr>
+  </table>
+</div>
+
+<p class="note">这批与上一批（A–E）不重叠：A/B/E 都在「状态 + 一个动作区」里做加法或减法，C/D 是行式与卡式；这一批换成待办、子页、指标、时间、待办箱五种不同的组织方式。未画：云端较新 / 两边都有改动 / 待初始化 / 连接异常四态，搜索展开、toast、确认弹层。</p>
+
+</body></html>
