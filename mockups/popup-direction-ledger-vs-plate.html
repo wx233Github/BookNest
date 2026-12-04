@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelvo · popup 方向稿</title>
+<style>
+:root{
+  /* 账本对开 */
+  --paper:#f6f7f4; --ink:#171a18; --mute:#6b7168; --rule:#cbd2ce; --seal:#1c5c45; --alarm:#a8321f;
+  /* 制版套准 */
+  --plate:#f5f4f6; --pink:#16181a; --pmute:#6d6b70; --prule:#c9c7c4; --stamp2:#dcddf3;
+  --page:#e6e9e3;--pagmute:#565c55;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;padding:28px 20px 56px;background:var(--page);color:var(--ink);
+  font-family:"Noto Sans CJK SC","Noto Sans CJK JP",system-ui,-apple-system,sans-serif;
+  font-feature-settings:"tnum" 1;font-variant-numeric:tabular-nums;
+}
+::selection{background:#1c5c4533;color:var(--ink)}
+html{scrollbar-width:thin;scrollbar-color:#b3bab4 var(--page)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#b3bab4;border:3px solid var(--page);border-radius:6px}
+::-webkit-scrollbar-track{background:var(--page)}
+:focus-visible{outline:1.5px solid var(--seal);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:0}
+.sub{margin:6px 0 0;font-size:13px;line-height:1.75;color:#4b514a;max-width:64ch}
+.hr{height:1px;background:#c3c9c2;border:0;margin:16px 0 0}
+
+.sec{margin-top:30px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{font-size:14.5px;font-weight:600;letter-spacing:-.01em;margin:0}
+.sech .tag{font-size:11px;letter-spacing:.12em;color:var(--pagmute);text-transform:none}
+.secp{margin:7px 0 0;font-size:13px;line-height:1.75;color:#4b514a;max-width:66ch}
+.facts{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0 0;padding:0;list-style:none}
+.facts li{font-size:12px;line-height:1.7;color:#4b514a;border-top:1px solid #c3c9c2;padding-top:6px;min-width:150px;flex:1 1 150px}
+.facts b{display:block;font-weight:600;font-size:11px;letter-spacing:.1em;color:var(--pagmute);margin-bottom:2px}
+
+.frames{display:flex;gap:22px;align-items:flex-start;margin-top:16px;flex-wrap:wrap}
+.cap{font-size:11px;letter-spacing:.12em;color:var(--pagmute);margin:0 0 7px}
+
+/* ───────── 弹窗共同骨架：360 × 520 ───────── */
+.pop{width:360px;height:520px;flex:none;display:flex;flex-direction:column;position:relative}
+.bar{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+.brand{display:flex;align-items:center;gap:8px}
+.mark{width:22px;height:22px;flex:none;display:grid;place-items:center;font-size:11px;font-weight:600}
+.who .n{font-size:12.5px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.who .d{font-size:11px;line-height:1.2;margin-top:1px}
+.tools{display:flex;gap:6px}
+.tbtn{width:30px;height:30px;display:grid;place-items:center;border:1px solid;background:none;padding:0;cursor:pointer}
+svg.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ───────── A · 账本对开 ───────── */
+.a{background:var(--paper);border:1px solid #b9c1bb;color:var(--ink)}
+.a .bar{border-bottom:1px solid var(--rule)}
+.a .mark{background:var(--ink);color:var(--paper)}
+.a .who .d{color:var(--mute)}
+.a .tbtn{border-color:var(--rule);color:#4b514a}
+.a .body{flex:1;display:flex;flex-direction:column;padding:0 14px}
+
+.colhead{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 5px;font-size:11px;letter-spacing:.1em;color:var(--mute);border-bottom:1px solid var(--rule)}
+
+.spread{display:grid;grid-template-columns:1fr 1px 1fr;margin-top:12px}
+.sp{display:flex;flex-direction:column;gap:3px}
+.sp.l{align-items:flex-start}
+.sp.r{align-items:flex-end;text-align:right}
+.sp .k{font-size:11px;letter-spacing:.1em;color:var(--mute)}
+.sp .v{font-size:40px;font-weight:600;letter-spacing:-.035em;line-height:1.02}
+.sp .s{font-size:11px;color:var(--mute);letter-spacing:.02em}
+.spine{background:var(--rule)}
+
+.band{display:grid;grid-template-columns:1fr 100px;align-items:center;gap:12px;margin-top:0;padding-top:12px;border-top:1px solid var(--rule)}
+.verdict{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;letter-spacing:-.005em}
+.verdict .dot{width:5px;height:5px;border-radius:50%;background:var(--seal);flex:none}
+.verdict .r{margin-left:auto;font-size:11px;color:var(--mute);letter-spacing:.02em}
+.verdict.bad .dot{background:var(--alarm)}
+.verdict.run .dot{background:#2f4f8f}
+.verdict.bad .t{color:var(--alarm)}
+.stamphint{font-size:11px;letter-spacing:.06em;color:var(--mute);text-align:center;margin-top:5px}
+.diff{display:flex;align-items:baseline;gap:8px}
+.diff .k{font-size:11px;letter-spacing:.1em;color:var(--mute)}
+.diff .v{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.diff .v.neg{color:var(--alarm)}
+.diff .note{font-size:11px;color:var(--mute);letter-spacing:.02em}
+
+/* 结清章 = 同步环（用户 pin） */
+.stamp{width:96px;height:96px;border:1.5px solid var(--seal);border-radius:50%;justify-self:end;
+  display:grid;place-items:center;text-align:center;color:var(--seal);background:none;cursor:pointer;padding:0;
+  transform:rotate(-7deg);position:relative;animation:land .5s cubic-bezier(.16,1,.3,1) both}
+.stamp::before{content:"";position:absolute;inset:5px;border-radius:50%;border:1px solid #1c5c4577}
+.stamp .n{font-size:20px;font-weight:600;letter-spacing:-.03em;line-height:1}
+.stamp .l{font-size:11px;letter-spacing:.1em;margin-top:4px}
+.stamp.open{border-style:dashed;color:var(--alarm)}
+.stamp.open::before{border-color:#a8321f55}
+.stamp.busy{color:#2f4f8f;border-color:#2f4f8f}
+.stamp.busy::before{border-color:#2f4f8f55}
+@keyframes land{from{opacity:0;transform:rotate(-7deg) scale(1.12)}to{opacity:1;transform:rotate(-7deg) scale(1)}}
+
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;margin-bottom:18px}
+.abtn{height:44px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--ink);
+  background:none;color:var(--ink);font-size:13px;letter-spacing:.04em;font-weight:500;cursor:pointer}
+.abtn .cnt{font-size:11px;letter-spacing:0;border-left:1px solid var(--ink);padding-left:7px;margin-left:2px}
+
+.ledger{margin-top:auto;padding-bottom:14px}
+.ledgehead{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:5px;border-bottom:1px solid var(--ink)}
+.ledgehead .t{font-size:11px;letter-spacing:.1em;color:var(--mute)}
+.ledgehead .m{font-size:11px;letter-spacing:.1em;color:var(--mute)}
+.entry{display:grid;grid-template-columns:1fr 52px;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--rule)}
+.entry .w{font-size:12px;line-height:1.35;color:#22261f}
+.entry .t{font-size:11px;color:var(--mute);text-align:right;letter-spacing:.02em}
+.entry.warn .w{color:#8a4a12}
+.entry.bad .w{color:var(--alarm)}
+
+/* ───────── B · 制版套准 ───────── */
+.b{background:var(--plate);border:1px solid #bcbabe;color:var(--pink)}
+.b .bar{border-bottom:1px solid var(--prule)}
+.b .mark{background:var(--pink);color:var(--plate)}
+.b .who .d{color:var(--pmute)}
+.b .tbtn{border-color:var(--prule);color:#4b494e}
+.b .body{flex:1;display:flex;flex-direction:column;padding:0 16px 14px;position:relative}
+
+.reg{position:absolute;width:11px;height:11px;color:#a9a7ac}
+.reg::before,.reg::after{content:"";position:absolute;background:currentColor}
+.reg::before{left:5px;top:0;width:1px;height:11px}
+.reg::after{top:5px;left:0;width:11px;height:1px}
+.reg.tl{left:56px;top:0}.reg.tr{right:56px;top:0}
+.reg.bl{left:56px;bottom:0}.reg.br{right:56px;bottom:0}
+
+.caption{font-size:11px;letter-spacing:.1em;color:var(--pmute);padding:14px 0 4px;display:flex;justify-content:space-between;border-bottom:1px solid var(--prule)}
+
+.plateview{position:relative;display:grid;place-items:center;padding:22px 0 14px}
+.regring{width:158px;height:158px;border-radius:50%;border:1px solid var(--pink);position:relative;display:grid;place-items:center;background:none;cursor:pointer;padding:0;color:var(--pink)}
+.regring::before{content:"";position:absolute;inset:10px;border-radius:50%;border:1px solid var(--prule)}
+.regring .stack{display:grid;justify-items:center;gap:5px}
+.regring .n{font-size:34px;font-weight:500;letter-spacing:-.04em;line-height:1}
+.regring .l{font-size:11px;letter-spacing:.12em;color:var(--pmute)}
+.tick{position:absolute;background:var(--pink)}
+.tick.t{left:50%;top:-9px;width:1px;height:9px}
+.tick.b{left:50%;bottom:-9px;width:1px;height:9px}
+.tick.l{top:50%;left:-9px;height:1px;width:9px}
+.tick.r{top:50%;right:-9px;height:1px;width:9px}
+.regring.open{border-style:dashed;color:var(--alarm)}
+.regring.open .l{color:var(--alarm)}
+.regring.busy{color:#3a4f86}
+.arcmask{position:absolute;inset:-1px;border-radius:50%;
+  background:conic-gradient(from -90deg,#2f4f8f 0 62%,transparent 62% 100%);
+  -webkit-mask:radial-gradient(closest-side,transparent 92%,#000 93%);mask:radial-gradient(closest-side,transparent 92%,#000 93%)}
+
+.readout{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--pink);border-bottom:1px solid var(--prule);padding:8px 0}
+.readout .s{font-size:12px;letter-spacing:.06em;color:#3c3a3f}
+.readout .s b{font-weight:600;letter-spacing:-.01em}
+.readout .d{font-size:11px;letter-spacing:.06em;color:var(--pmute)}
+.readout .d.neg{color:var(--alarm);font-weight:600}
+
+.acts2{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:16px;border:1px solid var(--pink)}
+.acts2 .fbtn{height:46px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--pink);color:var(--plate);
+  border:0;font-size:12px;letter-spacing:.1em;cursor:pointer;font-weight:500}
+.acts2 .fbtn+.fbtn{border-left:1px solid var(--pink);background:none;color:var(--pink)}
+.acts2 .sq{font-size:11px;letter-spacing:0;border:1px solid currentColor;padding:1px 3px;line-height:1}
+
+.plist{margin-top:auto}
+.prow{display:grid;grid-template-columns:1fr 54px;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--prule)}
+.prow:last-child{border-bottom-color:var(--pink)}
+.prow .w{font-size:12px;line-height:1.35;color:#2b292e;letter-spacing:.01em}
+.prow .t{font-size:11px;color:var(--pmute);text-align:right;letter-spacing:.1em}
+.prow.warn .w{color:#7a5510}
+.prow.bad .w{color:var(--alarm)}
+
+.foot{max-width:1180px;margin:26px auto 0;font-size:11px;line-height:1.8;color:#5c625b}
+.foot b{font-weight:600;color:#3d423c}
+
+@media (max-width:820px){
+  body{padding:18px 12px 40px}
+  .frames{gap:18px;overflow-x:auto;max-width:100%;padding-bottom:6px}
+}
+@media (prefers-reduced-motion:reduce){
+  .stamp{animation:none}
+}
+</style></head>
+<body>
+<div class="wrap">
+  <h1>Shelvo popup · 两个方向稿（360 × 520）</h1>
+  <p class="sub">同步环按你的要求保留，但换掉「彩色进度环」这个套路：两张稿里环都不是进度，而是一枚可以盖下的章 / 一个套准环。管理书签与书签箱在两张稿里都是方角按键，位置固定，任何状态可达。首屏只回答一个问题——本地与云端是否相等。</p>
+  <hr class="hr">
+</div>
+
+<!-- ══════════ A ══════════ -->
+<section class="wrap sec">
+  <div class="sech"><h2>A · 账本对开</h2><span class="tag">THE ROLL</span></div>
+  <p class="secp">popup 摊成一张可以对账的账页：左边本地、右边云端，装订缝在中间；「差额」是这张纸上唯一的判断题，右下角压着的印章同时就是同步按钮——实线双圈＝已结清，虚线＋红字＝未结清。章不是进度条，是一份判定。</p>
+  <ul class="facts">
+    <li><b>底色 / 墨</b>#F6F7F4 / #171A18，账线 #CBD2CE</li>
+    <li><b>两处彩色</b>审计绿 #1C5C45（结清）· 告警红 #A8321F（差额）</li>
+    <li><b>形制</b>方角 0–2px，1px 发丝线，无卡片无阴影</li>
+    <li><b>动效</b>章落下 500ms，expo-out，仅此一处</li>
+  </ul>
+  <div class="frames">
+    <div><p class="cap">一致 · 已结清</p>
+    <div class="pop a">
+      <div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+        <div class="tools">
+          <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg></button>
+          <button class="tbtn" aria-label="筛选"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg></button>
+        </div></div>
+      <div class="body">
+        <div class="colhead"><span>对账 12:20</span><span>35 分钟前</span></div>
+        <div class="spread">
+          <div class="sp l"><span class="k">本地</span><span class="v">842</span><span class="s">12 个文件夹</span></div>
+          <div class="spine"></div>
+          <div class="sp r"><span class="k">云端</span><span class="v">842</span><span class="s">WebDAV · 148 KB</span></div>
+        </div>
+        <div class="verdict"><span class="dot"></span><span class="t">本地与云端一致</span><span class="r">最后同步 12:20</span></div>
+        <div class="band">
+          <div class="diff"><span class="k">差额</span><span class="v">0</span><span class="note">两边条文一一对应</span></div>
+          <div><button class="stamp" aria-label="立即同步"><span class="n">842</span><span class="l">结清</span></button>
+          <div class="stamphint">点章同步</div></div>
+        </div>
+        <div class="acts">
+          <button class="abtn"><svg class="i" viewBox="0 0 16 16"><path d="M11.2 2.8a1.6 1.6 0 0 1 2.3 2.3L5 13.6l-3 .7.7-3z"/></svg>管理书签</button>
+          <button class="abtn"><svg class="i" viewBox="0 0 16 16"><path d="M1.8 8h3l1.2 2h4L11.2 8h3"/><path d="M2.6 3.6h10.8L14.6 8v4.4H1.4V8z"/></svg>书签箱<span class="cnt">3</span></button>
+        </div>
+        <div class="ledger">
+          <div class="ledgehead"><span class="t">账目</span><span class="m">全部</span></div>
+          <div class="entry"><span class="w">同步完成，本地与云端一致</span><span class="t">12:20</span></div>
+          <div class="entry"><span class="w">云端快照创建 · 148 KB</span><span class="t">12:15</span></div>
+          <div class="entry warn"><span class="w">合并时跳过 3 个无法解析的节点</span><span class="t">10:31</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div><p class="cap">差 16 · 未结清</p>
+    <div class="pop a">
+      <div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+        <div class="tools">
+          <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg></button>
+          <button class="tbtn" aria-label="筛选"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg></button>
+        </div></div>
+      <div class="body">
+        <div class="colhead"><span>未对账</span><span>5 分钟前</span></div>
+        <div class="spread">
+          <div class="sp l"><span class="k">本地</span><span class="v">842</span><span class="s">新增 12 · 修改 4</span></div>
+          <div class="spine"></div>
+          <div class="sp r"><span class="k">云端</span><span class="v">838</span><span class="s">最后同步 12:20</span></div>
+        </div>
+        <div class="verdict bad"><span class="dot"></span><span class="t">16 项只在本地</span><span class="r">本地较新</span></div>
+        <div class="band">
+          <div class="diff"><span class="k">差额</span><span class="v neg">+16</span><span class="note">长按章可改用下载</span></div>
+          <div><button class="stamp open" aria-label="上传这 16 项"><span class="n">+16</span><span class="l">未结清</span></button>
+          <div class="stamphint">点章上传</div></div>
+        </div>
+        <div class="acts">
+          <button class="abtn"><svg class="i" viewBox="0 0 16 16"><path d="M11.2 2.8a1.6 1.6 0 0 1 2.3 2.3L5 13.6l-3 .7.7-3z"/></svg>管理书签</button>
+          <button class="abtn"><svg class="i" viewBox="0 0 16 16"><path d="M1.8 8h3l1.2 2h4L11.2 8h3"/><path d="M2.6 3.6h10.8L14.6 8v4.4H1.4V8z"/></svg>书签箱<span class="cnt">3</span></button>
+        </div>
+        <div class="ledger">
+          <div class="ledgehead"><span class="t">账目</span><span class="m">全部</span></div>
+          <div class="entry"><span class="w">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div>
+          <div class="entry"><span class="w">同步完成，本地与云端一致</span><span class="t">12:20</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div><p class="cap">上传中 · 章在盖</p>
+    <div class="pop a">
+      <div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+        <div class="tools">
+          <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg></button>
+          <button class="tbtn" aria-label="筛选"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg></button>
+        </div></div>
+      <div class="body">
+        <div class="colhead"><span>上传中</span><span>11 / 16</span></div>
+        <div class="spread">
+          <div class="sp l"><span class="k">本地</span><span class="v">842</span><span class="s">已送 11 项</span></div>
+          <div class="spine"></div>
+          <div class="sp r"><span class="k">云端</span><span class="v">838</span><span class="s">落账后 842</span></div>
+        </div>
+        <div class="verdict run"><span class="dot"></span><span class="t">正在把 16 项写入云端</span><span class="r">关闭窗口也会继续</span></div>
+        <div class="band">
+          <div class="diff"><span class="k">差额</span><span class="v">+5</span><span class="note">账目里有逐条进度</span></div>
+          <div><button class="stamp busy" aria-label="上传中 68%"><span class="n">68%</span><span class="l">上传中</span></button>
+          <div class="stamphint">可关窗口</div></div>
+        </div>
+        <div class="acts">
+          <button class="abtn"><svg class="i" viewBox="0 0 16 16"><path d="M11.2 2.8a1.6 1.6 0 0 1 2.3 2.3L5 13.6l-3 .7.7-3z"/></svg>管理书签</button>
+          <button class="abtn"><svg class="i" viewBox="0 0 16 16"><path d="M1.8 8h3l1.2 2h4L11.2 8h3"/><path d="M2.6 3.6h10.8L14.6 8v4.4H1.4V8z"/></svg>书签箱<span class="cnt">3</span></button>
+        </div>
+        <div class="ledger">
+          <div class="ledgehead"><span class="t">账目</span><span class="m">全部</span></div>
+          <div class="entry"><span class="w">上传中 · 技术文档 / 12 条</span><span class="t">12:40</span></div>
+          <div class="entry"><span class="w">已送 11 项，剩 5 项</span><span class="t">12:40</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ══════════ B ══════════ -->
+<section class="wrap sec">
+  <div class="sech"><h2>B · 制版套准</h2><span class="tag">降级备选 · 本表面较弱</span></div>
+  <p class="secp">整张 popup 按印刷制版排：四角套准十字、环是套准环、信息压到一行读数加三行记录。它更「像一张纸」，但弱点也清楚：370ms 内要判断安不安全时，一个空心的套准环和一行读数，比账本对开的两栏差额慢；装饰性的十字与空心留白在 360 宽的弹窗里占了不少面积，信息密度反而更低。因此只保留一个状态做对照。</p>
+  <ul class="facts">
+    <li><b>底色 / 墨</b>#F5F4F6 / #16181A，发丝线 #C9C7C4</li>
+    <li><b>唯一印章色</b>淡紫 #DCDDF3（只用在计数与焦点）</li>
+    <li><b>形制</b>方角 0px，实心墨块主键 + 描边次键</li>
+    <li><b>为什么输</b>空心环 + 十字 → 视觉占用高、判断题信息量低</li>
+  </ul>
+  <div class="frames">
+    <div><p class="cap">一致 · 套准</p>
+    <div class="pop b">
+      <div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+        <div class="tools">
+          <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg></button>
+          <button class="tbtn" aria-label="筛选"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg></button>
+        </div></div>
+      <div class="body">
+        <div class="caption"><span>对账</span><span>35 分钟前</span></div>
+        <div class="plateview">
+          <span class="reg tl"></span><span class="reg tr"></span><span class="reg bl"></span><span class="reg br"></span>
+          <button class="regring" aria-label="立即同步">
+            <span class="tick t"></span><span class="tick b"></span><span class="tick l"></span><span class="tick r"></span>
+            <span class="stack"><span class="n">842</span><span class="l">套准</span></span>
+          </button>
+        </div>
+        <div class="readout"><span class="s">本地 <b>842</b> · 云端 <b>842</b></span><span class="d">差 0</span></div>
+        <div class="acts2">
+          <button class="fbtn"><svg class="i" viewBox="0 0 16 16"><path d="M11.2 2.8a1.6 1.6 0 0 1 2.3 2.3L5 13.6l-3 .7.7-3z"/></svg>管理书签</button>
+          <button class="fbtn"><svg class="i" viewBox="0 0 16 16"><path d="M1.8 8h3l1.2 2h4L11.2 8h3"/><path d="M2.6 3.6h10.8L14.6 8v4.4H1.4V8z"/></svg>书签箱<span class="sq">3</span></button>
+        </div>
+        <div class="plist">
+          <div class="prow"><span class="w">同步完成，本地与云端一致</span><span class="t">12:20</span></div>
+          <div class="prow"><span class="w">云端快照创建 · 148 KB</span><span class="t">12:15</span></div>
+          <div class="prow warn"><span class="w">合并时跳过 3 个无法解析的节点</span><span class="t">10:31</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<p class="foot"><b>两张稿的共同决定：</b>环不表示「完成度」，而表示「判定」——账本稿用印章的实线／虚线，制版稿用套准／未套准；同步进度只在执行中出现，且写在环内。<b>没画：</b>搜索展开、设置页跳转、确认弹层、云端较新与两边都有改动的两态。</p>
+
+</body></html>
