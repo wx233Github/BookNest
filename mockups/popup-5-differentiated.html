@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelvo popup · 五套差异化重构（环重新设计）</title><style>
+:root{
+  --bg:hsl(210 40% 97%); --fg:hsl(222 47% 11%); --card:#fff;
+  --muted:hsl(210 40% 96.1%); --mf:hsl(215.4 16.3% 46.9%);
+  --bd:hsl(214.3 32% 91%); --pri:hsl(224 76% 56%); --pri-fg:#fff;
+  --ok:hsl(142 62% 38%); --warn:hsl(38 92% 50%); --bad:hsl(0 84.2% 60.2%);
+  --track:hsl(210 40% 93%);
+  --r:12px; --r2:10px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-width:thin;scrollbar-color:#c3cddb var(--bg)}
+body{margin:0;padding:26px 18px 52px;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:hsl(224 76% 56% / .18)}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:6px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#c3cddb;border:3px solid var(--bg);border-radius:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+code{font-size:11.5px;padding:1px 5px;border-radius:5px;background:var(--muted);color:hsl(215 25% 35%)}
+
+.wrap{max-width:1720px;margin:0 auto}
+h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.lead{margin:8px 0 0;max-width:78ch;font-size:13px;line-height:1.8;color:hsl(215 20% 40%)}
+.hr{height:1px;background:var(--bd);border:0;margin:18px 0 0}
+.sec{margin-top:28px}
+.sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sech h2{margin:0;font-size:15px;font-weight:600}
+.sech .idx{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--mf)}
+.secp{margin:7px 0 0;max-width:86ch;font-size:13px;line-height:1.8;color:hsl(215 20% 40%)}
+.secp b{color:hsl(222 47% 11%)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 0}
+.tag{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--muted);color:hsl(215 25% 38%)}
+.frames{display:flex;gap:16px;align-items:flex-start;margin-top:13px;flex-wrap:wrap}
+.cap{margin:0 0 5px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--mf)}
+
+.pop{width:360px;height:520px;flex:none;display:flex;flex-direction:column;background:var(--bg);
+  border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;box-shadow:0 1px 2px hsl(222 47% 11% / .05)}
+.bar{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:7px 14px;
+  background:var(--card);border-bottom:1px solid var(--bd)}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.mark{width:26px;height:26px;flex:none;border-radius:8px;display:grid;place-items:center;
+  background:var(--pri);color:#fff;font-size:12px;font-weight:700}
+.who .n{font-size:13px;font-weight:600;line-height:1.15}
+.who .d{font-size:11px;line-height:1.25;color:var(--mf);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:6px;flex:none}
+.tbtn{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--bd);border-radius:8px;
+  background:var(--card);color:var(--mf);cursor:pointer}
+.tbtn:hover{background:var(--muted);color:var(--fg)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.sm{width:14px;height:14px}
+
+.body{flex:1;min-height:0;padding:12px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);box-shadow:0 1px 2px hsl(222 47% 11% / .04)}
+
+.lab{margin:0;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--mf)}
+.rowmeta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stat{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.run{background:var(--pri)}
+.dot.warn{background:var(--warn)}
+.time{font-size:12px;color:var(--mf)}
+.checkbtn{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--bd);
+  border-radius:8px;background:var(--card);color:var(--mf);cursor:pointer}
+.checkbtn:hover{background:var(--muted);color:var(--fg)}
+.checkbtn.spin{color:var(--pri)}
+.checkbtn.spin svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.key{height:44px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--bd);
+  border-radius:var(--r2);background:var(--card);color:var(--fg);font-size:13px;font-weight:600;cursor:pointer}
+.key:hover{background:var(--muted)}
+.key .cnt{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:hsl(224 76% 56% / .12);
+  color:hsl(224 76% 42%);font-size:11px;font-weight:700;display:grid;place-items:center}
+.btn{height:44px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--pri);
+  border-radius:var(--r2);background:var(--pri);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.btn:hover{background:hsl(224 76% 51%)}
+.btn.disabled{opacity:.55;cursor:progress}
+
+.list{padding:0 16px}
+.act{display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.act:last-child{border-bottom:none}
+.act .d{width:6px;height:6px;border-radius:50%;margin-top:6px;flex:none;background:hsl(215 16% 84%)}
+.act .d.ok{background:var(--ok)}.act .d.w{background:var(--warn)}.act .d.run{background:var(--pri)}
+.act .m{flex:1;min-width:0;font-size:12.5px;line-height:1.4}
+.act .t{flex:none;font-size:11px;color:var(--mf);padding-top:2px}
+svg.r{none:}
+.read{display:flex;flex-direction:column;gap:7px;min-width:0}
+.readline{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.readline .k{font-size:11.5px;color:var(--mf)}
+.readline .v{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.readline .v.pos{color:hsl(142 62% 30%)}
+.readline .v.neg{color:hsl(0 65% 44%)}
+.footline{display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-size:11px;color:var(--mf);margin-top:auto}
+</style></head><body><div class="wrap"><h1>popup 整体重构 · 五套差异化方案</h1>
+<p class="lead">我先把上一版的环为什么会丑说清楚：它是个<strong>满圈甜甜圈 + 中心大数字 + 一段没有出处的百分比弧</strong>——那个 62% 不对应任何真实量，所以它只能是装饰；而装饰性的进度环是任何仪表盘都会出现的东西，看不出这是书签同步。<strong>这五套里没有一个环再表示「进度百分比」</strong>：1、3 用环编码两个真实条数，2 让环表示时间，5 让环变成三段操作台，4 干脆不用环。主题令牌（底色、白卡、边框、主色、11px 小标题）全部沿用设置页。</p>
+<hr class="hr"><section class="sec">
+  <div class="sech"><h2>1 · 双环对照</h2><span class="idx">360 × 520 · 四态</span></div>
+  <p class="secp">外环=云端、内环=本地，同一刻度归一化，长度差就是差额。环上不写百分比——那里本来也没有百分比，只有两个真实条数。中心不放数字，读数移到右侧三行。</p>
+  <div class="tags"><span class="tag">环编码真实条数</span><span class="tag">双刻度对照</span><span class="tag">读数在右</span></div>
+  <div class="frames"><div><p class="cap">一致</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot ok"></span>已同步</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="云端 842 项，本地 842 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="7"/><circle cx="60" cy="60" r="40" fill="none" stroke="var(--track)" stroke-width="7"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="7" stroke-linecap="round" stroke-dasharray="326.73 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="40" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.33 251.33" transform="rotate(-90 60 60)" /></g></svg>
+            <div class="read">
+              <div class="readline"><span class="k">云端</span><span class="v">842</span></div>
+              <div class="readline"><span class="k">本地</span><span class="v">842</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">差额</span><span class="v pos">0</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">外环=云端 · 内环=本地 · 同一刻度</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div><div class="act"><span class="d w"></span><span class="m">合并时跳过 3 个无法解析的节点</span><span class="t">10:31</span></div></div>
+      </div></div></div><div><p class="cap">差 16</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot warn"></span>16 项只在本地</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="云端 838 项，本地 850 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="7"/><circle cx="60" cy="60" r="40" fill="none" stroke="var(--track)" stroke-width="7"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="7" stroke-linecap="round" stroke-dasharray="322.11 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="40" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.33 251.33" transform="rotate(-90 60 60)" /></g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(38 92% 50%)" stroke-width="7" stroke-linecap="butt" stroke-dasharray="6.15 326.73" transform="rotate(-90 60 60)"/></svg>
+            <div class="read">
+              <div class="readline"><span class="k">云端</span><span class="v">838</span></div>
+              <div class="readline"><span class="k">本地</span><span class="v">850</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">差额</span><span class="v neg">+16</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">外环=云端 · 内环=本地 · 橙色缺口=差异（真实 1.9%，缺口放大到 6°）</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">检查中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>正在检查云端</span><button class="checkbtn spin" aria-label="正在检查云端" aria-busy="true"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="云端 838 项，本地 850 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="7"/><circle cx="60" cy="60" r="40" fill="none" stroke="var(--track)" stroke-width="7"/><g opacity:.45><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="7" stroke-linecap="round" stroke-dasharray="322.11 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="40" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.33 251.33" transform="rotate(-90 60 60)" /></g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(38 92% 50%)" stroke-width="7" stroke-linecap="butt" stroke-dasharray="6.15 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="60" fill="none" stroke="hsl(215 16% 47% / .3)" stroke-width="3" stroke-dasharray="9 13"><animateTransform attributeName="transform" type="rotate" from="0 60 60" to="360 60 60" dur="2.4s" repeatCount="indefinite"/></circle></svg>
+            <div class="read">
+              <div class="readline"><span class="k">云端</span><span class="v">838</span></div>
+              <div class="readline"><span class="k">本地</span><span class="v">850</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">差额</span><span class="v neg">+16</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">外环=云端 · 内环=本地 · 橙色缺口=差异（真实 1.9%，缺口放大到 6°）</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">正在检查云端…</span><span class="t"></span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">上传中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>上传中 11 / 16</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="云端 838 项，本地 850 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="7"/><circle cx="60" cy="60" r="40" fill="none" stroke="var(--track)" stroke-width="7"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="7" stroke-linecap="round" stroke-dasharray="322.11 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="40" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.33 251.33" transform="rotate(-90 60 60)" /></g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(38 92% 50%)" stroke-width="7" stroke-linecap="butt" stroke-dasharray="6.15 326.73" transform="rotate(-90 60 60)"/></svg>
+            <div class="read">
+              <div class="readline"><span class="k">云端</span><span class="v">838</span></div>
+              <div class="readline"><span class="k">本地</span><span class="v">850</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">差额</span><span class="v neg">+16</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">外环=云端 · 内环=本地 · 橙色缺口=差异（真实 1.9%，缺口放大到 6°）</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">上传中 · 技术文档 / 12 条</span><span class="t">12:40</span></div><div class="act"><span class="d ok"></span><span class="m">已送 11 项，剩 5 项</span><span class="t">12:40</span></div><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div></div>
+      </div></div></div></div>
+</section>
+<section class="sec">
+  <div class="sech"><h2>2 · 24 小时时间环</h2><span class="idx">360 × 520 · 四态</span></div>
+  <p class="secp">环是一整天：绿点=上次成功同步 12:20，蓝点=下次定时 13:20，两者之间的弧带就是「已过时间」。popup 里唯一诚实的「环=进度」用法，中心只放差额。</p>
+  <div class="tags"><span class="tag">环=时间不是百分比</span><span class="tag">两个时间点</span><span class="tag">卡内主按钮</span></div>
+  <div class="frames"><div><p class="cap">一致</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot ok"></span>已同步</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="上次同步 12:20，下次定时 13:20"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="6"/><circle cx="60.0" cy="8.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="112.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="60.0" cy="112.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="8.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="6" stroke-linecap="round" stroke-dasharray="167.86 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="6" stroke-linecap="butt" stroke-dasharray="13.61 326.73" transform="rotate(94.95000000000002 60 60)"/><circle cx="55.5" cy="111.8" r="4.5" fill="hsl(142 62% 38%)"/><circle cx="42.3" cy="108.9" r="3.5" fill="hsl(224 76% 56%)"/></g><text x="60" y="56" text-anchor="middle" font-size="16" font-weight="600" fill="hsl(222 47% 11%)">0</text><text x="60" y="72" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">差额</text></svg>
+            <div class="read">
+              <div class="readline"><span class="k">上次同步</span><span class="v" style="font-size:16px">12:20</span></div>
+              <div class="readline"><span class="k">下次定时</span><span class="v" style="font-size:16px">13:20</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">本地 / 云端</span><span class="v" style="font-size:13.5px">842 / 842</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">环=一天 · 绿点=上次同步 · 蓝点=下次定时</p>
+          <div style="margin-top:9px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>立即同步</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <div class="card list"><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">差 16</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot warn"></span>16 项只在本地</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="上次同步 12:20，下次定时 13:20"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="6"/><circle cx="60.0" cy="8.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="112.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="60.0" cy="112.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="8.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="6" stroke-linecap="round" stroke-dasharray="167.86 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="6" stroke-linecap="butt" stroke-dasharray="13.61 326.73" transform="rotate(94.95000000000002 60 60)"/><circle cx="55.5" cy="111.8" r="4.5" fill="hsl(142 62% 38%)"/><circle cx="42.3" cy="108.9" r="3.5" fill="hsl(224 76% 56%)"/></g><text x="60" y="56" text-anchor="middle" font-size="16" font-weight="600" fill="hsl(222 47% 11%)">+16</text><text x="60" y="72" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">差额</text></svg>
+            <div class="read">
+              <div class="readline"><span class="k">上次同步</span><span class="v" style="font-size:16px">12:20</span></div>
+              <div class="readline"><span class="k">下次定时</span><span class="v" style="font-size:16px">13:20</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">本地 / 云端</span><span class="v" style="font-size:13.5px">850 / 838</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">环=一天 · 绿点=上次同步 · 蓝点=下次定时</p>
+          <div style="margin-top:9px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传 16 项</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <div class="card list"><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div></div>
+      </div></div></div><div><p class="cap">检查中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>正在检查云端</span><button class="checkbtn spin" aria-label="正在检查云端" aria-busy="true"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="上次同步 12:20，下次定时 13:20"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="6"/><circle cx="60.0" cy="8.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="112.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="60.0" cy="112.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="8.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><g opacity:.4><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="6" stroke-linecap="round" stroke-dasharray="167.86 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="6" stroke-linecap="butt" stroke-dasharray="13.61 326.73" transform="rotate(94.95000000000002 60 60)"/><circle cx="55.5" cy="111.8" r="4.5" fill="hsl(142 62% 38%)"/><circle cx="42.3" cy="108.9" r="3.5" fill="hsl(224 76% 56%)"/></g><text x="60" y="56" text-anchor="middle" font-size="16" font-weight="600" fill="hsl(222 47% 11%)">+16</text><text x="60" y="72" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">差额</text></svg>
+            <div class="read">
+              <div class="readline"><span class="k">上次同步</span><span class="v" style="font-size:16px">12:20</span></div>
+              <div class="readline"><span class="k">下次定时</span><span class="v" style="font-size:16px">13:20</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">本地 / 云端</span><span class="v" style="font-size:13.5px">850 / 838</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">环=一天 · 绿点=上次同步 · 蓝点=下次定时</p>
+          <div style="margin-top:9px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传 16 项</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">正在检查云端…</span><span class="t"></span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div></div>
+      </div></div></div><div><p class="cap">上传中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>上传中 11 / 16</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;margin-top:8px">
+            <svg viewBox="0 0 120 120" width="118" height="118" role="img" aria-label="上次同步 12:20，下次定时 13:20"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="6"/><circle cx="60.0" cy="8.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="112.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="96.8" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="60.0" cy="112.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="96.8" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="8.0" cy="60.0" r="1.4" fill="hsl(215 16% 78%)"/><circle cx="23.2" cy="23.2" r="1.4" fill="hsl(215 16% 78%)"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .5)" stroke-width="6" stroke-linecap="round" stroke-dasharray="167.86 326.73" transform="rotate(-90 60 60)" /><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="6" stroke-linecap="butt" stroke-dasharray="13.61 326.73" transform="rotate(94.95000000000002 60 60)"/><circle cx="55.5" cy="111.8" r="4.5" fill="hsl(142 62% 38%)"/><circle cx="42.3" cy="108.9" r="3.5" fill="hsl(224 76% 56%)"/></g><text x="60" y="56" text-anchor="middle" font-size="16" font-weight="600" fill="hsl(222 47% 11%)">+16</text><text x="60" y="72" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">差额</text></svg>
+            <div class="read">
+              <div class="readline"><span class="k">上次同步</span><span class="v" style="font-size:16px">12:20</span></div>
+              <div class="readline"><span class="k">下次定时</span><span class="v" style="font-size:16px">13:20</span></div>
+              <div class="readline" style="border-top:1px solid var(--bd);padding-top:7px">
+                <span class="k">本地 / 云端</span><span class="v" style="font-size:13.5px">850 / 838</span></div>
+            </div>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">环=一天 · 绿点=上次同步 · 蓝点=下次定时</p>
+          <div style="margin-top:9px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传 16 项</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">上传中 · 技术文档 / 12 条</span><span class="t">12:40</span></div><div class="act"><span class="d ok"></span><span class="m">已送 11 项，剩 5 项</span><span class="t">12:40</span></div></div>
+      </div></div></div></div>
+</section>
+<section class="sec">
+  <div class="sech"><h2>3 · 缺口语义环</h2><span class="idx">360 × 520 · 四态</span></div>
+  <p class="secp">一圈就是本地全部条目，橙色那一段是还没同步出去的部分——环第一次表示「缺了什么」而不是「完成了几成」。中心放本地总条数，底部一行三个读数不再重复。</p>
+  <div class="tags"><span class="tag">整圈=本地全部</span><span class="tag">橙色段=待同步</span><span class="tag">中心放总数</span></div>
+  <div class="frames"><div><p class="cap">一致</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot ok"></span>已同步</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="已同步 842 项，待同步 0 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="9"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(142 62% 38%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="326.73 326.73" transform="rotate(-90 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="19" font-weight="600" fill="hsl(222 47% 11%)">842</text><text x="60" y="73" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">本地条数</text></svg></div>
+          <div class="rowmeta" style="border-top:1px solid var(--bd);padding-top:9px">
+            <span class="time">云端 <b style="color:var(--fg)">842</b></span>
+            <span style="font-size:14px;font-weight:700;color:hsl(142 62% 30%)">差 0</span>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">整圈=本地全部 · 橙色段=待同步</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div><div class="act"><span class="d w"></span><span class="m">合并时跳过 3 个无法解析的节点</span><span class="t">10:31</span></div></div>
+      </div></div></div><div><p class="cap">差 16</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot warn"></span>16 项只在本地</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="已同步 838 项，待同步 16 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="9"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="326.73 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(38 92% 50%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="9.08 326.73" transform="rotate(-90 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="19" font-weight="600" fill="hsl(222 47% 11%)">850</text><text x="60" y="73" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">本地条数</text></svg></div>
+          <div class="rowmeta" style="border-top:1px solid var(--bd);padding-top:9px">
+            <span class="time">云端 <b style="color:var(--fg)">838</b></span>
+            <span style="font-size:14px;font-weight:700;color:hsl(0 65% 44%)">差 +16</span>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">整圈=本地全部 · 橙色段=待同步</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">检查中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>正在检查云端</span><button class="checkbtn spin" aria-label="正在检查云端" aria-busy="true"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="已同步 838 项，待同步 16 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="9"/><g opacity:.4><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="326.73 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(38 92% 50%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="9.08 326.73" transform="rotate(-90 60 60)"/></g><circle cx="60" cy="60" r="61" fill="none" stroke="hsl(215 16% 47% / .3)" stroke-width="3" stroke-dasharray="9 13"><animateTransform attributeName="transform" type="rotate" from="0 60 60" to="360 60 60" dur="2.4s" repeatCount="indefinite"/></circle><text x="60" y="57" text-anchor="middle" font-size="19" font-weight="600" fill="hsl(222 47% 11%)">850</text><text x="60" y="73" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">本地条数</text></svg></div>
+          <div class="rowmeta" style="border-top:1px solid var(--bd);padding-top:9px">
+            <span class="time">云端 <b style="color:var(--fg)">838</b></span>
+            <span style="font-size:14px;font-weight:700;color:hsl(0 65% 44%)">差 +16</span>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">整圈=本地全部 · 橙色段=待同步</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">正在检查云端…</span><span class="t"></span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">上传中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>上传中 11 / 16</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="已同步 838 项，待同步 16 项"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="9"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="326.73 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(38 92% 50%)" stroke-width="9" stroke-linecap="butt" stroke-dasharray="9.08 326.73" transform="rotate(-90 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="19" font-weight="600" fill="hsl(222 47% 11%)">850</text><text x="60" y="73" text-anchor="middle" font-size="9.5" fill="hsl(215.4 16.3% 46.9%)">本地条数</text></svg></div>
+          <div class="rowmeta" style="border-top:1px solid var(--bd);padding-top:9px">
+            <span class="time">云端 <b style="color:var(--fg)">838</b></span>
+            <span style="font-size:14px;font-weight:700;color:hsl(0 65% 44%)">差 +16</span>
+          </div>
+          <p class="lab" style="margin-top:8px;letter-spacing:0;font-weight:600">整圈=本地全部 · 橙色段=待同步</p>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">上传中 · 技术文档 / 12 条</span><span class="t">12:40</span></div><div class="act"><span class="d ok"></span><span class="m">已送 11 项，剩 5 项</span><span class="t">12:40</span></div><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div></div>
+      </div></div></div></div>
+</section>
+<section class="sec">
+  <div class="sech"><h2>4 · 横向对轨（不用环）</h2><span class="idx">360 × 520 · 四态</span></div>
+  <p class="secp">换掉圆形：一条横向轨，左边本地右边云端，滑块位置=云端/本地的比例，越靠右越接近对齐。作为「环到底还需不需要」的对照稿——你说环不好，这套是不用环的解。</p>
+  <div class="tags"><span class="tag">无环对照</span><span class="tag">轨=比例</span><span class="tag">最省高度</span></div>
+  <div class="frames"><div><p class="cap">一致</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot ok"></span>已同步</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="margin-top:12px">
+            <div class="rowmeta" style="font-size:11.5px;color:var(--mf);margin-bottom:7px">
+              <span>本地 <b style="color:var(--fg)">842</b></span>
+              <span>云端 <b style="color:var(--fg)">842</b></span>
+            </div>
+            <div style="position:relative;height:10px;border-radius:5px;background:var(--track)">
+              <div style="position:absolute;left:0;top:0;height:10px;border-radius:5px;background:hsl(224 76% 56% / .32);width:100.0%"></div>
+              <div style="position:absolute;left:calc(100.0% - 3px);top:-4px;width:6px;height:18px;background:hsl(224 76% 56%);border-radius:2px"></div>
+            </div>
+            <div class="rowmeta" style="margin-top:9px;font-size:11.5px">
+              <span style="color:hsl(142 62% 30%);font-weight:700">差 0</span>
+              <span style="color:var(--mf)">占 0.0%</span>
+            </div>
+          </div>
+          <div style="margin-top:12px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>立即同步</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">差 16</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot warn"></span>16 项只在本地</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="margin-top:12px">
+            <div class="rowmeta" style="font-size:11.5px;color:var(--mf);margin-bottom:7px">
+              <span>本地 <b style="color:var(--fg)">850</b></span>
+              <span>云端 <b style="color:var(--fg)">838</b></span>
+            </div>
+            <div style="position:relative;height:10px;border-radius:5px;background:var(--track)">
+              <div style="position:absolute;left:0;top:0;height:10px;border-radius:5px;background:hsl(224 76% 56% / .32);width:98.6%"></div>
+              <div style="position:absolute;left:calc(98.6% - 3px);top:-4px;width:6px;height:18px;background:hsl(38 92% 50%);border-radius:2px"></div>
+            </div>
+            <div class="rowmeta" style="margin-top:9px;font-size:11.5px">
+              <span style="color:hsl(0 65% 44%);font-weight:700">差 +16</span>
+              <span style="color:var(--mf)">占 1.9%</span>
+            </div>
+          </div>
+          <div style="margin-top:12px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传 16 项</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div></div>
+      </div></div></div><div><p class="cap">检查中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>正在检查云端</span><button class="checkbtn spin" aria-label="正在检查云端" aria-busy="true"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="margin-top:12px">
+            <div class="rowmeta" style="font-size:11.5px;color:var(--mf);margin-bottom:7px">
+              <span>本地 <b style="color:var(--fg)">850</b></span>
+              <span>云端 <b style="color:var(--fg)">838</b></span>
+            </div>
+            <div style="position:relative;height:10px;border-radius:5px;background:var(--track)">
+              <div style="position:absolute;left:0;top:0;height:10px;border-radius:5px;background:hsl(224 76% 56% / .32);width:98.6%"></div>
+              <div style="position:absolute;left:calc(98.6% - 3px);top:-4px;width:6px;height:18px;background:hsl(38 92% 50%);border-radius:2px"></div>
+            </div>
+            <div class="rowmeta" style="margin-top:9px;font-size:11.5px">
+              <span style="color:hsl(0 65% 44%);font-weight:700">差 +16</span>
+              <span style="color:var(--mf)">占 1.9%</span>
+            </div>
+          </div>
+          <div style="margin-top:12px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传 16 项</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">正在检查云端…</span><span class="t"></span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div></div>
+      </div></div></div><div><p class="cap">上传中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>上传中 11 / 16</span><button class="checkbtn" aria-label="重新检查云端"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+          <div style="margin-top:12px">
+            <div class="rowmeta" style="font-size:11.5px;color:var(--mf);margin-bottom:7px">
+              <span>本地 <b style="color:var(--fg)">850</b></span>
+              <span>云端 <b style="color:var(--fg)">838</b></span>
+            </div>
+            <div style="position:relative;height:10px;border-radius:5px;background:var(--track)">
+              <div style="position:absolute;left:0;top:0;height:10px;border-radius:5px;background:hsl(224 76% 56% / .32);width:98.6%"></div>
+              <div style="position:absolute;left:calc(98.6% - 3px);top:-4px;width:6px;height:18px;background:hsl(38 92% 50%);border-radius:2px"></div>
+            </div>
+            <div class="rowmeta" style="margin-top:9px;font-size:11.5px">
+              <span style="color:hsl(0 65% 44%);font-weight:700">差 +16</span>
+              <span style="color:var(--mf)">占 1.9%</span>
+            </div>
+          </div>
+          <div style="margin-top:12px"><button class="btn"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传 16 项</button></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">上传中 · 技术文档 / 12 条</span><span class="t">12:40</span></div><div class="act"><span class="d ok"></span><span class="m">已送 11 项，剩 5 项</span><span class="t">12:40</span></div></div>
+      </div></div></div></div>
+</section>
+<section class="sec">
+  <div class="sech"><h2>5 · 三段可点环</h2><span class="idx">360 × 520 · 四态</span></div>
+  <p class="secp">环本身拆成三段操作：上传、检查、下载各占一段弧，点哪段执行哪个。进度只在上传段里出现（忙时叠一条深色弧），环因此同时是状态与操作台，不是仪表盘。</p>
+  <div class="tags"><span class="tag">环=操作台</span><span class="tag">三段各司其职</span><span class="tag">进度只占一段</span></div>
+  <div class="frames"><div><p class="cap">一致</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot ok"></span>已同步</span><span class="time">35 分钟前</span></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="上传、检查、下载三段环"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="10"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(142 62% 38%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(215 16% 55%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(22 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .45)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(134 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="20" font-weight="600" fill="hsl(222 47% 11%)">0</text><text x="60" y="73" text-anchor="middle" font-size="10" fill="hsl(215.4 16.3% 46.9%)">已同步</text></svg></div>
+          <div class="rowmeta" style="margin-top:6px;font-size:11.5px;color:var(--mf)"><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>下载</span></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div><div class="act"><span class="d w"></span><span class="m">合并时跳过 3 个无法解析的节点</span><span class="t">10:31</span></div></div>
+      </div></div></div><div><p class="cap">差 16</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot warn"></span>16 项只在本地</span><span class="time">5 分钟前</span></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="上传、检查、下载三段环"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="10"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(215 16% 55%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(22 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .45)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(134 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="20" font-weight="600" fill="hsl(222 47% 11%)">+16</text><text x="60" y="73" text-anchor="middle" font-size="10" fill="hsl(215.4 16.3% 46.9%)">待上传</text></svg></div>
+          <div class="rowmeta" style="margin-top:6px;font-size:11.5px;color:var(--mf)"><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>下载</span></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">检查中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>正在检查云端</span><span class="time">5 分钟前</span></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="上传、检查、下载三段环"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="10"/><g opacity:.4><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(22 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .45)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(134 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="20" font-weight="600" fill="hsl(222 47% 11%)">…</text><text x="60" y="73" text-anchor="middle" font-size="10" fill="hsl(215.4 16.3% 46.9%)">检查中</text></svg></div>
+          <div class="rowmeta" style="margin-top:6px;font-size:11.5px;color:var(--mf)"><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>下载</span></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">正在检查云端…</span><span class="t"></span></div><div class="act"><span class="d ok"></span><span class="m">同步完成，本地与云端一致</span><span class="t">12:20</span></div><div class="act"><span class="d "></span><span class="m">云端快照创建 · 148 KB</span><span class="t">12:15</span></div></div>
+      </div></div></div><div><p class="cap">上传中</p><div class="pop"><div class="bar"><div class="brand"><span class="mark">S</span><div class="who"><div class="n">Shelvo</div><div class="d">让书签整理更简单</div></div></div>
+      <div class="tools">
+        <button class="tbtn" aria-label="搜索书签"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+        <button class="tbtn" aria-label="打开设置"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></button>
+      </div></div>
+      <div class="body">
+        <div class="card" style="padding:14px">
+          <div class="rowmeta"><span class="stat"><span class="dot run"></span>上传中 11 / 16</span><span class="time">12:40</span></div>
+          <div style="display:grid;place-items:center;margin:4px 0 2px"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="上传、检查、下载三段环"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="10"/><g><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(215 16% 55%)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(22 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(224 76% 56% / .45)" stroke-width="10" stroke-dasharray="94.39 326.73" transform="rotate(134 60 60)"/><circle cx="60" cy="60" r="52" fill="none" stroke="hsl(222 47% 11% / .5)" stroke-width="10" stroke-dasharray="64.18 326.73" transform="rotate(-90 60 60)"/></g><text x="60" y="57" text-anchor="middle" font-size="20" font-weight="600" fill="hsl(222 47% 11%)">68%</text><text x="60" y="73" text-anchor="middle" font-size="10" fill="hsl(215.4 16.3% 46.9%)">上传中</text></svg></div>
+          <div class="rowmeta" style="margin-top:6px;font-size:11.5px;color:var(--mf)"><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>上传</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>检查</span><span style="display:inline-flex;align-items:center;gap:4px"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>下载</span></div>
+        </div>
+        <div class="keys"><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>管理书签</button><button class="key"><svg class="i sm" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v7H2v-7z"/></svg>书签箱<span class="cnt">3</span></button></div>
+        <p class="lab" style="padding:0 4px">最近活动</p>
+        <div class="card list"><div class="act"><span class="d run"></span><span class="m">上传中 · 技术文档 / 12 条</span><span class="t">12:40</span></div><div class="act"><span class="d ok"></span><span class="m">已送 11 项，剩 5 项</span><span class="t">12:40</span></div><div class="act"><span class="d "></span><span class="m">检测到本地变更 · 新增 12 / 修改 4</span><span class="t">12:35</span></div></div>
+      </div></div></div></div>
+</section>
+<p class="note" style="max-width:1720px;margin:26px auto 0;font-size:12px;line-height:1.8;color:hsl(215 20% 40%)">
+四态 = 一致 / 差 16 / 检查中 / 上传中。检查中一律把旧值降到 40–45% 透明度并保留可读，环换成灰色旋转指示；上传中只在上传段或上传按钮上体现进度。未画：长按菜单、检查失败（remote_error）、差异很大（>200 项）时环与缝的边界。</p>
+</div></body></html>
