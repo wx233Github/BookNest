@@ -79,3 +79,24 @@ test('本地删除+云端改名：不再标成「纯本地删除」（deletedLoc
   assert.equal(result.differences[0].side, 'both');
   assert.equal(result.differences[0].deletedLocally, false);
 });
+
+test('文件夹 id 变了、位置与名称没变：按内容指纹匹配，不误报「本地已删除 + 本地新增」', async () => {
+  const cloudFolder = { id: 'cloud-f1', title: '待学习', type: 'folder' as const, parentPath: ['EVE'], root: 'toolbar' };
+  const localFolder = { id: 'local-f9', title: '待学习', type: 'folder' as const, parentPath: ['EVE'], root: 'toolbar' };
+  const baseline = { version: 1, syncedAt: 'x', bookmarks: [cloudFolder] };
+
+  const result = await engineFor([cloudFolder], baseline).compare({ local: [localFolder] as unknown as Bookmark[], manifest: null });
+
+  assert.equal(result.status, 'in_sync', '同一文件夹只是本地 id 不同，不该报差异');
+  assert.equal(result.differences.length, 0);
+});
+
+test('书签 id 变了、链接与位置没变：按内容指纹匹配，不误报', async () => {
+  const cloudBookmark = { id: 'cloud-b1', title: 'OneSSH', url: 'https://github.com/x', type: 'bookmark' as const, parentPath: ['AI'], root: 'toolbar' };
+  const localBookmark = { id: 'local-b9', title: 'OneSSH', url: 'https://github.com/x', type: 'bookmark' as const, parentPath: ['AI'], root: 'toolbar' };
+
+  const result = await engineFor([cloudBookmark], null).compare({ local: [localBookmark] as unknown as Bookmark[], manifest: null });
+
+  assert.equal(result.status, 'in_sync');
+  assert.equal(result.differences.length, 0);
+});

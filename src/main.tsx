@@ -1,10 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { OptionsPage } from '@/pages/options-page';
-import { PopupPage } from '@/pages/popup-page';
-import { ReviewPage } from '@/pages/review-page';
-import { AutoOrganizePage } from '@/pages/auto-organize-page';
+// 各页面壳按入口懒加载：popup 不再为设置/管理书签/书签箱页面的代码买单，
+// 点开扩展时只下载弹窗需要的那部分，减少首次解析与执行时间。
+const OptionsPage = React.lazy(() => import('@/pages/options-page').then((m) => ({ default: m.OptionsPage })));
+const PopupPage = React.lazy(() => import('@/pages/popup-page').then((m) => ({ default: m.PopupPage })));
+const ReviewPage = React.lazy(() => import('@/pages/review-page').then((m) => ({ default: m.ReviewPage })));
+const AutoOrganizePage = React.lazy(() => import('@/pages/auto-organize-page').then((m) => ({ default: m.AutoOrganizePage })));
 import type { ReviewProgressState } from '@/components/review-progress-card';
 import type { ReviewRuntimeCardState } from '@/lib/review-runtime-card-state';
 import type { ReviewScopeLoadState, ReviewTaskSelection } from '@/lib/review-workspace-types';
@@ -1151,7 +1153,10 @@ ReactDOM.createRoot(target).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ToastProvider>
-        <App />
+        {/* 页面壳按需加载：分块很小，短暂空窗即可，不再显示「正在打开…」占位 */}
+        <React.Suspense fallback={null}>
+          <App />
+        </React.Suspense>
       </ToastProvider>
     </ErrorBoundary>
   </React.StrictMode>

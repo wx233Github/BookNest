@@ -157,10 +157,9 @@ test('PopupPage 可在环盘与同步概览两套布局间切换', () => {
   assert.match(queueMarkup, /同步概览/);
 });
 
-test('popup 首屏立刻显示加载占位，避免点开一片空白', async () => {
+test('popup 首屏不再显示「正在打开」占位', async () => {
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
   const html = readFileSync(resolve(process.cwd(), 'popup/index.html'), 'utf8');
-  assert.match(html, /booknest-boot/);
-  assert.match(html, /正在打开/);
+  assert.equal(/正在打开|booknest-boot/.test(html), false, '用户嫌提示扰人，已移除');
 });

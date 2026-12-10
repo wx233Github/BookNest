@@ -91,10 +91,33 @@ export class SyncEngine {
       return undefined;
     };
     const remoteByKey = new Map<string, Bookmark>();
+    // 同一位置、同名（书签再带上链接）的内容指纹：id 对不上时用它兜底匹配，
+    // 避免「本地确实有这个文件夹/书签、只是 id 换了」被误报成「本地已删除 + 本地新增」。
+    const contentKeyOf = (bookmark: Bookmark): string => [
+      bookmark.type ?? 'bookmark',
+      bookmark.root ?? 'other',
+      (bookmark.parentPath ?? []).join('\u0001'),
+      bookmark.title,
+      bookmark.type === 'folder' ? '' : bookmark.url ?? '',
+    ].join('\u0002');
+    const remoteByContent = new Map<string, Bookmark>();
     for (const bookmark of normalizedRemoteBookmarks) {
       for (const key of keysOf(bookmark)) remoteByKey.set(key, bookmark);
+      remoteByContent.set(contentKeyOf(bookmark), bookmark);
     }
+    const localContentKeys = new Set(localBookmarks.map(contentKeyOf));
     const findRemote = (bookmark: Bookmark): Bookmark | undefined => {
+      const type = bookmark.type ?? 'bookmark';
+      const sameType = (hit: Bookmark | undefined) => (hit && (hit.type ?? 'bookmark') === type ? hit : undefined);
+      // 1) 同类型 + id/localId 命中
+      for (const key of keysOf(bookmark)) {
+        const hit = sameType(remoteByKey.get(key));
+        if (hit) return hit;
+      }
+      // 2) 同类型 + 内容指纹命中（id 变了但位置/名称没变）
+      const byContent = sameType(remoteByContent.get(contentKeyOf(bookmark)));
+      if (byContent) return byContent;
+      // 3) 只剩「同键不同类」这一种：交给上层按跨类型拆解处理
       for (const key of keysOf(bookmark)) {
         const hit = remoteByKey.get(key);
         if (hit) return hit;
@@ -102,7 +125,8 @@ export class SyncEngine {
       return undefined;
     };
     const remoteMatchesBaseline = (bookmark: Bookmark): boolean => keysOf(bookmark).some((key) => baselineKeys.has(key));
-    const remoteExistsLocal = (bookmark: Bookmark): boolean => keysOf(bookmark).some((key) => localKeys.has(key));
+    const remoteExistsLocal = (bookmark: Bookmark): boolean =>
+      keysOf(bookmark).some((key) => localKeys.has(key)) || localContentKeys.has(contentKeyOf(bookmark));
     
     const differences: DiffItem[] = [];
     // 被「跨类型同键」拆解消费掉的远端条目，避免远端循环再把它们算一次
