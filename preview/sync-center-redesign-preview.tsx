@@ -43,7 +43,7 @@ function Button({ children, tone = 'outline', onClick }: { children: React.React
 }
 
 function Header({ onBack }: { onBack?: () => void }) {
-  return <header className="mb-5 flex items-center gap-3 px-1">{onBack ? <button onClick={onBack} className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-white"><ArrowLeft className="h-5 w-5" /></button> : <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-primary shadow-sm"><Cloud className="h-4 w-4" /></div>}<div><div className="text-xs font-medium text-slate-500">Shelvo</div><h1 className="text-xl font-semibold">同步中心</h1><div className="mt-0.5 text-xs text-slate-500">云端同步与备份</div></div></header>;
+  return <header className="mb-5 flex items-center gap-3 px-1">{onBack ? <button onClick={onBack} className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-white"><ArrowLeft className="h-5 w-5" /></button> : <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-primary shadow-sm"><Cloud className="h-4 w-4" /></div>}<div><div className="text-xs font-medium text-slate-500">BookNest</div><h1 className="text-xl font-semibold">同步中心</h1><div className="mt-0.5 text-xs text-slate-500">云端同步与备份</div></div></header>;
 }
 
 function PreviewControls({ variant, setVariant, mode, setMode }: { variant: Variant; setVariant: (value: Variant) => void; mode: Mode; setMode: (value: Mode) => void }) {

@@ -25,6 +25,7 @@ export const buildDashboardCompare = ({
         type: item.type,
         summary: item.summary,
         deletedLocally: item.deletedLocally,
+        ...(item.side === undefined ? {} : { side: item.side }),
         bookmark: {
           id: item.bookmark.id,
           title: item.bookmark.title,

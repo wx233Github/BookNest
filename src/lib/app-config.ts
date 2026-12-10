@@ -25,8 +25,8 @@ import type { DashboardData } from '@/lib/dashboard-types';
 import { resolveRuntimeConfigSection } from '@/lib/runtime-config';
 
 const baseBrand = {
-  name: 'Shelvo',
-  shortName: 'SH',
+  name: 'BookNest',
+  shortName: 'BN',
   tagline: '让书签整理与同步更简单',
   compactTagline: '让书签整理更简单',
 } as const;
@@ -164,13 +164,6 @@ export const popupQuickActions: Array<{ label: string; icon: LucideIcon; action:
   { label: '检查同步', icon: RefreshCw, action: 'refresh' },
   { label: '备份', icon: ShieldCheck, action: 'createBackup' },
 ];
-
-export const popupActivityBadges = {
-  info: { label: '日志', variant: 'info' as const },
-  warning: { label: '待审', variant: 'warning' as const },
-  error: { label: '异常', variant: 'destructive' as const },
-  secondaryInfo: { label: '已同步', variant: 'success' as const },
-};
 
 export const popupMenuItems = [
   {
@@ -711,7 +704,7 @@ export const optionsBackupMeta = {
   snapshotSectionTitle: '云端快照',
   createButtonLabel: '创建',
   latestTagLabel: '最新',
-  itemCountTemplate: '{count}\u00a0项',
+  itemCountTemplate: '{count}\u00a0个书签',
   itemCountPlaceholder: '—',
   sizeTemplate: '{size}\u00a0KB',
   /** 保留策略：条数来自设置的 snapshotRetention，时间来自上次同步成功的时刻 */
@@ -748,7 +741,7 @@ export const optionsConfigBackupMeta = {
   clearBookmarksConfirmTitle: '清空本地书签？',
   clearBookmarksConfirmDescription: '将删除本地全部书签与文件夹（保留书签栏、其他书签等根目录），此操作无法撤销，建议先导出备份。',
   clearBookmarksConfirmLabel: '确认清空',
-  exportFileNamePrefix: 'shelvo-config-backup',
+  exportFileNamePrefix: 'config-backup',
   importConfirmTitle: '从文件导入配置备份？',
   importConfirmDescription: '导入会用文件里的内容覆盖当前设置，包含的书签、日志与建议也会一并还原。',
   importSuccessTemplate: '已导入配置备份，含 {count} 个书签',
@@ -839,6 +832,7 @@ export const optionsToastText = {
   suggestionCountDetail: '{count} 条建议',
   retryLabel: '重试',
   dismissLabel: '关闭',
+  logsLabel: '查看日志',
   seeLogsHint: '详细信息见系统日志。',
 } as const;
 
@@ -956,22 +950,17 @@ export const optionsSectionSchemas: Record<OptionsTabId, OptionsSectionSchema> =
   },
 };
 
-const basePopupViewMeta = {
-  localBookmarksLabel: '本地书签',
-  // 本地卡：说明自上次同步以来的净变化，避免只显示「+132」让人误读成累计数
-  localBookmarksHelper: '较上次同步 +{change}',
-  remoteBookmarksLabel: '云端书签',
-  // 云端卡：给时钟时间加上「同步于」前缀，避免裸时间无归属
-  remoteBookmarksHelperPrefix: '同步于 ',
-  recentActivityLimit: 3,
-  quickActionsTitle: '快捷操作',
+/** popup 布局自身的固定文案；状态相关的措辞由 getPopupSyncPresentation 提供 */
+const basePopupLayoutMeta = {
   reviewButtonLabel: '管理书签',
-  recentActivityTitle: '最近活动',
-  recentActivityActionLabel: '查看全部',
-  recentActivityCollapseLabel: '收起',
+  inboxButtonLabel: '书签箱',
+  inboxEmptyHint: '当前没有待处理书签',
+  syncOverviewTitle: '同步概览',
+  neverSyncedLabel: '尚未同步',
+  logsActionLabel: '查看日志',
 } as const;
 
-export const popupViewMeta = resolveRuntimeConfigSection('popupViewMeta', basePopupViewMeta);
+export const popupLayoutMeta = resolveRuntimeConfigSection('popupLayoutMeta', basePopupLayoutMeta);
 
 export const reviewPreviewModeLabels: Record<DashboardData['reviewWorkflow']['stage'], string> = {
   idle: '尚未开始',

@@ -7,6 +7,7 @@ import {
   createToastEntry,
   enqueueToast,
   resolveToastDurationMs,
+  type ToastAction,
   type ToastEntry,
   type ToastInput,
   type ToastTone,
@@ -19,6 +20,8 @@ export type ToastOutcome = {
   description?: string;
   /** 失败时「重试」按钮的动作；不传则不显示按钮 */
   retry?: () => void;
+  /** 失败时「查看日志」按钮的动作；页面没有日志入口时传它，别只留一句「见系统日志」 */
+  openLogs?: () => void;
 };
 
 type ToastContextValue = {
@@ -44,8 +47,10 @@ const toneStyleMap: Record<ToastTone, { icon: string; frame: string }> = {
 };
 
 /**
- * 全局提示层。挂在应用根节点，任何页面都能通过 {@link useToast} 弹出顶部提示。
- * 手机端固定在顶部（避免遮住底部操作区），桌面端靠右上角。
+ * 全局提示层。挂在应用根节点，任何页面都能通过 {@link useToast} 弹出提示。
+ * popup 是 360×520 窄窗，顶部无论贴页头都会压住环形同步状态；options 移动端顶部有吸顶标签栏、
+ * review 移动端顶部有 32px 页头，toast 压上去都会挡住操作。故移动端统一贴底部安全区之上弹出
+ * （options 再抬到浮动保存条之上），桌面（≥lg）仍靠右上角。
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastEntry[]>([]);
@@ -111,13 +116,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             description: outcome.description ?? optionsToastText.seeLogsHint,
             tone: 'error',
             action: outcome.retry ? { label: optionsToastText.retryLabel, onClick: outcome.retry } : undefined,
+            secondaryAction: outcome.openLogs ? { label: optionsToastText.logsLabel, onClick: outcome.openLogs } : undefined,
           }),
     [toast]
   );
 
   const contextValue = React.useMemo(() => ({ toast, notify, dismiss }), [toast, notify, dismiss]);
-  // popup 是 360×520 的窄窗口，顶部 12px 会盖住页头，改成落在页头下方
-  const isPopupPage = typeof document !== 'undefined' && document.body?.dataset.page === 'popup';
+  // 移动端统一底部弹出：popup 顶部会压环盘；options 顶部会压吸顶标签栏且底部有浮动保存条；
+  // review 顶部会压 32px 页头。options 抬到保存条之上，其余贴安全区。桌面（≥lg）仍右上角。
+  const page = typeof document !== 'undefined' ? document.body?.dataset.page : undefined;
+  const isPopupPage = page === 'popup';
+  const mobileBottom =
+    page === 'options'
+      ? 'bottom-[calc(76px+env(safe-area-inset-bottom))]'
+      : 'bottom-[calc(12px+env(safe-area-inset-bottom))]';
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -125,8 +137,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {createPortal(
         <div
           className={cn(
-            'pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3 sm:inset-x-auto sm:right-6 sm:items-end sm:px-0',
-            isPopupPage ? 'top-14' : 'top-3'
+            'pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3 lg:inset-x-auto lg:right-6 lg:items-end lg:px-0',
+            isPopupPage ? mobileBottom : cn(mobileBottom, 'lg:bottom-auto lg:top-3')
           )}
         >
           {toasts.map((item) => (
@@ -164,17 +176,22 @@ function ToastCard({ item, onDismiss }: { item: ToastEntry; onDismiss: () => voi
         {item.description ? (
           <p className="mt-0.5 break-words text-xs leading-5 text-muted-foreground">{item.description}</p>
         ) : null}
-        {item.action ? (
-          <button
-            type="button"
-            onClick={() => {
-              item.action?.onClick();
-              onDismiss();
-            }}
-            className="mt-2 text-xs font-semibold text-primary hover:underline"
-          >
-            {item.action.label}
-          </button>
+        {item.action || item.secondaryAction ? (
+          <div className="mt-2 flex items-center gap-3">
+            {[item.action, item.secondaryAction].filter((action): action is ToastAction => Boolean(action)).map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => {
+                  action.onClick();
+                  onDismiss();
+                }}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
         ) : null}
       </div>
       <button

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelvo popup · 第二批五套（贴合现有主题）</title>
+<style>
+  :root{
+    --background:210 40% 97%;
+    --foreground:222 47% 11%;
+    --card:0 0% 100%;
+    --primary:224 76% 56%;
+    --primary-ink:224 64% 46%;
+    --muted:210 40% 96%;
+    --muted-fg:215 16% 47%;
+    --border:214 32% 91%;
+    --success:142 70% 45%;
+    --success-ink:151 66% 30%;
+    --warning:38 92% 50%;
+    --warning-ink:30 82% 32%;
+    --destructive:0 84% 60%;
+    --radius:12px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  html,body{margin:0}
+  body{font-family:var(--font);background:#eef1f5;color:hsl(var(--foreground));padding:40px 32px 60px;
+    background-image:radial-gradient(hsl(214 32% 88%) 1px,transparent 1px);background-size:22px 22px}
+  .board{max-width:1280px;margin:0 auto}
+  .board .intro h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 6px}
+  .board .intro p{font-size:13px;line-height:1.7;color:hsl(var(--muted-fg));margin:0 0 4px;max-width:1000px}
+  .board .intro .lede{color:hsl(var(--foreground));opacity:.8;margin-top:8px}
+  .sec{margin-top:44px}
+  .sec h2{font-size:15px;font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .sec h2 .tag{font-size:10.5px;font-weight:700;color:hsl(var(--primary-ink));background:hsl(var(--primary)/.1);
+    padding:2px 8px;border-radius:999px}
+  .sec p{font-size:12.5px;line-height:1.65;color:hsl(var(--muted-fg));margin:0 0 16px;max-width:940px}
+  .row{display:flex;gap:22px;flex-wrap:wrap}
+  .frame{display:flex;flex-direction:column;gap:8px}
+  .cap{font-size:11px;font-weight:600;color:hsl(var(--muted-fg));text-align:center}
+
+  /* ---------- popup shell ---------- */
+  .popup{width:360px;height:520px;background:hsl(var(--background));border:1px solid hsl(var(--border));
+    border-radius:24px;box-shadow:0 20px 44px -26px rgba(15,23,42,.4);display:flex;flex-direction:column;
+    overflow:hidden;color:hsl(var(--foreground))}
+  .hdr{height:48px;flex:none;display:flex;align-items:center;gap:9px;padding:0 16px;
+    background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+  .hdr .spacer{flex:1}
+  .hdrbtn{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:hsl(var(--muted-fg));
+    background:transparent;border:0;cursor:pointer}
+  .hdrbtn:hover{background:hsl(var(--muted));color:hsl(var(--foreground))}
+  .hdrbtn svg{width:18px;height:18px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand .tile{width:30px;height:30px;border-radius:8px;background:hsl(var(--card));border:1px solid hsl(var(--border));
+    display:grid;place-items:center;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+  .brand b{font-size:13.5px;font-weight:700;letter-spacing:-.01em;display:block}
+  .brand small{font-size:10px;color:hsl(var(--muted-fg));font-weight:500}
+
+  .body{flex:1;min-height:0;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+
+  .pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;
+    font-size:11px;font-weight:600;white-space:nowrap}
+  .pill .d{width:6px;height:6px;border-radius:50%}
+  .pill.ok{background:hsl(142 55% 93%);color:hsl(var(--success-ink))}
+  .pill.ok .d{background:hsl(var(--success))}
+  .pill.warn{background:hsl(38 95% 93%);color:hsl(var(--warning-ink))}
+  .pill.warn .d{background:hsl(var(--warning))}
+
+  .card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:14px;padding:13px;
+    box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .card.tint-ok{background:hsl(142 55% 96%);border-color:hsl(142 40% 85%)}
+  .card.tint-warn{background:hsl(38 95% 96%);border-color:hsl(38 70% 83%)}
+
+  .ops{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .op{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:52px;
+    border-radius:11px;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));
+    font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .op svg{width:18px;height:18px;color:hsl(var(--primary))}
+  .op:hover{border-color:hsl(var(--primary)/.4);background:hsl(var(--primary)/.05)}
+
+  .rows{display:flex;flex-direction:column;gap:8px}
+  .rowbtn{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border-radius:12px;
+    border:1px solid hsl(var(--border));background:hsl(var(--card));font-size:12.5px;font-weight:600;
+    color:hsl(var(--foreground));cursor:pointer;width:100%}
+  .rowbtn:hover{border-color:hsl(var(--primary)/.4)}
+  .rowbtn .ico{width:26px;height:26px;border-radius:7px;background:hsl(var(--primary)/.1);color:hsl(var(--primary));
+    display:grid;place-items:center;flex:none}
+  .rowbtn .ico svg{width:15px;height:15px}
+  .rowbtn .lbl{flex:1;text-align:left}
+  .rowbtn .sub{font-size:11px;color:hsl(var(--muted-fg));font-weight:500}
+  .rowbtn .chev{width:14px;height:14px;color:hsl(var(--muted-fg));flex:none}
+  .rowbtn .badge{font-size:10px;font-weight:700;color:hsl(var(--warning-ink));background:hsl(var(--warning)/.16);
+    padding:2px 7px;border-radius:999px}
+
+  .hint{font-size:10.5px;color:hsl(var(--muted-fg));text-align:center;margin-top:auto}
+
+  /* ---------- C6 队列 ---------- */
+  .c6 .qtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+  .c6 .qtop .ttl{font-size:12px;font-weight:700;color:hsl(var(--muted-fg))}
+  .c6 .qmain{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+  .c6 .qbig{font-size:38px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .c6 .qbig.ok{color:hsl(var(--success-ink))}
+  .c6 .qbig.warn{color:hsl(var(--warning-ink))}
+  .c6 .qcap{font-size:12px;color:hsl(var(--muted-fg));font-weight:600}
+  .c6 .qbar{height:8px;border-radius:999px;background:hsl(210 30% 88%);overflow:hidden;margin-top:11px}
+  .c6 .qbar i{display:block;height:100%;border-radius:999px}
+  .c6 .qbar.ok i{background:hsl(var(--success));width:100%}
+  .c6 .qbar.warn i{background:hsl(var(--warning));width:calc(16/842*100%)}
+  .c6 .qmeta{display:flex;justify-content:space-between;font-size:10.5px;color:hsl(var(--muted-fg));margin-top:7px}
+
+  /* ---------- C7 分段 ---------- */
+  .c7 .statusline{display:flex;align-items:center;justify-content:space-between}
+  .c7 .statusline .when{font-size:11px;color:hsl(var(--muted-fg));font-weight:500}
+  .seg{display:flex;background:hsl(var(--muted));border-radius:10px;padding:3px;gap:3px}
+  .seg button{flex:1;height:30px;border:0;border-radius:8px;background:transparent;font-size:12px;font-weight:600;
+    color:hsl(var(--muted-fg));cursor:pointer}
+  .seg button.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px rgba(15,23,42,.12)}
+  .counts3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .counts3 .c{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;padding:9px 4px;text-align:center}
+  .counts3 .c em{display:block;font-size:10.5px;font-style:normal;color:hsl(var(--muted-fg));font-weight:600;margin-bottom:5px}
+  .counts3 .c b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .counts3 .c b.warn{color:hsl(var(--warning-ink))}
+  .acts{display:flex;flex-direction:column;gap:0;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden}
+  .acts .a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid hsl(var(--border));font-size:12px}
+  .acts .a:last-child{border-bottom:0}
+  .acts .dot{width:8px;height:8px;border-radius:50%;background:hsl(var(--primary));flex:none}
+  .acts .a .lbl{flex:1;font-weight:600}
+  .acts .a .when{font-size:10.5px;color:hsl(var(--muted-fg))}
+
+  /* ---------- C8 底部操作栏 ---------- */
+  .c8 .statuscard{display:flex;align-items:center;gap:11px}
+  .c8 .statuscard .ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none}
+  .c8 .statuscard .ic.ok{background:hsl(142 55% 90%);color:hsl(var(--success-ink))}
+  .c8 .statuscard .ic.warn{background:hsl(38 95% 90%);color:hsl(var(--warning-ink))}
+  .c8 .statuscard .ic svg{width:20px;height:20px}
+  .c8 .statuscard .txt{flex:1}
+  .c8 .statuscard .txt b{font-size:13.5px;font-weight:700;display:block}
+  .c8 .statuscard .txt small{font-size:11px;color:hsl(var(--muted-fg))}
+  .c8 .dockbar{margin-top:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:11px;
+    border-top:1px solid hsl(var(--border))}
+  .c8 .dockbar .op{height:50px}
+
+  /* ---------- C9 体检清单 ---------- */
+  .c9 .head{display:flex;align-items:center;justify-content:space-between}
+  .c9 .head b{font-size:13.5px;font-weight:700}
+  .c9 .head .when{font-size:11px;color:hsl(var(--muted-fg))}
+  .list{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:13px;overflow:hidden}
+  .chk{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid hsl(var(--border));font-size:12px}
+  .chk:last-child{border-bottom:0}
+  .chk .st{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+  .chk .st svg{width:12px;height:12px}
+  .chk.ok .st{background:hsl(var(--success))}
+  .chk.warn .st{background:hsl(var(--warning))}
+  .chk .lbl{flex:1;font-weight:600}
+  .chk .val{font-size:11px;color:hsl(var(--muted-fg));font-weight:600}
+  .chk .val.warn{color:hsl(var(--warning-ink))}
+  .concl{border-radius:12px;padding:10px 12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .concl.ok{background:hsl(142 55% 95%);color:hsl(var(--success-ink))}
+  .concl.warn{background:hsl(38 95% 95%);color:hsl(var(--warning-ink))}
+  .concl svg{width:15px;height:15px}
+
+  /* ---------- C10 时间线 ---------- */
+  .c10 .topline{display:flex;align-items:center;justify-content:space-between}
+  .c10 .topline .when{font-size:11px;color:hsl(var(--muted-fg));font-weight:500}
+  .tl{position:relative;padding-left:22px;display:flex;flex-direction:column;gap:13px;padding-top:2px}
+  .tl:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:hsl(var(--border))}
+  .tl .node{position:relative}
+  .tl .node:before{content:"";position:absolute;left:-22px;top:2px;width:12px;height:12px;border-radius:50%;
+    background:hsl(var(--card));border:2px solid hsl(var(--border))}
+  .tl .node.hot:before{border-color:hsl(var(--primary));background:hsl(var(--primary));
+    box-shadow:0 0 0 4px hsl(var(--primary)/.15)}
+  .tl .node.warn:before{border-color:hsl(var(--warning));background:hsl(var(--warning))}
+  .tl .s1{font-size:12px;font-weight:600}
+  .tl .s2{font-size:10.5px;color:hsl(var(--muted-fg));margin-top:1px}
+  .c10 .foot{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:hsl(var(--muted-fg));margin-top:auto}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 6 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.9H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 6l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1A1.6 1.6 0 0 0 18 4.6l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z"/><path d="M6 17h12"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l2-8h12l2 8v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h5l1 2h4l1-2h5"/></symbol>
+</svg>
+
+<div class="board">
+  <div class="intro">
+    <h1>Shelvo popup · 第二批五套重构（贴合现有页主题）</h1>
+    <p>第二批与上一批 C1–C5 结构完全不同，沿用项目真实主题：蓝主色 <code>--primary≈#3967E4</code>、<code>bg-muted</code> 浅底、白卡 <code>rounded-xl/2xl + border + shadow-sm</code>、<code>rounded-full</code> 徽标、slate 辅助文字。只做结构与交互创新，不换配色。</p>
+    <p class="lede">五套均以<strong>同步状态 + 同步操作</strong>为主、均含<strong>管理书签 / 书签箱</strong>入口、所有操作<strong>同视觉权重</strong>（无主/次按键层级）、触控按项目 36–40px。每套两态：已同步（本地/云端 842·842·0）· 待处理（本地 842·云端 826·待上传 16）。</p>
+  </div>
+
+  <!-- ================= C6 ================= -->
+  <section class="sec">
+    <h2>C6 传输队列 <span class="tag">队列 / 待办隐喻</span></h2>
+    <p>把「待上传」做成一条传输队列卡：大字待办数 + 队列进度条，读一眼就知还剩多少要传。已同步态则是「队列已清空，全部一致」。</p>
+    <div class="row">
+      <div class="frame">
+        <div class="popup c6">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="card tint-ok">
+              <div class="qtop"><span class="ttl">传输队列</span><span class="pill ok"><span class="d"></span>已清空</span></div>
+              <div class="qmain"><span class="qbig ok">0</span><span class="qcap">待同步</span></div>
+              <div class="qbar ok"><i></i></div>
+              <div class="qmeta"><span>队列已清空，本地与云端完全一致</span><span>14:32</span></div>
+            </div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签<span class="sub" style="display:block;font-weight:500">查看与编辑全部 842 条</span></span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱<span class="sub" style="display:block;font-weight:500">3 条待审 · 自动整理候选</span></span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C6 · 已同步</div>
+      </div>
+      <div class="frame">
+        <div class="popup c6">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="card tint-warn">
+              <div class="qtop"><span class="ttl">传输队列</span><span class="pill warn"><span class="d"></span>待上传</span></div>
+              <div class="qmain"><span class="qbig warn">16</span><span class="qcap">项待上传</span></div>
+              <div class="qbar warn"><i></i></div>
+              <div class="qmeta"><span>本地 842 · 云端 826 · 差 16</span><span>12:20</span></div>
+            </div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签<span class="sub" style="display:block;font-weight:500">查看与编辑全部 842 条</span></span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱<span class="sub" style="display:block;font-weight:500">3 条待审 · 自动整理候选</span></span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C6 · 待处理</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= C7 ================= -->
+  <section class="sec">
+    <h2>C7 分段双页 <span class="tag">概览 / 活动 切换</span></h2>
+    <p>顶部一条状态栏 + 分段控件「概览 / 活动」。概览页给三数对比与操作，活动页看最近同步记录。左帧=概览，右帧=活动页（切页时顶部状态仍是待上传）。</p>
+    <div class="row">
+      <div class="frame">
+        <div class="popup c7">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="statusline"><span class="pill ok"><span class="d"></span>已同步</span><span class="when">上次同步 14:32</span></div>
+            <div class="seg"><button class="on">概览</button><button>活动</button></div>
+            <div class="counts3">
+              <div class="c"><em>本地</em><b>842</b></div>
+              <div class="c"><em>云端</em><b>842</b></div>
+              <div class="c"><em>差异</em><b>0</b></div>
+            </div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签</span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱</span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+            <div class="hint">本地与云端一致 · 云端 842 项</div>
+          </div>
+        </div>
+        <div class="cap">C7 · 概览（已同步）</div>
+      </div>
+      <div class="frame">
+        <div class="popup c7">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="statusline"><span class="pill warn"><span class="d"></span>待上传 16</span><span class="when">上次同步 12:20</span></div>
+            <div class="seg"><button>概览</button><button class="on">活动</button></div>
+            <div class="counts3">
+              <div class="c"><em>本地</em><b>842</b></div>
+              <div class="c"><em>云端</em><b>826</b></div>
+              <div class="c"><em>差异</em><b class="warn">16</b></div>
+            </div>
+            <div class="acts">
+              <div class="a"><span class="dot"></span><span class="lbl">已上传 16 项</span><span class="when">12:20</span></div>
+              <div class="a"><span class="dot" style="background:hsl(var(--muted-fg))"></span><span class="lbl">上传 3 项</span><span class="when">09:05</span></div>
+              <div class="a"><span class="dot" style="background:hsl(var(--muted-fg))"></span><span class="lbl">下载 2 项</span><span class="when">昨天</span></div>
+              <div class="a"><span class="dot" style="background:hsl(var(--muted-fg))"></span><span class="lbl">创建快照</span><span class="when">昨天</span></div>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签</span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱</span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C7 · 活动页（待处理）</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= C8 ================= -->
+  <section class="sec">
+    <h2>C8 底部操作栏 <span class="tag">内容在上 / 操作沉底</span></h2>
+    <p>状态卡与入口在上方内容区，四个同步操作固定在底部操作栏（滚动时也不动），操作始终可达。左右两帧仅状态不同。</p>
+    <div class="row">
+      <div class="frame">
+        <div class="popup c8">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div class="statuscard">
+                <span class="ic ok"><svg><use href="#i-check"/></svg></span>
+                <div class="txt"><b>本地与云端一致</b><small>上次同步 14:32 · 云端 842 项</small></div>
+                <span class="pill ok"><span class="d"></span>已同步</span>
+              </div>
+            </div>
+            <div class="counts3">
+              <div class="c"><em>本地</em><b>842</b></div>
+              <div class="c"><em>云端</em><b>842</b></div>
+              <div class="c"><em>差异</em><b>0</b></div>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签<span class="sub" style="display:block;font-weight:500">查看与编辑全部 842 条</span></span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱<span class="sub" style="display:block;font-weight:500">3 条待审 · 自动整理候选</span></span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+            <div class="dockbar">
+              <button class="op"><svg><use href="#i-up"/></svg>上传</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C8 · 已同步</div>
+      </div>
+      <div class="frame">
+        <div class="popup c8">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div class="statuscard">
+                <span class="ic warn"><svg><use href="#i-alert"/></svg></span>
+                <div class="txt"><b>16 项待上传</b><small>上次同步 12:20 · 差 16 项</small></div>
+                <span class="pill warn"><span class="d"></span>待处理</span>
+              </div>
+            </div>
+            <div class="counts3">
+              <div class="c"><em>本地</em><b>842</b></div>
+              <div class="c"><em>云端</em><b>826</b></div>
+              <div class="c"><em>差异</em><b class="warn">16</b></div>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签<span class="sub" style="display:block;font-weight:500">查看与编辑全部 842 条</span></span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱<span class="sub" style="display:block;font-weight:500">3 条待审 · 自动整理候选</span></span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+            <div class="dockbar">
+              <button class="op"><svg><use href="#i-up"/></svg>上传 16</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C8 · 待处理</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= C9 ================= -->
+  <section class="sec">
+    <h2>C9 同步体检清单 <span class="tag">清单 / 逐项状态</span></h2>
+    <p>把同步健康拆成一张体检清单：本地存储、云端连接、数据差异逐项打勾或告警，底部给一句结论，再接操作与入口。异常项一眼定位。</p>
+    <div class="row">
+      <div class="frame">
+        <div class="popup c9">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="head"><b>同步体检</b><span class="when">14:32</span></div>
+            <div class="list">
+              <div class="chk ok"><span class="st"><svg><use href="#i-check"/></svg></span><span class="lbl">本地存储</span><span class="val">842 项正常</span></div>
+              <div class="chk ok"><span class="st"><svg><use href="#i-check"/></svg></span><span class="lbl">云端连接</span><span class="val">已连通</span></div>
+              <div class="chk ok"><span class="st"><svg><use href="#i-check"/></svg></span><span class="lbl">数据差异</span><span class="val">无差异</span></div>
+            </div>
+            <div class="concl ok"><svg><use href="#i-check"/></svg>全部正常 · 本地与云端一致</div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签</span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱</span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C9 · 已同步</div>
+      </div>
+      <div class="frame">
+        <div class="popup c9">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="head"><b>同步体检</b><span class="when">12:20</span></div>
+            <div class="list">
+              <div class="chk ok"><span class="st"><svg><use href="#i-check"/></svg></span><span class="lbl">本地存储</span><span class="val">842 项正常</span></div>
+              <div class="chk ok"><span class="st"><svg><use href="#i-check"/></svg></span><span class="lbl">云端连接</span><span class="val">已连通 · 826 项</span></div>
+              <div class="chk warn"><span class="st"><svg><use href="#i-alert"/></svg></span><span class="lbl">数据差异</span><span class="val warn">本地多 16 项</span></div>
+            </div>
+            <div class="concl warn"><svg><use href="#i-alert"/></svg>需上传 16 项后两端一致</div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传 16</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签</span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱</span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C9 · 待处理</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= C10 ================= -->
+  <section class="sec">
+    <h2>C10 时间线同步流 <span class="tag">时间轴 / 事件流</span></h2>
+    <p>以一条同步时间线为主：最近一次同步节点高亮，历史事件按时间往下排，待上传态则在最上方插一个待办节点。底部一排等权操作 + 两个入口。</p>
+    <div class="row">
+      <div class="frame">
+        <div class="popup c10">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="topline"><span class="pill ok"><span class="d"></span>已同步</span><span class="when">本地 842 · 云端 842</span></div>
+            <div class="tl">
+              <div class="node hot"><div class="s1">已同步 · 全部一致</div><div class="s2">今天 14:32 · 云端 842 项</div></div>
+              <div class="node"><div class="s1">已上传 3 项</div><div class="s2">今天 12:20</div></div>
+              <div class="node"><div class="s1">下载 2 项</div><div class="s2">昨天 21:08</div></div>
+            </div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签</span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱</span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C10 · 已同步</div>
+      </div>
+      <div class="frame">
+        <div class="popup c10">
+          <div class="hdr">
+            <div class="brand"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="5" width="14" height="3" rx="1.5" fill="#0F172A"/><rect x="4" y="10.5" width="10" height="3" rx="1.5" fill="#334155"/><rect x="4" y="16" width="6" height="3" rx="1.5" fill="#93C5FD"/></svg></span><div><b>Shelvo</b><small>让书签整理更简单</small></div></div>
+            <span class="spacer"></span>
+            <button class="hdrbtn" aria-label="搜索书签"><svg><use href="#i-search"/></svg></button>
+            <button class="hdrbtn" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div class="body">
+            <div class="topline"><span class="pill warn"><span class="d"></span>待上传 16</span><span class="when">本地 842 · 云端 826</span></div>
+            <div class="tl">
+              <div class="node warn"><div class="s1">16 项待上传</div><div class="s2">自 12:20 起未同步</div></div>
+              <div class="node"><div class="s1">已上传 3 项</div><div class="s2">今天 09:05</div></div>
+              <div class="node"><div class="s1">下载 2 项</div><div class="s2">昨天 21:08</div></div>
+            </div>
+            <div class="ops">
+              <button class="op"><svg><use href="#i-up"/></svg>上传 16</button>
+              <button class="op"><svg><use href="#i-down"/></svg>下载</button>
+              <button class="op"><svg><use href="#i-sync"/></svg>检查</button>
+              <button class="op"><svg><use href="#i-shield"/></svg>备份</button>
+            </div>
+            <div class="rows">
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-book"/></svg></span><span class="lbl">管理书签</span><svg class="chev"><use href="#i-chev"/></svg></button>
+              <button class="rowbtn"><span class="ico"><svg><use href="#i-inbox"/></svg></span><span class="lbl">书签箱</span><span class="badge">3 待审</span><svg class="chev"><use href="#i-chev"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="cap">C10 · 待处理</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

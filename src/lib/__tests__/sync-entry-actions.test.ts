@@ -274,3 +274,30 @@ test('createSyncEntryActions 成功日志附带耗时与拉取数量', async () 
   assert.equal(logs[0]?.level, 'info');
   assert.equal(logs[1]?.level, 'info');
 });
+
+test('createSyncEntryActions 上传成功带上书签数，避免时间线显示「无改动」', async () => {
+  const logs: Array<{ message: string; level?: string; meta?: { count?: number } }> = [];
+  const actions = createSyncEntryActions({
+    isReady: () => true,
+    runPush: async (onProgress) => {
+      onProgress?.({ phase: 'preparing', processed: 0, total: 150 });
+      onProgress?.({ phase: 'processing', processed: 150, total: 150 });
+      return { bookmarkCount: 150 };
+    },
+    runPull: async () => {},
+    runMerge: async () => ({ conflictsCount: 0 }),
+    setCompareStatus: () => {},
+    setLastSyncedAt: () => {},
+    setSyncProgress: () => {},
+    pushLog: async (message, level, meta) => {
+      logs.push({ message, level, meta });
+    },
+    now: () => '2026-04-10T00:00:00.000Z',
+  });
+
+  await actions.syncPush();
+
+  // 上传要有「共 N 项」，时间线才不会因 count 缺失退回「无改动」
+  assert.match(logs[0]?.message ?? '', /^已上传本地变更到云端（共 150 项 · 耗时 \S+）$/);
+  assert.equal(logs[0]?.meta?.count, 150);
+});

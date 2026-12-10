@@ -9,29 +9,17 @@ if (!fs.existsSync(iconsDir)) {
   fs.mkdirSync(iconsDir, { recursive: true });
 }
 
-// Create Shelvo B Original icon SVG
+// 瑞士平面 · Swiss Grid 图标：白色圆角底 + L 形黑框 + 红方格 + 45° 红三角
 function createIconSVG(size, radius) {
-  const isSmall = size <= 32;
-  const bgInset = isSmall ? size * 0.06 : size * 0.08;
-  const bgSize = size - bgInset * 2;
-  const bgRadius = isSmall ? radius * 0.72 : radius * 0.82;
-  const barLeft = isSmall ? size * 0.18 : size * 0.24;
-  const topBarWidth = isSmall ? size * 0.64 : size * 0.52;
-  const middleBarWidth = isSmall ? size * 0.5 : size * 0.4;
-  const barHeight = isSmall ? Math.max(2.4, size * 0.16) : size * 0.12;
-  const barRadius = barHeight / 2;
-  const firstBarY = isSmall ? size * 0.22 : size * 0.27;
-  const gap = isSmall ? size * 0.2 : size * 0.15;
-  const bgFill = isSmall ? '#EFF6FF' : '#F8FAFC';
-  const bottomFill = isSmall ? '#60A5FA' : '#93C5FD';
-
+  const scale = size / 32;
   return `
     <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
       <rect x="0" y="0" width="${size}" height="${size}" rx="${radius}" fill="#FFFFFF"/>
-      <rect x="${bgInset}" y="${bgInset}" width="${bgSize}" height="${bgSize}" rx="${bgRadius}" fill="${bgFill}"/>
-      <rect x="${barLeft}" y="${firstBarY}" width="${topBarWidth}" height="${barHeight}" rx="${barRadius}" fill="#0F172A"/>
-      <rect x="${barLeft}" y="${firstBarY + gap}" width="${middleBarWidth}" height="${barHeight}" rx="${barRadius}" fill="#334155"/>
-      <rect x="${barLeft}" y="${firstBarY + gap * 2}" width="${topBarWidth}" height="${barHeight}" rx="${barRadius}" fill="${bottomFill}"/>
+      <g transform="scale(${scale})">
+        <path d="M5 4H21V12H13V28H5V4Z" fill="#111827"/>
+        <path d="M16 15H27V28L16 15Z" fill="#DC2626"/>
+        <rect x="21" y="4" width="6" height="8" fill="#DC2626"/>
+      </g>
     </svg>
   `;
 }
@@ -55,7 +43,7 @@ async function generateIcons() {
     console.log(`✓ Generated icon${size}.png`);
   }
 
-  console.log('\n✅ All icons generated successfully!');
+  console.log('\nAll icons generated successfully!');
 }
 
 generateIcons().catch(err => {

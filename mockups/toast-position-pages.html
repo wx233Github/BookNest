@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Toast 出现位置 · 跨页对比（options / review）</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#ffffff; --fg:#0f172a; --muted:#64748b;
+    --border:#e2e8f0; --primary:#3967e4; --success:#22c55e; --warning:#f59e0b;
+    --destructive:#ef4444; --muted-bg:#f8fafc; --accent:#eef2ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:28px 26px 40px}
+  h1{font-size:20px;margin:0 0 4px;font-weight:800}
+  .lead{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 8px;max-width:1100px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0 22px}
+  .legend b{color:var(--fg)}
+  .row{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:30px}
+  .frame{width:322px}
+  .cap{margin:0 0 8px;font-size:13px;font-weight:700}
+  .cap span{font-weight:500;color:var(--muted);font-size:12px;display:block;margin-top:2px}
+  .tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;vertical-align:middle}
+  .tag.bad{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .tag.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+  .tag.warn{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+
+  .phone{position:relative;width:322px;height:600px;background:var(--muted-bg);
+    border:1px solid var(--border);border-radius:22px;overflow:hidden}
+  .page{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+
+  /* ---- options mobile chrome ---- */
+  .opt-brand{display:flex;align-items:center;gap:8px;padding:14px 14px 8px}
+  .brandtile{width:22px;height:22px;border-radius:6px;background:#fff;border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center}
+  .brandtile i{display:block;width:12px;height:2px;background:#0f172a;box-shadow:0 3px 0 #334155,0 6px 0 #93c5fd}
+  .brandname{font-weight:800;font-size:14px}
+  .tabbar{position:relative;display:flex;gap:6px;align-items:center;padding:8px 8px;
+    border-bottom:1px solid var(--border);background:rgba(241,245,249,.95);backdrop-filter:blur(4px)}
+  .tab{flex:0 0 auto;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;
+    border:1px solid transparent;color:var(--muted);background:rgba(255,255,255,.7)}
+  .tab.active{background:#fff;color:var(--fg);border-color:var(--border);box-shadow:0 1px 2px rgba(15,23,42,.06)}
+  .opt-title{font-size:14px;font-weight:800;padding:8px 16px 2px}
+  .opt-body{flex:1;overflow:hidden;padding:8px 14px;display:flex;flex-direction:column;gap:10px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .line{height:8px;border-radius:6px;background:#e8edf4;margin:7px 0}
+  .line.w40{width:40%} .line.w50{width:50%} .line.w55{width:55%} .line.w60{width:60%}
+  .line.w70{width:70%} .line.w80{width:80%} .line.w88{width:88%} .line.w90{width:90%}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{font-size:11px;color:var(--muted);background:var(--muted-bg);border:1px solid var(--border);border-radius:999px;padding:4px 8px}
+  .savebar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:#fff}
+  .savebar .line{flex:1;margin:0}
+  .btn{font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff}
+  .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+  /* ---- review mobile chrome ---- */
+  .rheader{display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:10px 16px 6px}
+  .rtitle{font-size:16px;font-weight:800}
+  .back{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px}
+  .rbody{flex:1;overflow:hidden;padding:6px 14px;display:flex;flex-direction:column;gap:10px}
+
+  /* ---- toast card (matches src/components/ui/toast.tsx) ---- */
+  .toast{position:absolute;left:12px;right:12px;display:flex;align-items:flex-start;gap:9px;
+    background:#fff;border:1px solid var(--border);border-radius:12px;padding:11px 12px;
+    box-shadow:0 10px 24px rgba(15,23,42,.16);z-index:20}
+  .toast.error{border-color:rgba(239,68,68,.3)}
+  .toast.success{border-color:rgba(34,197,94,.3)}
+  .ti{width:16px;height:16px;border-radius:999px;flex:0 0 auto;margin-top:2px;position:relative}
+  .ti.error{background:var(--destructive)}
+  .ti.success{background:var(--success)}
+  .ti::after{content:"";position:absolute;left:4px;top:4px;width:8px;height:8px;border-radius:2px;background:#fff;opacity:.9}
+  .ttext{min-width:0;flex:1}
+  .ttitle{font-size:13px;font-weight:700}
+  .tdesc{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:2px}
+  .tx{flex:0 0 auto;width:20px;height:20px;border-radius:6px;color:var(--muted);font-size:13px;display:flex;align-items:center;justify-content:center}
+
+  /* ---- hit-region marker ---- */
+  .hit{outline:2px dashed #ef4444;outline-offset:-2px}
+  .hitlabel{position:absolute;right:8px;top:6px;z-index:25;background:#ef4444;color:#fff;
+    font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px}
+
+  /* ---- desktop thumbnails ---- */
+  .desk{position:relative;width:664px;height:360px;background:var(--muted-bg);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex}
+  .dsb{width:150px;background:#fff;border-right:1px solid var(--border);padding:14px}
+  .dsmain{flex:1;padding:16px 20px}
+  .dtoast{position:absolute;top:12px;right:24px;width:300px}
+  .note{max-width:1120px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-top:8px}
+  .note h3{margin:0 0 8px;font-size:14px}
+  .note ul{margin:0;padding-left:18px;color:#334155;font-size:13px;line-height:1.7}
+  .note code{background:#f1f5f9;border:1px solid var(--border);border-radius:5px;padding:0 4px;font-size:12px}
+</style>
+</head>
+<body>
+  <h1>Toast 出现位置 · 跨页对比</h1>
+  <p class="lead">popup 已按方案 C 改为底部弹出。这里补审另外两个会弹 toast 的页面：<b>options（设置中心）</b> 与 <b>review（管理书签）</b>。两者当前用同一条规则：移动端顶部 12px 通栏居中、桌面右上角。移动端顶部会压住各自页面的吸顶元素。每页给三种落点供选。</p>
+  <div class="legend">
+    <span><b>— 现状（A）</b>：顶部 12px</span>
+    <span><b>— 页头下方（B）</b>：避让吸顶栏</span>
+    <span><b>— 底部弹出（C）</b>：安全区之上</span>
+    <span>红框＝被压住的页头 / 标签栏</span>
+  </div>
+
+  <div class="row" id="options-row"></div>
+  <div class="row" id="review-row"></div>
+  <div class="row" id="desk-row"></div>
+
+  <div class="note">
+    <h3>📌 结论与建议</h3>
+    <ul>
+      <li><b>options 移动端（现状 A）</b>：吸顶标签栏在 <code>sticky top-0 z-30</code>，toast 是 <code>z-60</code> 顶部 12px，正好盖住整条标签栏和当前 tab 标题；失败提示常驻时一直挡着，切 tab 都受影响。</li>
+      <li><b>review 移动端（现状 A）</b>：页头 <code>min-h-8</code>（32px）在顶部，toast 顶部 12px 会盖住「管理书签 / 整理书签」标题与右侧返回键；review 页的应用结果成功/失败确实走 toast（<code>main.tsx:752/770</code>）。</li>
+      <li><b>桌面端</b>（右上角）两页都正常：页头内容靠左，右上角是空白区，toast 不压实质内容——维持不变即可。</li>
+      <li><b>建议</b>：移动端两页优先 <b>B（页头下方）</b>——保留「顶部提示」的习惯、露出吸顶栏；或与 popup 统一的 <b>C（底部弹出）</b>。options 选 C 时要抬到保存条之上（<code>bottom≈74px</code>），review 无底部条可直接贴底。</li>
+      <li><b>auto-organize（书签箱）</b>：目前<b>完全没有 toast</b>，apply/取消/选目录失败只打 <code>console.error</code>，用户无反馈；但既有约定「书签箱逐条审批保留就地反馈、不加 toast」，故本轮只报告、不擅改，等你定。</li>
+    </ul>
+  </div>
+
+<script>
+const ICON_ERR = '<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="10" fill="#ef4444"/><rect x="11" y="6.5" width="2" height="7" rx="1" fill="#fff"/><circle cx="12" cy="17" r="1.2" fill="#fff"/></svg>';
+const ICON_OK  = '<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="10" fill="#22c55e"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function toastHtml(tone, title, desc, style){
+  return `<div class="toast ${tone}" style="${style}">
+    <span class="ti ${tone}" style="visibility:hidden"></span>
+    <div class="ttext"><div class="ttitle">${title}</div><div class="tdesc">${desc}</div></div>
+    <span class="tx">✕</span>
+  </div>`;
+}
+
+function optionsChrome(showHit){
+  return `<div class="page">
+    <div class="opt-brand"><span class="brandtile"><i></i></span><span class="brandname">Shelvo</span></div>
+    <div class="tabbar ${showHit?'hit':''}">
+      ${showHit?'<span class="hitlabel">被遮挡</span>':''}
+      <span class="tab active">同步中心</span><span class="tab">云同步</span><span class="tab">AI 助手</span><span class="tab">备份</span><span class="tab">日志</span>
+    </div>
+    <div class="opt-title">同步中心</div>
+    <div class="opt-body">
+      <div class="card"><div class="line w60"></div><div class="line w90"></div><div class="line w50"></div></div>
+      <div class="card"><div class="line w40"></div><div class="line w88"></div><div class="line w70"></div></div>
+    </div>
+    <div class="savebar"><span class="line w40"></span><span class="btn">撤销</span><span class="btn primary">保存</span></div>
+  </div>`;
+}
+
+function reviewChrome(showHit){
+  return `<div class="page">
+    <div class="rheader ${showHit?'hit':''}">
+      ${showHit?'<span class="hitlabel">被遮挡</span>':''}
+      <span class="rtitle">管理书签</span><span class="back">←</span>
+    </div>
+    <div class="rbody">
+      <div class="card"><div class="line w50"></div><div class="chips"><span class="chip">全部书签</span><span class="chip">工作</span><span class="chip">收藏</span><span class="chip">待整理</span></div></div>
+      <div class="card"><div class="line w70"></div><div class="line w88"></div><div class="line w60"></div></div>
+      <div class="card"><div class="line w55"></div><div class="line w80"></div></div>
+    </div>
+  </div>`;
+}
+
+function phone(chrome, toast, cap, sub){
+  return `<div class="frame"><p class="cap">${cap}<span>${sub}</span></p><div class="phone">${chrome}${toast}</div></div>`;
+}
+
+// ---- options frames ----
+const optRow = document.getElementById('options-row');
+optRow.innerHTML =
+  phone(optionsChrome(true), toastHtml('error','上传失败','见系统日志 · 可重试','top:12px;'),
+    'A · options 现状（顶部 12px）', '失败常驻 → 一直盖住标签栏') +
+  phone(optionsChrome(false), toastHtml('success','已刷新同步状态','','top:96px;'),
+    'B · options 页头下方', '吸顶栏 ≈72px，toast 落在其下') +
+  phone(optionsChrome(false), toastHtml('success','已刷新同步状态','','bottom:74px;'),
+    'C · options 底部弹出', '抬到浮动保存条之上');
+
+// ---- review frames ----
+const revRow = document.getElementById('review-row');
+revRow.innerHTML =
+  phone(reviewChrome(true), toastHtml('error','应用失败','见系统日志 · 可重试','top:12px;'),
+    'A · review 现状（顶部 12px）', '盖住标题与返回键') +
+  phone(reviewChrome(false), toastHtml('success','已应用修改','','top:52px;'),
+    'B · review 页头下方', '页头 32px，toast 落在其下') +
+  phone(reviewChrome(false), toastHtml('success','已应用修改','','bottom:20px;'),
+    'C · review 底部弹出', '无底部条，可直接贴底');
+
+// ---- desktop thumbnails ----
+const deskRow = document.getElementById('desk-row');
+deskRow.innerHTML = `
+  <div class="frame" style="width:664px">
+    <p class="cap">桌面端（≥lg）：options / review 现状右上角 <span>页头靠左，右上角为空白区，不压内容 → <b style="color:#047857">维持不变</b></span></p>
+    <div class="desk">
+      <div class="dsb"><div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><span class="brandtile"><i></i></span><span class="brandname">Shelvo</span></div>
+        <div class="chip" style="display:block;margin-bottom:8px">同步中心</div><div class="line w70"></div><div class="line w80"></div><div class="line w60"></div></div>
+      <div class="dsmain"><div class="line w40" style="height:12px;margin-bottom:14px"></div><div class="card" style="margin-bottom:12px"><div class="line w80"></div><div class="line w60"></div></div><div class="card"><div class="line w70"></div><div class="line w88"></div></div></div>
+      <div class="dtoast"><div class="toast" style="position:static"><span class="ti success" style="visibility:hidden"></span><div class="ttext"><div class="ttitle">已刷新同步状态</div></div><span class="tx">✕</span></div></div>
+    </div>
+  </div>`;
+</script>
+</body>
+</html>

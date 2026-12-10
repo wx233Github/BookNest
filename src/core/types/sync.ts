@@ -28,6 +28,14 @@ export interface DiffItem {
   summary?: string;
   /** 该差异是「本地删除了、云端仍保留」的条目（基于上次同步基线判断） */
   deletedLocally?: boolean;
+  /**
+   * 这条差异是哪一侧改的（基于上次同步基线判断）：
+   * - local：只有本地变了（新增 / 本地删除 / 本地修改）→ 方向应是「上传」
+   * - remote：只有云端变了 → 方向应是「下载」
+   * - both：两侧都变了 → 才需要「合并」
+   * 目前主要用于「已修改」类型的判定；新增/删除用 type + deletedLocally 已能表达。
+   */
+  side?: 'local' | 'remote' | 'both';
 }
 
 export type ConflictType = 'both_modified' | 'deleted_remote' | 'deleted_local' | 'moved_different_folder' | 'folder_modified';

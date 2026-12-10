@@ -38,7 +38,7 @@ npm run build:firefox
 输出：
 
 - `dist-firefox/`
-- `shelvo-firefox.xpi`
+- `booknest-firefox.xpi`
 
 ## 申请签名
 

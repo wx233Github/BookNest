@@ -10,23 +10,20 @@ import type { ConfigBackupImportSummary } from '@/lib/config-backup-entry-action
 import type { SyncProgress } from '@/core/types/sync';
 import type { OptionsFieldPath, OptionsFormFieldSchema } from '@/lib/app-config';
 import { getLastSavedSettingsBaseline, getLogDayGroups, getLogSummaryLine, getOptionsSectionActions, getOptionsFormSchema, getOptionsLogLevelOptions, getOptionsLogPresentation, filterOptionsLogs, getOptionsLogsEmptyMessage, getOptionsLogsOverview, getOptionsActionFeedback, getSettingsDirtyState, getSyncCheckFeedback, getPageSaveAction, resolveAiFieldDisabled, resolveCloudFieldDisabled, resolveNextSaveState, shouldHydrateAndroidInboxDefault, getOptionsFieldValue, isWebdavConfigurationComplete, updateAiProfileField, updateSettingsByPath } from '@/lib/view-models';
-import { getSyncCenterDetailItems, getSyncCenterViewModel } from '@/lib/sync-center-view-model';
+import { getSyncCenterDetailItems, getSyncCenterViewModel, type SyncDetailDirection } from '@/lib/sync-center-view-model';
 import { LOG_RETENTION_DAYS, MAX_LOG_COUNT } from '@/lib/logs';
 import { BUILD_STAMP, getExtensionVersion } from '@/lib/build-stamp';
 import { formatToastText } from '@/lib/toast-queue';
 import { describeWebdavError } from '@/lib/webdav-error-messages';
 import { useConfirmRequest } from '@/lib/use-confirm-request';
+import { useSyncCheckFeedback } from '@/lib/use-sync-check-feedback';
 import { useToast } from '@/components/ui/toast';
 
 type TabId = OptionsTabId;
-type CloudBackupItem = { filename: string; createdAt: string; size?: number; permanent?: boolean; bookmarkCount?: number };
+type CloudBackupItem = { filename: string; createdAt: string; size?: number; permanent?: boolean; bookmarkCount?: number; folderCount?: number };
 
 type BackupRefreshPhase = 'idle' | 'loading' | 'success' | 'error';
 
-/** 「检查同步状态」成功反馈的停留时长：够读完一句，又不至于和绿色结论块永久叠在一起 */
-const SYNC_CHECK_SUCCESS_HOLD_MS = 2000;
-/** 检查按钮转圈的最短时长：请求常比一转还快，直接切成功会让图标在半圈处瞬断 */
-const SYNC_CHECK_MIN_SPIN_MS = 700;
 const BACKUP_REFRESH_MIN_SPIN_MS = 700;
 const BACKUP_REFRESH_SUCCESS_HOLD_MS = 1400;
 
@@ -132,9 +129,8 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
   const backupLoadSeq = useRef(0);
   const backupRefreshTimers = useRef<number[]>([]);
   const [showEncryptionPassword, setShowEncryptionPassword] = useState(false);
-  const [syncCheckState, setSyncCheckState] = useState<'idle' | 'checking' | 'success' | 'error'>('idle');
   const [showSyncDetails, setShowSyncDetails] = useState(false);
-  const [syncDetailFilter, setSyncDetailFilter] = useState<'all' | 'local' | 'remote' | 'locallyDeleted'>('all');
+  const [syncDetailFilter, setSyncDetailFilter] = useState<SyncDetailDirection>('all');
   const [syncDetailNodeType, setSyncDetailNodeType] = useState<'all' | 'bookmark' | 'folder'>('all');
   const [syncDetailLimit, setSyncDetailLimit] = useState(30);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
@@ -379,7 +375,14 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     }
   };
 
-  const syncCheckTimer = useRef<number | null>(null);
+  // 与 popup 共用「检查同步」四态反馈：转圈至少走完一转再出结果，成功后停留再归位。
+  const {
+    state: syncCheckState,
+    runCheck: runSyncCheck,
+    reset: resetSyncCheck,
+  } = useSyncCheckFeedback(onRefresh, (error) => {
+    console.error('[OptionsPage] 刷新同步状态失败:', error);
+  });
 
   const clearTransientFeedback = () => {
     setWebdavTest({ state: 'idle', message: '' });
@@ -387,40 +390,11 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setSaveState('idle');
     setBackupFeedback(null);
     setBackupDialogError('');
-    if (syncCheckTimer.current !== null) {
-      window.clearTimeout(syncCheckTimer.current);
-      syncCheckTimer.current = null;
-    }
-    setSyncCheckState('idle');
+    resetSyncCheck();
   };
 
-  const handleRefreshStatus = async () => {
-    try {
-      setSyncCheckState('checking');
-      const startedAt = Date.now();
-      await onRefresh();
-      // 请求可能比一转还快：不足的部分补齐再切成功态，否则看起来像「刚开始转就被打断」
-      const remaining = SYNC_CHECK_MIN_SPIN_MS - (Date.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise((resolve) => setTimeout(resolve, remaining));
-      }
-      // 成功态停留 2 秒再回 idle：立即回退会看不清结果，永久驻留又会和绿色结论块叠成三层绿
-      setSyncCheckState('success');
-      if (syncCheckTimer.current !== null) {
-        window.clearTimeout(syncCheckTimer.current);
-      }
-      syncCheckTimer.current = window.setTimeout(() => {
-        syncCheckTimer.current = null;
-        setSyncCheckState('idle');
-      }, SYNC_CHECK_SUCCESS_HOLD_MS);
-    } catch (error) {
-      console.error('[OptionsPage] 刷新同步状态失败:', error);
-      if (syncCheckTimer.current !== null) {
-        window.clearTimeout(syncCheckTimer.current);
-        syncCheckTimer.current = null;
-      }
-      setSyncCheckState('error');
-    }
+  const handleRefreshStatus = () => {
+    void runSyncCheck();
   };
 
   /**
@@ -917,10 +891,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     () => () => {
       backupRefreshTimers.current.forEach((timer) => window.clearTimeout(timer));
       backupRefreshTimers.current = [];
-      if (syncCheckTimer.current !== null) {
-        window.clearTimeout(syncCheckTimer.current);
-        syncCheckTimer.current = null;
-      }
     },
     []
   );
@@ -1108,7 +1078,6 @@ export const useOptionsPageState = (props: OptionsPageProps) => {
     setShowEncryptionPassword,
     setShowScrollToTop,
     setShowSyncDetails,
-    setSyncCheckState,
     setSyncDetailFilter,
     setSyncDetailLimit,
     setSyncDetailNodeType,

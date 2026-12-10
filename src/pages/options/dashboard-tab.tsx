@@ -4,7 +4,7 @@ import { cn, formatRelative } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getSyncCenterCard } from '@/lib/sync-center-view-model';
+import { getSyncCenterCard, getSyncDetailDirectionCounts, getDiffCategory, type SyncDetailDirection, type SyncDiffCategory } from '@/lib/sync-center-view-model';
 import { useSyncCenterRuntime } from '@/lib/use-sync-center-runtime';
 import { buildSyncTimeline } from '@/lib/sync-timeline';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,10 +40,30 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     syncDetailNodeType,
     syncDetailTotal,
     syncDetailsTopRef,
+    onDraftChange,
   } = page;
 
-  const strategy = draft.general.syncStrategy;
   const localBookmarkCount = data.snapshot.counts.bookmarks;
+  // 差异详情筛选项按「条目」计数（含文件夹），与下方列表、「全部」及底部「共 N 项」同一口径
+  const detailCounts = getSyncDetailDirectionCounts(data.compare.differences);
+  // 分类标签只在非零时出现；「全部」常驻。分类由三方判定的 side 决定，避免只改一侧被说成「两边都有改动」
+  const diffCategoryLabel: Record<SyncDiffCategory, string> = {
+    localAdded: '本地新增',
+    localModified: '本地修改',
+    localDeleted: '本地已删除',
+    remoteOnly: '云端独有',
+    remoteModified: '云端修改',
+    remoteDeleted: '云端删除',
+    both: '两边都有改动',
+  };
+  const detailChips = ([
+    { id: 'all' as const, label: `全部 ${detailCounts.all}`, show: true },
+    ...(['localAdded', 'localModified', 'localDeleted', 'remoteOnly', 'remoteModified', 'remoteDeleted', 'both'] as const).map((id) => ({
+      id,
+      label: `${diffCategoryLabel[id]} ${detailCounts[id]}`,
+      show: detailCounts[id] > 0,
+    })),
+  ]).filter((chip) => chip.show);
 
   // 后台同步进度 / 完成态停留 / 检查中降级：整套状态机收在 lib 里，页面只管布局
   const { syncRuntime, shownProgress, isHoldingCompletion, syncAction, isVerifying } = useSyncCenterRuntime({
@@ -75,10 +95,9 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     barRemote,
     differenceLabel,
     diffRows,
-    remoteOnlyCount,
-    locallyDeletedCount,
     actionLabel: syncActionLabel,
     primaryActionLabel: primaryStrategyLabel,
+    primaryAction,
     rhythmItems,
     lastDurationMs,
   } = getSyncCenterCard({
@@ -92,9 +111,10 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     lastRuntimeDurationMs: syncRuntime?.lastDurationMs,
   });
 
-  const handleSyncByStrategy = (event: { currentTarget: HTMLButtonElement }) => {
-    if (strategy === 'push_local') { requestSyncPush(event.currentTarget); return; }
-    if (strategy === 'pull_remote') { requestSyncPull(event.currentTarget); return; }
+  // 主按钮点了就按「这次实际的方向」执行，跟按钮上「同步 · 上传 / 同步 · 下载 / 合并冲突」一致
+  const handlePrimarySync = (event: { currentTarget: HTMLButtonElement }) => {
+    if (primaryAction === 'push') { requestSyncPush(event.currentTarget); return; }
+    if (primaryAction === 'pull') { requestSyncPull(event.currentTarget); return; }
     handleSyncMerge();
   };
 
@@ -126,10 +146,13 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
   // 差异行：类别与计数由 view-model 给，这里只挂按钮（按钮是交互，不属于展示模型）
   const rowActionClass = 'ml-auto h-7 shrink-0 rounded-md px-2 text-[11.5px] font-bold';
   const rowActions: Record<string, React.ReactNode> = {
-    added: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>上传</Button>,
+    localAdded: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>上传</Button>,
+    localModified: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>上传</Button>,
+    localDeleted: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-[hsl(var(--destructive)/0.1)] text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.16)]')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>删除云端</Button>,
     remoteOnly: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>下载</Button>,
-    locallyDeleted: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-[hsl(var(--destructive)/0.1)] text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.16)]')} onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>删除云端</Button>,
-    modified: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={handleSyncMerge} disabled={!areCloudActionsAvailable || Boolean(loading)}>合并</Button>,
+    remoteModified: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>下载</Button>,
+    remoteDeleted: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>下载</Button>,
+    both: <Button variant="ghost" size="sm" className={cn(rowActionClass, 'bg-primary/10 text-primary hover:bg-primary/15')} onClick={handleSyncMerge} disabled={!areCloudActionsAvailable || Boolean(loading)}>合并</Button>,
   };
   const diffRowList = diffRows.map((row) => ({ ...row, action: rowActions[row.key] }));
 
@@ -209,7 +232,7 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     <Button variant="outline" className="mt-3.5 h-[38px] w-full" onClick={handleRefreshStatus} disabled={Boolean(loading) || syncCheckState === 'checking'}><RefreshCw className="h-4 w-4" />重新检查</Button>
   ) : syncCenter.hasDifferences ? (
     <>
-      <Button className="mt-3.5 h-[38px] w-full" onClick={handleSyncByStrategy} disabled={!areCloudActionsAvailable || Boolean(loading)}><RefreshCw className="h-4 w-4" />立即同步（{primaryStrategyLabel}）</Button>
+      <Button className="mt-3.5 h-[38px] w-full" onClick={handlePrimarySync} disabled={!areCloudActionsAvailable || Boolean(loading)}><RefreshCw className="h-4 w-4" />{primaryStrategyLabel}</Button>
       <div className="mt-2 flex justify-center gap-4 text-[11.5px] text-muted-foreground">
         <button type="button" className="font-bold text-primary disabled:text-muted-foreground" onClick={(event) => requestSyncPush(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>仅上传</button>
         <button type="button" className="font-bold text-primary disabled:text-muted-foreground" onClick={(event) => requestSyncPull(event.currentTarget)} disabled={!areCloudActionsAvailable || Boolean(loading)}>仅下载</button>
@@ -247,14 +270,15 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
       <button onClick={() => setShowSyncDetails(false)} className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground"><ArrowLeft className="h-4 w-4" />返回同步中心</button>
       <div className="flex items-start justify-between gap-3"><div><div className="text-base font-semibold text-foreground">差异详情</div><p className="mt-1 text-xs leading-5 text-muted-foreground">用于确认同步影响范围，不需要逐项处理。</p></div><Select value={syncDetailNodeType} onValueChange={(value) => { setSyncDetailNodeType(value as 'all' | 'bookmark' | 'folder'); setSyncDetailLimit(30); }}><SelectTrigger className="h-9 w-[112px] shrink-0 text-[13px]" aria-label="筛选书签或文件夹"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem><SelectItem value="bookmark">书签</SelectItem><SelectItem value="folder">文件夹</SelectItem></SelectContent></Select></div>
       <div className="mt-4 grid grid-cols-3 gap-2">
-        {([{ id: 'all', label: `全部 ${data.compare.differences.length}` }, { id: 'local', label: `本地新增 ${syncCenter.localCount}` }, { id: 'remote', label: `云端独有 ${remoteOnlyCount}` }, ...(locallyDeletedCount > 0 ? [{ id: 'locallyDeleted', label: `本地已删除 ${locallyDeletedCount}` }] : [])] as const).map((filter) => <Button key={filter.id} variant={syncDetailFilter === filter.id ? 'default' : 'secondary'} size="sm" className="min-w-0 px-2" onClick={() => { setSyncDetailFilter(filter.id as 'all' | 'local' | 'remote' | 'locallyDeleted'); setSyncDetailLimit(30); }}>{filter.label}</Button>)}
+        {detailChips.map((filter) => <Button key={filter.id} variant={syncDetailFilter === filter.id ? 'default' : 'secondary'} size="sm" className="min-w-0 px-2" onClick={() => { setSyncDetailFilter(filter.id as SyncDetailDirection); setSyncDetailLimit(30); }}>{filter.label}</Button>)}
       </div>
       <div className="mt-3 divide-y divide-border/50 pb-4">
         {syncDetailItems.map((diff) => {
-          const isLocal = diff.type === 'added';
+          const category = getDiffCategory(diff);
           const isFolder = diff.bookmark.type === 'folder';
-          const Icon = isLocal ? FilePlus2 : isFolder ? FolderMinus : PencilLine;
-          return <div key={`${diff.type}-${diff.bookmark.id}`} className="flex items-start gap-3 py-3"><div className={cn('mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', isLocal ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}><Icon className="h-4 w-4" /></div><div className="min-w-0"><div className="text-xs font-medium text-muted-foreground">{isLocal ? '本地新增' : diff.type === 'deleted' ? (diff.deletedLocally ? '本地已删除' : '云端独有') : '已修改'}</div><div className="mt-1 truncate text-sm font-semibold text-foreground">{diff.bookmark.title}</div><div className="mt-1 break-words text-xs leading-5 text-muted-foreground">{isFolder ? '文件夹' : '书签'} · {diff.summary}</div></div></div>;
+          const isLocalSide = category === 'localAdded' || category === 'localModified';
+          const Icon = category === 'localAdded' ? FilePlus2 : category === 'localDeleted' || category === 'remoteOnly' ? FolderMinus : PencilLine;
+          return <div key={`${diff.type}-${diff.bookmark.id}`} className="flex items-start gap-3 py-3"><div className={cn('mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', isLocalSide ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}><Icon className="h-4 w-4" /></div><div className="min-w-0"><div className="text-xs font-medium text-muted-foreground">{diffCategoryLabel[category]}</div><div className="mt-1 truncate text-sm font-semibold text-foreground">{diff.bookmark.title}</div><div className="mt-1 break-words text-xs leading-5 text-muted-foreground">{isFolder ? '文件夹' : '书签'} · {diff.summary}</div></div></div>;
         })}
       </div>
       {syncDetailItems.length === 0 ? <div className="py-8 text-center text-sm text-muted-foreground">没有符合当前筛选条件的差异。</div> : null}
@@ -283,6 +307,33 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
   )}
 </SectionCard>
 {isBootstrapping || showSyncDetails ? null : timelineSection}
+{isBootstrapping || showSyncDetails ? null : (
+  <SectionCard className="mt-4">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-foreground">Popup 外观</div>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">选择浏览器工具栏弹窗的主体布局。</p>
+      </div>
+      <Select
+        value={draft.general.popupLayout ?? 'ring'}
+        onValueChange={(value) => {
+          onDraftChange({
+            ...draft,
+            general: { ...draft.general, popupLayout: value === 'queue' ? 'queue' : 'ring' },
+          });
+        }}
+      >
+        <SelectTrigger className="h-9 w-[132px] shrink-0 text-[13px]" aria-label="Popup 布局">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="ring">环盘（同步环）</SelectItem>
+          <SelectItem value="queue">同步概览</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  </SectionCard>
+)}
 </>
   );
 }

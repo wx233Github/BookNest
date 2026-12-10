@@ -9,7 +9,8 @@ import type { ConfigBackupBundle } from '../types/config-backup';
 
 const CIPHER_PREFIX = 'CFGENC:v1:';
 const KEY_ITERATIONS = 100_000;
-const STATIC_SALT = 'shelvo-config-backup-salt-v1';
+// 盐不带产品名：换名/换品牌后无需再动这里。
+const STATIC_SALT = 'config-backup-salt-v1';
 const KEY_SECRET = 'shelvo-config-backup-key-v1';
 
 const bytesToBase64 = (bytes: Uint8Array): string => {
@@ -31,13 +32,13 @@ const base64ToBytes = (base64: string): Uint8Array => {
 
 const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => new Uint8Array(bytes).buffer;
 
-const deriveKey = async (): Promise<CryptoKey> => {
+const deriveKey = async (salt: string): Promise<CryptoKey> => {
   const encoder = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(KEY_SECRET), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     {
       name: 'PBKDF2',
-      salt: toArrayBuffer(encoder.encode(STATIC_SALT)),
+      salt: toArrayBuffer(encoder.encode(salt)),
       iterations: KEY_ITERATIONS,
       hash: 'SHA-256',
     },
@@ -51,7 +52,7 @@ const deriveKey = async (): Promise<CryptoKey> => {
 /** 把一份备份内容序列化并加密成一个字符串（放进导出文件） */
 export const encryptConfigBackupBundle = async (bundle: ConfigBackupBundle): Promise<string> => {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveKey();
+  const key = await deriveKey(STATIC_SALT);
   const ciphertext = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
@@ -68,7 +69,7 @@ export const decryptConfigBackupBundle = async (raw: string): Promise<ConfigBack
   if (!ivPart || !dataPart) return null;
 
   try {
-    const key = await deriveKey();
+    const key = await deriveKey(STATIC_SALT);
     const plaintext = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: toArrayBuffer(base64ToBytes(ivPart)) },
       key,

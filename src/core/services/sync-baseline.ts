@@ -47,7 +47,8 @@ export interface BaselineMergeOutcome {
   modified: number;
 }
 
-const sameBookmark = (a: Bookmark, b: Bookmark): boolean =>
+/** 内容是否完全相同（类型 / 名称 / 链接 / 根 / 父路径）；用于三向判断「哪一侧改过」 */
+export const sameBookmark = (a: Bookmark, b: Bookmark): boolean =>
   (a.type ?? 'bookmark') === (b.type ?? 'bookmark') &&
   a.title === b.title &&
   a.url === b.url &&

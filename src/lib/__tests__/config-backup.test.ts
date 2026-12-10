@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   buildConfigBackupFile,
+  CONFIG_BACKUP_FILE_FORMAT,
   createConfigBackupBundle,
   getConfigBackupScopeLabel,
   isConfigBackupScope,
@@ -125,5 +126,15 @@ describe('config-backup 加密与文件格式', () => {
     assert.equal(parseConfigBackupFile('{"format":"other","payload":"x"}'), null);
     assert.equal(parseConfigBackupFile('{"format":"shelvo-config-backup"}'), null);
     assert.equal(parseConfigBackupFile('not json'), null);
+  });
+
+  it('格式标识不带产品名，旧标识不再接受', () => {
+    assert.equal(CONFIG_BACKUP_FILE_FORMAT, 'config-backup');
+    assert.equal(parseConfigBackupFile(JSON.stringify({ format: 'config-backup', version: 1, payload: 'CFGENC:v1:a:b' })), 'CFGENC:v1:a:b');
+    assert.equal(
+      parseConfigBackupFile(JSON.stringify({ format: 'shelvo-config-backup', version: 1, payload: 'CFGENC:v1:a:b' })),
+      null,
+      '不做兼容：改名前的旧格式不再接受'
+    );
   });
 });

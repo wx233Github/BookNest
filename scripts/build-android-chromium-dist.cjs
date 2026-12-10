@@ -57,7 +57,7 @@ const backgroundPage = `<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shelvo Background</title>
+    <title>BookNest Background</title>
   </head>
   <body>
     <script type="module" src="../background.js"></script>
@@ -67,4 +67,4 @@ const backgroundPage = `<!doctype html>
 
 writeFileSync(join(androidDistRoot, 'background', 'index.html'), backgroundPage);
 
-console.log('✅ Android Chromium distribution prepared at dist-android-chromium/');
+console.log('Android Chromium distribution prepared at dist-android-chromium/');

@@ -1,4 +1,4 @@
-# Shelvo 运行时配置
+# BookNest 运行时配置
 
 本文档说明如何在**不重新构建**的情况下，通过 JavaScript 注入自定义配置。
 
@@ -26,7 +26,7 @@
 ```typescript
 window.__BOOKMARK_ASSISTANT_CONFIG__ = {
   brand: {
-    name: 'Shelvo',                  // 主名称（显示在标题栏）
+    name: 'BookNest',                  // 主名称（显示在标题栏）
     shortName: 'SH',                 // 缩写（小空间使用）
     tagline: '让书签整理与同步更简单', // 副标题
     compactTagline: '让书签整理更简单' // 紧凑副标题（小空间使用）
@@ -34,26 +34,19 @@ window.__BOOKMARK_ASSISTANT_CONFIG__ = {
 };
 ```
 
-### 2. popupViewMeta - Popup 界面文本
+### 2. popupLayoutMeta - Popup 界面文本
 
-自定义 Popup 快捷面板的所有文本内容。
+自定义 Popup 面板自身的固定文案。同步状态的措辞（如「本地有更新待上传」「16 项待上传」）由状态模型生成，不在此配置。
 
 ```typescript
 window.__BOOKMARK_ASSISTANT_CONFIG__ = {
-  popupViewMeta: {
-    localBookmarksLabel: '本地书签',
-    localBookmarksHelper: '+12 今天',
-    remoteBookmarksLabel: '云端书签',
-    remoteBookmarksHelperPrefix: '同步于 ',
-    quickActionsTitle: '快捷操作',
-    recommendationTitle: '推荐操作',
-    reviewButtonLabel: '开始智能整理',
-    duplicateButtonLabel: '检测重复书签',
-    brokenLinkButtonLabel: '检查失效链接',
-    recentActivityTitle: '最近活动',
-    moreOptionsTitle: '更多选项',
-    moreOptionsDescription: '选择下一步要进入的界面或动作。',
-    stayButtonLabel: '先留在这里'
+  popupLayoutMeta: {
+    reviewButtonLabel: '管理书签',
+    inboxButtonLabel: '书签箱',
+    inboxEmptyHint: '当前没有待处理书签',
+    syncOverviewTitle: '同步概览',
+    neverSyncedLabel: '尚未同步',
+    logsActionLabel: '查看日志'
   }
 };
 ```
@@ -206,18 +199,17 @@ const override = { b: { c: 99 } };
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Shelvo Custom</title>
+  <title>BookNest Custom</title>
   <script>
     window.__BOOKMARK_ASSISTANT_CONFIG__ = {
       brand: {
         name: '我的书签助手',
         tagline: '个人知识管理工具'
       },
-      popupViewMeta: {
-        localBookmarksLabel: '我的书签',
-        remoteBookmarksLabel: '云端备份',
+      popupLayoutMeta: {
         reviewButtonLabel: '开始整理',
-        recentActivityTitle: '最近操作'
+        inboxButtonLabel: '待处理',
+        syncOverviewTitle: '同步情况'
       },
       optionsTabMeta: {
         dashboard: {
@@ -271,11 +263,11 @@ console.log(brand);
 如需在代码中使用运行时配置：
 
 ```typescript
-import { brand, popupViewMeta, optionsTabMeta } from '@/lib/app-config';
+import { brand, popupLayoutMeta, optionsTabMeta } from '@/lib/app-config';
 
 // 使用配置值
 const appName = brand.name;
-const popupTitle = popupViewMeta.reviewButtonLabel;
+const reviewButtonText = popupLayoutMeta.reviewButtonLabel;
 ```
 
 所有通过 `resolveRuntimeConfigSection()` 导出的配置都自动支持运行时覆盖。

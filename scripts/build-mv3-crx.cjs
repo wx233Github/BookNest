@@ -13,7 +13,7 @@ const { tmpdir } = require('node:os');
 const projectRoot = process.cwd();
 const distRoot = join(projectRoot, 'dist');
 const keyPath = join(projectRoot, 'extension-key.pem');
-const outputFile = join(projectRoot, 'shelvo-mv3.crx');
+const outputFile = join(projectRoot, 'booknest-mv3.crx');
 
 if (!existsSync(join(distRoot, 'manifest.json'))) {
   throw new Error('dist/manifest.json not found. Run npm run build first.');
@@ -51,7 +51,7 @@ const resolveChrome = () => {
 const chrome = resolveChrome();
 
 // --pack-extension 会在源目录旁生成 <dir>.crx，所以在临时副本上操作，避免污染 dist
-const workDir = mkdtempSync(join(tmpdir(), 'shelvo-crx-'));
+const workDir = mkdtempSync(join(tmpdir(), 'booknest-crx-'));
 const sourceDir = join(workDir, 'extension');
 cpSync(distRoot, sourceDir, { recursive: true });
 const keyCopy = join(workDir, 'extension-key.pem');
@@ -78,7 +78,7 @@ try {
   }
 
   copyFileSync(packed, outputFile);
-  console.log(`✅ CRX3 package signed with extension-key.pem → ${outputFile}`);
+  console.log(`CRX3 package signed with extension-key.pem → ${outputFile}`);
 } finally {
   rmSync(workDir, { recursive: true, force: true });
 }

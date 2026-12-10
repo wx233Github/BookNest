@@ -1,4 +1,4 @@
-# Shelvo 书签助手（Bookmark Assistant）协作约定
+# BookNest 书签助手（Bookmark Assistant）协作约定
 
 浏览器书签整理与 WebDAV 同步扩展。Android Chromium 为主目标，MV3 主线，另有 Firefox MV2 与 Android 变体。
 
@@ -31,13 +31,13 @@ npm run build && npm run verify:dist   # 必须串行，dist 交给 verify-dist 
 ## 扩展产物与签名
 
 - `npm run build:mv3zip`（同时产出 zip + crx）/ `build:mv3crx` / `build:android-chromium` / `build:firefox` / `sign:firefox`
-- **出包必须带 `.crx`**：部分 Chromium 衍生浏览器只接受签名包，装 zip 会报 `That file is not a packed extension, or it is damaged. Bare installs signed .crx files only.`。`shelvo-mv3.crx` 由 `scripts/build-mv3-crx.cjs` 用 Chromium `--pack-extension` + `extension-key.pem` 签出（CRX3），并用 `CHROME_BIN` 兜底指定浏览器
+- **出包必须带 `.crx`**：部分 Chromium 衍生浏览器只接受签名包，装 zip 会报 `That file is not a packed extension, or it is damaged. Bare installs signed .crx files only.`。`booknest-mv3.crx` 由 `scripts/build-mv3-crx.cjs` 用 Chromium `--pack-extension` + `extension-key.pem` 签出（CRX3），并用 `CHROME_BIN` 兜底指定浏览器
 - Firefox 签名需环境变量 `AMO_JWT_ISSUER`+`AMO_JWT_SECRET`，流程见 `docs/FIREFOX_SIGNING.md`
-- 🚫 `extension-key.pem` 与 manifest 的 `key` 不可重新生成（更换会导致安装 ID 变化，已装用户会变成另一个扩展），密钥文件不动
+- `extension-key.pem` 与 manifest 的 `key` 不可重新生成（更换会导致安装 ID 变化，已装用户会变成另一个扩展），密钥文件不动
 - 产物与安装方式详见 `docs/PACKAGING.md`
 
 ## 提交规范
 
 - 格式 `type(scope): 中文摘要`（≤50 字，动词开头，不加句号）；一个逻辑一个提交
-- `git add` 精确路径，🚫 禁用 `git add -A` / `git add .`
+- `git add` 精确路径，禁用 `git add -A` / `git add .`
 - 对齐全局规则：无验证不宣称完成；推送需另行授权

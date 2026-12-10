@@ -22,4 +22,4 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-console.log('✅ dist 交付物完整，可用于导入/验证');
+console.log('dist 交付物完整，可用于导入/验证');

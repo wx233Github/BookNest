@@ -16,6 +16,7 @@ const baseDefaultSettings: SettingsData = {
     syncIntervalMinutes: 60,
     backupOnSync: false,
     syncSafetyEnabled: true,
+    popupLayout: 'ring',
   },
   webdav: {
     enabled: false,

@@ -3,10 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shelvo - 快捷面板</title>
+    <title>BookNest - 快捷面板</title>
+    <style>
+      /* 首屏占位：脚本体积较大，先让弹窗立刻显示「正在打开…」，避免点开一片空白 */
+      .booknest-boot {
+        display: flex;
+        min-height: 168px;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        color: #64748b;
+        font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      .booknest-boot__spinner {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid #cbd5e1;
+        border-top-color: #3b82f6;
+        animation: booknest-spin 0.7s linear infinite;
+      }
+      @keyframes booknest-spin {
+        to { transform: rotate(360deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .booknest-boot__spinner { animation: none; }
+      }
+    </style>
   </head>
   <body data-page="popup">
-    <div id="app"></div>
+    <div id="app">
+      <div class="booknest-boot">
+        <span class="booknest-boot__spinner" aria-hidden="true"></span>
+        <span>正在打开…</span>
+      </div>
+    </div>
     <script type="module" src="../src/main.tsx"></script>
   </body>
 </html>

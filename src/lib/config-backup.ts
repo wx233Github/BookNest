@@ -141,7 +141,8 @@ export const normalizeConfigBackupBundle = (raw: unknown): ConfigBackupBundle | 
 };
 
 /** 导出文件格式标识与版本，导入时校验，避免把别的 JSON 当备份读进来 */
-export const CONFIG_BACKUP_FILE_FORMAT = 'shelvo-config-backup';
+// 格式标识不带产品名，换名/换品牌不用改
+export const CONFIG_BACKUP_FILE_FORMAT = 'config-backup';
 export const CONFIG_BACKUP_FILE_VERSION = 1;
 
 export interface ConfigBackupFile {

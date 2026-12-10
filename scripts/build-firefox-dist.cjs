@@ -22,7 +22,7 @@ const firefoxManifest = {
   ])).filter((permission) => permission !== 'webRequestAuthProvider'),
   browser_specific_settings: {
     gecko: {
-      id: 'shelvo@bookmark-assistant.local',
+      id: 'booknest@bookmark-assistant.local',
       strict_min_version: '120.0',
     },
     gecko_android: {
@@ -64,7 +64,7 @@ const backgroundPage = `<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shelvo Background</title>
+    <title>BookNest Background</title>
   </head>
   <body>
     <script type="module" src="../background.js"></script>
@@ -74,4 +74,4 @@ const backgroundPage = `<!doctype html>
 
 writeFileSync(join(firefoxDistRoot, 'background', 'index.html'), backgroundPage);
 
-console.log('✅ Firefox distribution prepared at dist-firefox/');
+console.log('Firefox distribution prepared at dist-firefox/');

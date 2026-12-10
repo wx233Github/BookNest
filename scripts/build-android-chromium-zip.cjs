@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process');
 
 const projectRoot = process.cwd();
 const androidDistRoot = join(projectRoot, 'dist-android-chromium');
-const outputFile = join(projectRoot, 'shelvo-android-chromium.zip');
+const outputFile = join(projectRoot, 'booknest-android-chromium.zip');
 
 if (!existsSync(join(androidDistRoot, 'manifest.json'))) {
   throw new Error('dist-android-chromium/manifest.json not found. Run build:android-chromium first.');
@@ -23,4 +23,4 @@ with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as zf:
 print(target)
 `], { stdio: 'inherit' });
 
-console.log('✅ Android Chromium package written to shelvo-android-chromium.zip');
+console.log('Android Chromium package written to booknest-android-chromium.zip');

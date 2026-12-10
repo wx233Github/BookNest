@@ -48,4 +48,4 @@ if (result.status !== 0) {
   process.exit(result.status ?? 1);
 }
 
-console.log('✅ Firefox signed XPI generated into web-ext-artifacts/');
+console.log('Firefox signed XPI generated into web-ext-artifacts/');

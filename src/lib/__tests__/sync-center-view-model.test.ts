@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getSyncCenterCard, getSyncCenterDetailItems, getSyncCenterViewModel, getSyncDiffChips } from '../sync-center-view-model';
+import { getSyncCenterCard, getSyncCenterDetailItems, getSyncCenterViewModel, getSyncDiffChips, getSyncDetailDirectionCounts } from '../sync-center-view-model';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { DashboardData } from '../dashboard-types';
 
 test('同步中心汇总本地新增和云端独有差异，并推荐下载', () => {
   const model = getSyncCenterViewModel({
@@ -52,7 +53,7 @@ test('差异详情按方向、节点类型和关键词筛选，并限制当前�
   ];
 
   assert.deepEqual(
-    getSyncCenterDetailItems(differences, { direction: 'remote', nodeType: 'folder', keyword: '文件', limit: 30 }),
+    getSyncCenterDetailItems(differences, { direction: 'remoteOnly', nodeType: 'folder', keyword: '文件', limit: 30 }),
     [{ type: 'deleted', bookmark: { id: '2', title: '云端文件夹', type: 'folder' } }]
   );
 });
@@ -65,7 +66,7 @@ test('差异详情不提供关键词时仍按节点类型筛选', () => {
   ];
 
   assert.deepEqual(
-    getSyncCenterDetailItems(differences, { direction: 'local', nodeType: 'bookmark', keyword: '', limit: 30 }),
+    getSyncCenterDetailItems(differences, { direction: 'localAdded', nodeType: 'bookmark', keyword: '', limit: 30 }),
     [{ type: 'added', bookmark: { id: '1', title: '书签', type: 'bookmark' } }]
   );
 });
@@ -139,13 +140,18 @@ test('重复检查不能整块闪：降级要延迟，且整块不再重挂载',
   assert.equal(/sync-body-in/.test(page), false);
 });
 
-test('检查按钮有最短转圈时长，避免刚转就被"打断"', () => {
-  const page = readFileSync(resolve(process.cwd(), 'src/pages/options/use-options-page-state.ts'), 'utf8');
+test('检查按钮有最短转圈时长，避免刚转就被"打断"（popup 与 options 共用同一实现）', () => {
+  const hook = readFileSync(resolve(process.cwd(), 'src/lib/use-sync-check-feedback.ts'), 'utf8');
+  const optionsState = readFileSync(resolve(process.cwd(), 'src/pages/options/use-options-page-state.ts'), 'utf8');
+  const popupPage = readFileSync(resolve(process.cwd(), 'src/pages/popup-page.tsx'), 'utf8');
   const button = readFileSync(resolve(process.cwd(), 'src/components/ui/button.tsx'), 'utf8');
 
   // 请求常比一转还快；没有最短时长就只能看到半圈闪一下
-  assert.match(page, /SYNC_CHECK_MIN_SPIN_MS = 700/);
-  assert.match(page, /remaining > 0[\s\S]{0,400}setSyncCheckState\('success'\)/);
+  assert.match(hook, /SYNC_CHECK_MIN_SPIN_MS = 700/);
+  assert.match(hook, /remaining > 0[\s\S]{0,400}setState\('success'\)/);
+  // popup 与 options 必须都用同一个 hook，避免"只修一处、另一处继续闪"
+  assert.match(optionsState, /useSyncCheckFeedback\(/);
+  assert.match(popupPage, /useSyncCheckFeedback\(/);
   // 禁用/启用不再让整排按钮瞬间变淡又瞬间复原
   assert.match(button, /transition-\[color,background-color,border-color,opacity\]/);
 });
@@ -189,9 +195,115 @@ test('同步中心主卡：差异按真实构成分组，只有本地删除时�
     isHoldingCompletion: false,
   });
 
-  assert.deepEqual(card.diffRows.map((row) => row.key), ['locallyDeleted']);
+  assert.deepEqual(card.diffRows.map((row) => row.key), ['localDeleted']);
   assert.equal(card.diffRows[0].count, 1, '文件夹不计入纯书签口径');
   assert.deepEqual(card.diffRows[0].chips, ['游戏', 'example.com']);
   assert.equal(card.primaryActionLabel, '删除云端');
   assert.equal(card.statusTone, 'warn');
+});
+
+test('同步中心主卡：本地/云端数字与「N 项差异」同口径，不被云端旧口径的节点总数撑高', () => {
+  const folders = ['f1', 'f2', 'f3', 'f4', 'f5'].map((id) => ({
+    type: 'deleted' as const,
+    bookmark: { id, title: id, type: 'folder' as const },
+  }));
+  const card = getSyncCenterCard({
+    compare: {
+      status: 'remote_ahead',
+      differences: [
+        // 2 个云端独有书签
+        { type: 'deleted' as const, bookmark: { id: 'r1', title: 'A', url: 'https://github.com/a' } },
+        { type: 'deleted' as const, bookmark: { id: 'r2', title: 'B', url: 'https://pokebon.com/b' } },
+        // 外加 5 个云端独有文件夹（不计入书签数，也不该让数字差与差异数对不上）
+        ...folders,
+      ],
+      // 旧口径残留：云端 bookmarkCount 是含文件夹的节点总数 150
+      remoteManifest: { bookmarkCount: 150 },
+    },
+    syncState: { lastSyncedAt: null },
+    general: { scheduledSyncEnabled: false, syncIntervalMinutes: 60, syncStrategy: 'merge' },
+    localBookmarkCount: 143,
+    shownProgress: null,
+    isHoldingCompletion: false,
+  });
+
+  assert.equal(card.barLocal, 143);
+  assert.equal(card.barRemote, 145, '云端应按同口径显示 143 + 2 个云端独有书签');
+  assert.equal(card.differenceLabel, '2 项差异');
+  assert.equal(card.barRemote - card.barLocal, 2, '本地与云端的数字差应等于待处理的书签差异数');
+});
+
+test('差异详情各类计数含文件夹，且「全部」= 各类之和、与列表长度一致', () => {
+  // 一个本地新增书签 + 一个本地已删除的文件夹（正是「编辑收藏移到 AI 文件夹」后的形态）
+  const differences = [
+    { type: 'added' as const, bookmark: { id: 'b1', title: 'OneSSH', type: 'bookmark' as const } },
+    { type: 'deleted' as const, deletedLocally: true, bookmark: { id: 'f1', title: 'AI', type: 'folder' as const } },
+  ];
+
+  const counts = getSyncDetailDirectionCounts(differences);
+  assert.deepEqual(counts, { all: 2, localAdded: 1, localModified: 0, localDeleted: 1, remoteOnly: 0, remoteModified: 0, remoteDeleted: 0, both: 0 });
+  assert.equal(
+    counts.localAdded + counts.localModified + counts.localDeleted + counts.remoteOnly + counts.remoteModified + counts.remoteDeleted + counts.both,
+    counts.all,
+    '分类之和必须等于「全部」，否则 chip 数字对不上'
+  );
+
+  // 每个方向的计数都要等于该筛选下真正会显示的条目数（含文件夹）
+  for (const direction of ['all', 'localAdded', 'localModified', 'localDeleted', 'remoteOnly', 'remoteModified', 'remoteDeleted', 'both'] as const) {
+    assert.equal(
+      counts[direction],
+      getSyncCenterDetailItems(differences, { direction, nodeType: 'all', keyword: '', limit: 999 }).length,
+      `${direction} 计数应与列表一致`
+    );
+  }
+});
+
+test('差异详情「两边都有改动」也有独立计数，不再被漏在分类之外', () => {
+  const counts = getSyncDetailDirectionCounts([
+    { type: 'modified' as const, bookmark: { id: 'm1', title: '改了标题', type: 'bookmark' as const } },
+  ]);
+  assert.equal(counts.all, 1);
+  assert.equal(counts.both, 1);
+  assert.equal(counts.localAdded + counts.localModified + counts.localDeleted + counts.remoteOnly + counts.remoteModified + counts.remoteDeleted + counts.both, counts.all);
+});
+
+test('同步中心主卡：本地修改（side=local）归到「本地修改」，不再算「两边都有改动」', () => {
+  const card = getSyncCenterCard({
+    compare: {
+      status: 'local_ahead',
+      differences: [
+        { type: 'modified' as const, side: 'local' as const, bookmark: { id: 'm1', title: 'GitHub', url: 'https://github.com/x', type: 'bookmark' as const } },
+      ],
+    },
+    syncState: { lastSyncedAt: '2026-01-01T00:00:00.000Z' },
+    general: { scheduledSyncEnabled: false, syncIntervalMinutes: 60, syncStrategy: 'merge' },
+    localBookmarkCount: 151,
+    shownProgress: null,
+    isHoldingCompletion: false,
+  });
+  const row = card.diffRows.find((item) => item.key === 'localModified');
+  assert.ok(row, '应出现「本地修改」一组');
+  assert.equal(row?.count, 1);
+  assert.equal(card.diffRows.some((item) => item.key === 'both'), false, '只有本地改，不应再出现「两边都有改动」');
+});
+
+test('主按钮文案与动作随实际方向（像 popup 的「同步 · xx」）', () => {
+  const card = (differences: DashboardData['compare']['differences'], status: DashboardData['compare']['status'] = 'local_ahead') =>
+    getSyncCenterCard({
+      compare: { status, differences },
+      syncState: { lastSyncedAt: null },
+      general: { scheduledSyncEnabled: false, syncIntervalMinutes: 60, syncStrategy: 'merge' },
+      localBookmarkCount: 1,
+      shownProgress: null,
+      isHoldingCompletion: false,
+    });
+  const local = card([{ type: 'modified', side: 'local', bookmark: { id: 'a', title: 'A', type: 'bookmark' } }]);
+  assert.equal(local.primaryActionLabel, '同步 · 上传');
+  assert.equal(local.primaryAction, 'push');
+  const remote = card([{ type: 'modified', side: 'remote', bookmark: { id: 'a', title: 'A', type: 'bookmark' } }], 'remote_ahead');
+  assert.equal(remote.primaryActionLabel, '同步 · 下载');
+  assert.equal(remote.primaryAction, 'pull');
+  const both = card([{ type: 'modified', side: 'both', bookmark: { id: 'a', title: 'A', type: 'bookmark' } }], 'conflict');
+  assert.equal(both.primaryActionLabel, '合并冲突');
+  assert.equal(both.primaryAction, 'merge');
 });

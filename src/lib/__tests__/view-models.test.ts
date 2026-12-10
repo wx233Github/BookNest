@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filterOptionsLogs, getLogDayGroups, getLogSummaryLine, getOptionsLogPresentation, getPopupStats } from '../view-models';
+import { filterOptionsLogs, getLogDayGroups, getLogSummaryLine, getOptionsLogPresentation } from '../view-models';
 import { defaultSettings } from '../dashboard-defaults';
 import type { DashboardData } from '../dashboard-types';
 
@@ -25,47 +25,6 @@ const createDashboardData = (): DashboardData => ({
   suggestions: [],
   taskResults: { brokenLinks: null, duplicateBookmarks: null },
   settings: defaultSettings,
-});
-
-test('getPopupStats 在没有真实同步时间时不返回占位时间 helper', () => {
-  const stats = getPopupStats(createDashboardData());
-
-  assert.equal(stats.remoteBookmarks.value, '423');
-  assert.notEqual(stats.remoteBookmarks.helper, '--');
-});
-
-test('getPopupStats 未配置 WebDAV 时不返回尚未配置云同步 helper', () => {
-  const data = createDashboardData();
-  data.compare = {
-    ...data.compare,
-    status: 'not_configured',
-    remoteManifest: undefined,
-  };
-
-  const stats = getPopupStats(data);
-
-  assert.equal(stats.remoteBookmarks.value, '未配置');
-  assert.notEqual(stats.remoteBookmarks.helper, '尚未配置云同步');
-});
-
-test('getPopupStats 云端 helper 带「同步于」前缀，本地 helper 说明较上次同步的变化', () => {
-  const data = createDashboardData();
-  data.syncState = { lastSyncedAt: '2026-07-05T01:08:00.000Z' };
-  data.localChange = { change: 5, period: '上次同步' };
-
-  const stats = getPopupStats(data, data.localChange);
-
-  assert.match(stats.remoteBookmarks.helper, /^同步于 /);
-  assert.equal(stats.localBookmarks.helper, '较上次同步 +5');
-});
-
-test('getPopupStats 本地无变化时不显示 helper', () => {
-  const data = createDashboardData();
-  data.localChange = { change: 0, period: '刚刚' };
-
-  const stats = getPopupStats(data, data.localChange);
-
-  assert.equal(stats.localBookmarks.helper, '');
 });
 
 test('filterOptionsLogs 按级别与关键词过滤日志', () => {

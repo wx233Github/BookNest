@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process');
 
 const projectRoot = process.cwd();
 const firefoxDistRoot = join(projectRoot, 'dist-firefox');
-const outputFile = join(projectRoot, 'shelvo-firefox.xpi');
+const outputFile = join(projectRoot, 'booknest-firefox.xpi');
 
 if (!existsSync(join(firefoxDistRoot, 'manifest.json'))) {
   throw new Error('dist-firefox/manifest.json not found. Run build:firefox first.');
@@ -23,4 +23,4 @@ with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as zf:
 print(target)
 `], { stdio: 'inherit' });
 
-console.log('✅ XPI package written to shelvo-firefox.xpi');
+console.log('XPI package written to booknest-firefox.xpi');

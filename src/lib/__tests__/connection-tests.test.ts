@@ -15,6 +15,7 @@ const createSettings = (): SettingsData => ({
     syncIntervalMinutes: 60,
     backupOnSync: false,
     syncSafetyEnabled: true,
+    popupLayout: 'ring',
   },
   webdav: {
     enabled: true,

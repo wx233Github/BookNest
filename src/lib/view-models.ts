@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import {
   type OptionsActionSchema,
   type OptionsFormRowSchema,
@@ -9,9 +10,7 @@ import {
   optionsCloudFormSchema,
   optionsBackupMeta,
   optionsLogsMeta,
-  popupActivityBadges,
   popupQuickActions,
-  popupViewMeta,
   reviewLayoutMeta,
   reviewStageCardMeta,
   reviewWorkflowSteps,
@@ -348,9 +347,116 @@ export const getOptionsLogsEmptyMessage = ({
   level: 'all' | 'info' | 'warning' | 'error';
 }) => (keyword.trim() || level !== 'all' ? optionsLogsMeta.noResultsMessage : optionsLogsMeta.noLogsMessage);
 
-export const getPopupStatus = (status: DashboardData['compare']['status']) => {
-  const meta = syncStatusMeta[status];
-  return { label: meta.label, color: meta.color, dot: meta.dot };
+/** popup 主体两套布局的形态标识 */
+export type PopupLayoutKind = 'ring' | 'queue';
+
+export type PopupSyncMode =
+  | 'in_sync'
+  | 'local_ahead'
+  | 'remote_ahead'
+  | 'conflict'
+  | 'remote_missing'
+  | 'not_configured'
+  | 'remote_error';
+
+export type PopupTone = 'ok' | 'warn' | 'info' | 'danger' | 'muted';
+
+export interface PopupSyncPresentation {
+  mode: PopupSyncMode;
+  tone: PopupTone;
+  /** 大标题，如「同步正常」「本地有更新待上传」 */
+  title: string;
+  /** 队列卡用的一句话，如「16 项待上传」 */
+  queueLabel: string;
+  /** 待处理项的计量单位，如「项待上传」「个文件夹待下载」；环心与队列卡共用同一措辞 */
+  pendingUnit: string;
+  /** 状态徽标文案，如「已同步」「待上传」 */
+  pill: string;
+  metaLocal: number;
+  metaRemote: number | null;
+  /** 环/条的填充百分比（已同步程度） */
+  percent: number;
+  /** 待处理项数（只用于「N 项」措辞，不渲染「差额」字样） */
+  pending: number;
+  action: 'none' | 'push' | 'pull' | 'merge' | 'retry' | 'configure';
+  actionLabel: string;
+  /** 错误/未配置时环用虚线表达 */
+  dashed: boolean;
+  lastSyncedAt: string | null;
+}
+
+/**
+ * popup 两套布局（环盘 ring / 同步概览 queue）共用的状态展示模型。
+ * 只输出「待处理项数」与「两端条数」，不输出「差额」字样。
+ */
+export const getPopupSyncPresentation = (data: DashboardData): PopupSyncPresentation => {
+  const status = data.compare.status;
+  const local = data.snapshot.counts.bookmarks;
+  // 与同步中心主卡同一份数字（见 getCompareBookmarkCounts）：仅在有可比对结果的状态下用同源推导，
+  // 避免 popup 与设置页显示不一致（同一份数据一个 145、一个 150）。
+  const hasCompare = status === 'in_sync' || status === 'local_ahead' || status === 'remote_ahead' || status === 'conflict';
+  const remote = hasCompare
+    ? getCompareBookmarkCounts(data.compare, local).remote
+    : (data.compare.remoteManifest?.bookmarkCount ?? data.compare.remoteBookmarkCount ?? null);
+  // 待处理项按「差异条目」计，而不是两端条数差：文件夹差异、或两边各改一条（条数相同）时，
+  // 计数差会算出 0，界面就会冒出「0 项待上传」这种自相矛盾的说法。同步中心也是同一口径。
+  const bookmarkDiffs = data.compare.differences.filter((diff) => diff.bookmark.type !== 'folder').length;
+  const folderDiffs = data.compare.differences.length - bookmarkDiffs;
+  const diffCount = bookmarkDiffs > 0 ? bookmarkDiffs : folderDiffs;
+  const diffUnit = bookmarkDiffs > 0 ? '项' : '个文件夹';
+  // 引擎已按「哪一侧改动（side）」判定方向；这里优先用 side，只有旧缓存数据没有 side 时
+  // 才退回按类型推断（typed fallback），避免「本地已删除 / 本地修改」被误说成「待下载」。
+  const leafDiffs = data.compare.differences.filter((diff) => diff.bookmark.type !== 'folder');
+  const hasSideInfo = leafDiffs.some((diff) => diff.side !== undefined);
+  const leafWith = (pred: (diff: DashboardData['compare']['differences'][number]) => boolean) =>
+    leafDiffs.filter(pred).length;
+  const hasLocalChange = hasSideInfo
+    ? leafDiffs.some((diff) => diff.side === 'local' || diff.side === 'both')
+    : leafWith((d) => d.type === 'added' || d.type === 'modified' || (d.type === 'deleted' && d.deletedLocally === true)) > 0;
+  const hasRemoteChange = hasSideInfo
+    ? leafDiffs.some((diff) => diff.side === 'remote' || diff.side === 'both')
+    : leafWith((d) => d.type === 'modified' || (d.type === 'deleted' && d.deletedLocally !== true)) > 0;
+  const effectiveStatus: DashboardData['compare']['status'] = bookmarkDiffs === 0
+    ? status
+    : hasLocalChange && hasRemoteChange
+      ? 'conflict'
+      : hasLocalChange
+        ? 'local_ahead'
+        : hasRemoteChange
+          ? 'remote_ahead'
+          : status;
+  const max = remote !== null ? Math.max(local, remote) : local;
+  const countsPercent = max > 0
+    ? Math.min(100, Math.max(0, Math.round((Math.min(local, remote ?? local) / max) * 100)))
+    : status === 'in_sync' ? 100 : 0;
+  // 还有差异就最多画到 99%：满环的语义是「没有待处理项」，否则会和按钮上的「N 项待下载」打架
+  const percent = data.compare.differences.length > 0 ? Math.min(99, countsPercent) : countsPercent;
+  const base = { metaLocal: local, metaRemote: remote, lastSyncedAt: data.syncState.lastSyncedAt };
+  // 状态→大标题复用同步中心那一份，避免同一个状态在两处各写一句、改文案时漏改
+  const { headline } = getSyncCenterPresentation({
+    status: effectiveStatus,
+    hasDifferences: data.compare.differences.length > 0,
+    localBookmarkCount: local,
+    remoteBookmarkCount: remote ?? undefined,
+  });
+
+  switch (effectiveStatus) {
+    case 'in_sync':
+      return { ...base, mode: 'in_sync', tone: 'ok', title: headline, queueLabel: headline, pendingUnit: '', pending: 0, pill: '已同步', percent: 100, action: 'none', actionLabel: '', dashed: false };
+    case 'local_ahead':
+      return { ...base, mode: 'local_ahead', tone: 'warn', title: '本地有更新待上传', queueLabel: `${diffCount} ${diffUnit}待上传`, pendingUnit: `${diffUnit}待上传`, pending: diffCount, pill: '待上传', percent, action: 'push', actionLabel: '同步 · 上传', dashed: false };
+    case 'remote_ahead':
+      return { ...base, mode: 'remote_ahead', tone: 'info', title: '云端有更新待下载', queueLabel: `${diffCount} ${diffUnit}待下载`, pendingUnit: `${diffUnit}待下载`, pending: diffCount, pill: '待下载', percent, action: 'pull', actionLabel: '同步 · 下载', dashed: false };
+    case 'conflict':
+      return { ...base, mode: 'conflict', tone: 'danger', title: '两侧均有改动', queueLabel: `${diffCount} ${diffUnit}待处理`, pendingUnit: `${diffUnit}待处理`, pending: diffCount, pill: '冲突', percent, action: 'merge', actionLabel: '合并冲突', dashed: false };
+    case 'remote_missing':
+      return { ...base, mode: 'remote_missing', tone: 'warn', title: headline, queueLabel: `${local} 项待上传`, pendingUnit: '项待上传', pending: local, pill: '待上传', percent: 0, action: 'push', actionLabel: '上传到云端', dashed: false };
+    case 'not_configured':
+      return { ...base, mode: 'not_configured', tone: 'muted', title: headline, queueLabel: '尚未配置', pendingUnit: '', pending: local, pill: '未配置', percent: 0, action: 'configure', actionLabel: '前往云端同步设置', dashed: true };
+    case 'remote_error':
+    default:
+      return { ...base, mode: 'remote_error', tone: 'danger', title: headline, queueLabel: headline, pendingUnit: '', pending: 0, pill: '错误', percent: 0, action: 'retry', actionLabel: '重试连接', dashed: true };
+  }
 };
 
 /** 同步中心的布局形态，决定数字区、操作区与提示的展示方式 */
@@ -373,6 +479,25 @@ export interface SyncCenterPresentation {
   /** 「更多同步操作」下方的提示文案，null 表示不显示（避免与上方引导重复） */
   cloudActionHintText: string | null;
 }
+
+/**
+ * 由比对结果推导「本地 / 云端」两个纯书签数字，供同步中心主卡与 popup「同步概览」共用，
+ * 保证两个界面永远显示同一份数字、且数字差 == 纯书签差异净额。
+ *
+ * 不直接用 compare.remoteBookmarkCount / remoteManifest.bookmarkCount：这两个字段可能来自
+ * 旧口径缓存（含文件夹）或与差异条目不同源，导致「150 vs 143 差 7」却只有「2 项差异」。
+ * 云端 = 本地实时纯书签数 − 本地独有 + 云端独有（纯书签）。
+ */
+export const getCompareBookmarkCounts = (
+  compare: DashboardData['compare'],
+  localBookmarkCount: number
+): { local: number; remote: number } => {
+  const bookmarkCountOf = (type: 'added' | 'deleted') =>
+    compare.differences.filter((diff) => diff.type === type && diff.bookmark.type !== 'folder').length;
+  const added = bookmarkCountOf('added');
+  const deleted = bookmarkCountOf('deleted');
+  return { local: localBookmarkCount, remote: Math.max(0, localBookmarkCount - added + deleted) };
+};
 
 /**
  * 把同步状态映射为同步中心的展示文案与布局形态。
@@ -438,42 +563,19 @@ export const getSyncCenterPresentation = ({
   };
 };
 
-export const getPopupStats = (data: DashboardData, localChange?: { change: number; period: string }) => {
-  const isCloudConfigured = isWebdavConfigurationComplete(data.settings);
-  const remoteBookmarkValue =
-    data.compare.remoteManifest?.bookmarkCount !== undefined
-      ? data.compare.remoteManifest.bookmarkCount.toLocaleString()
-      : data.compare.status === 'not_configured'
-        ? '未配置'
-        : data.compare.status === 'remote_missing'
-          ? '未初始化'
-          : data.compare.status === 'remote_error'
-            ? '读取失败'
-            : '未知';
-  const remoteBookmarkHelper = data.compare.remoteManifest !== undefined
-    ? data.syncState.lastSyncedAt
-      ? `${popupViewMeta.remoteBookmarksHelperPrefix}${formatClock(data.syncState.lastSyncedAt)}`
-      : '未同步'
-    : data.compare.status === 'remote_missing'
-        ? '云端还没有书签快照'
-        : data.compare.status === 'remote_error'
-          ? '云端状态暂时不可读'
-          : '暂无可用状态';
-  
-  return {
-    localBookmarks: {
-      value: data.snapshot.counts.bookmarks.toLocaleString(),
-      helper: localChange && localChange.change > 0
-        ? formatToastText(popupViewMeta.localBookmarksHelper, { change: localChange.change })
-        : '',
-    },
-    remoteBookmarks: {
-      value: remoteBookmarkValue,
-      helper: remoteBookmarkHelper,
-      isConfigured: isCloudConfigured,
-    },
-  };
-};
+/** popup 四宫格里的一格：由 {@link getPopupQuickActions} 产出，布局层只负责渲染 */
+export interface PopupQuickActionItem {
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  action: 'syncPush' | 'syncPull' | 'refresh' | 'createBackup';
+  /** 接收触发按钮作为锚点，需要二次确认的动作贴着按钮弹窗 */
+  onClick: (anchor?: HTMLElement) => void;
+  disabled: boolean;
+  loading: boolean;
+  /** 「检查同步」的四态反馈：checking 转圈，success/error 出结果图标 */
+  status?: 'idle' | 'checking' | 'success' | 'error';
+  title?: string;
+}
 
 export const getPopupQuickActions = (
   handlers: {
@@ -485,8 +587,10 @@ export const getPopupQuickActions = (
   },
   settings?: SettingsData,
   loadingKey?: string | null,
-  compareStatus?: DashboardData['compare']['status']
-) => {
+  compareStatus?: DashboardData['compare']['status'],
+  /** 「检查同步」的四态反馈（由 useSyncCheckFeedback 提供）：checking 才转圈、success/error 出结果图标 */
+  refreshState?: 'idle' | 'checking' | 'success' | 'error'
+): PopupQuickActionItem[] => {
   const isCloudEnabled = isWebdavConfigurationComplete(settings);
   const syncActionsAvailable = isCloudEnabled && compareStatus !== 'remote_error';
   const syncDisabledTitle = !isCloudEnabled
@@ -518,8 +622,15 @@ export const getPopupQuickActions = (
               : item.action === 'refresh'
                 ? handlers.onRefresh
                 : handlers.onCreateBackup,
-        loading: loadingKey === actionKey,
-        disabled: blockedByCloud || Boolean(loadingKey && loadingKey !== actionKey),
+        // 「检查同步」优先用四态反馈里的 checking；没有传入时退回全局 loading。
+        loading: item.action === 'refresh' && refreshState !== undefined
+          ? refreshState === 'checking'
+          : loadingKey === actionKey,
+        // 成功/失败时给动作块出结果图标（转圈 → 对勾 / 感叹号），避免转圈被打断后直接跳走。
+        status: item.action === 'refresh' ? refreshState : undefined,
+        // 「检查同步」是只读刷新，进行中不阻塞其它按钮：否则整片置灰再恢复会闪一下。
+        // 其余写操作（上传/下载/合并/备份）仍在进行中阻塞同类动作。
+        disabled: blockedByCloud || Boolean(loadingKey && loadingKey !== 'refresh' && loadingKey !== actionKey),
         title: blockedByCloud
           ? requiresConfiguredCloud
             ? refreshDisabledTitle
@@ -527,21 +638,6 @@ export const getPopupQuickActions = (
           : undefined,
       };
     });
-};
-
-export const getPopupActivityBadge = (log: DashboardData['logs'][number]) => {
-  if (log.level === 'error') {
-    return popupActivityBadges.error;
-  }
-
-  if (log.level === 'warning') {
-    return popupActivityBadges.warning;
-  }
-
-  const syncMessages = ['已上传本地变更到云端', '已从云端下载最新书签', '同步完成，本地与云端完全一致'];
-  return syncMessages.some((message) => log.message.includes(message))
-    ? { ...popupActivityBadges.secondaryInfo, label: '完成' }
-    : popupActivityBadges.info;
 };
 
 export const getReviewStageActions = (handlers: {
@@ -729,24 +825,6 @@ export const getSyncCheckFeedback = (state: 'idle' | 'checking' | 'success' | 'e
           }
         : { label: optionsFeedbackText.syncCheck.idle, buttonClassName: '', detail: '' };
 
-export const getPopupRecentActivity = (
-  logs: DashboardData['logs'],
-  limit: number = popupViewMeta.recentActivityLimit
-) => {
-  const collapsed = logs.reduce<DashboardData['logs']>((items, log) => {
-    const previous = items[items.length - 1];
-    if (previous && previous.level === log.level && previous.message === log.message) {
-      return items;
-    }
-
-    items.push(log);
-    return items;
-  }, []);
-
-  // limit 传 Infinity 时返回全部折叠后的记录，用于「查看全部」在本页内展开
-  return collapsed.slice(0, limit);
-};
-
 export const getReviewTimelineItems = (workflow: DashboardData['reviewWorkflow']) => {
   const activeIndex = reviewStageOrder[workflow.stage];
 
@@ -874,7 +952,7 @@ export type BackupRowView = {
   stamp: string;
   /** 2 小时前 */
   relative: string;
-  /** 842 项；旧备份没有条目数时为占位符 */
+  /** 150 个书签（纯书签数，不含文件夹）；旧备份没有条目数时为占位符 */
   itemCountLabel: string;
   /** 148 KB */
   sizeLabel: string;
@@ -896,6 +974,8 @@ export const getBackupPolicyText = (retention: number, lastSyncedAt: string | nu
  * 云端备份列表的展示模型。
  * 列表本身已按时间倒序，所以第一条就是最新的一份；
  * 体积按 KB 取整（备份都在百 KB 量级，MB 级信息量不大）。
+ * 条目数展示的是「纯书签数」：元数据里的 bookmarkCount 统计的是全部节点（含文件夹），
+ * 减去 folderCount 才等于用户眼里的书签数；旧备份没有 folderCount 时按 0 计，视为已是书签数。
  */
 export const getBackupRows = (
   files: ReadonlyArray<{
@@ -904,6 +984,7 @@ export const getBackupRows = (
     size?: number;
     permanent?: boolean;
     bookmarkCount?: number;
+    folderCount?: number;
   }>,
   options: { restoredFilename?: string | null; now?: number } = {}
 ): BackupRowView[] => {
@@ -914,7 +995,9 @@ export const getBackupRows = (
     stamp: formatDayStamp(file.createdAt ?? null, now),
     relative: file.createdAt ? formatRelative(file.createdAt) : '',
     itemCountLabel: typeof file.bookmarkCount === 'number'
-      ? formatToastText(optionsBackupMeta.itemCountTemplate, { count: file.bookmarkCount })
+      ? formatToastText(optionsBackupMeta.itemCountTemplate, {
+          count: Math.max(0, file.bookmarkCount - (file.folderCount ?? 0)),
+        })
       : optionsBackupMeta.itemCountPlaceholder,
     sizeLabel: typeof file.size === 'number'
       ? formatToastText(optionsBackupMeta.sizeTemplate, { size: Math.round(file.size / 1024) })

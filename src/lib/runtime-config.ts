@@ -38,7 +38,7 @@ type RuntimeConfigShape = {
   defaultSettings?: unknown;
   mockScenario?: unknown;
   brand?: unknown;
-  popupViewMeta?: unknown;
+  popupLayoutMeta?: unknown;
   optionsTabMeta?: unknown;
   extensionActionMessages?: unknown;
 };

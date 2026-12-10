@@ -38,7 +38,7 @@ test('备份列表：最新一条带标记，永久与恢复态各自独立', ()
   assert.equal(rows[0].restored, false);
 });
 
-test('备份条目信息：条目数带单位、体积按 KB 取整，缺字段时不显示占位垃圾', () => {
+test('备份条目信息：书签数带单位、体积按 KB 取整，缺字段时不显示占位垃圾', () => {
   const rows = getBackupRows(
     [
       { filename: 'a.json', createdAt: at(1000), bookmarkCount: 842, size: 151 * 1024 },
@@ -47,11 +47,24 @@ test('备份条目信息：条目数带单位、体积按 KB 取整，缺字段�
     { now: NOW }
   );
 
-  assert.match(rows[0].itemCountLabel, /842\s*项/);
+  assert.match(rows[0].itemCountLabel, /842\s*个书签/);
   assert.match(rows[0].sizeLabel, /151\s*KB/);
   // 老备份没有条目数与体积：给占位符或空串，由界面决定是否渲染
   assert.equal(rows[1].itemCountLabel, '—');
   assert.equal(rows[1].sizeLabel, '');
+});
+
+test('备份条目按纯书签数显示：全部节点数减文件夹数；无文件夹数时按已是书签数处理', () => {
+  const rows = getBackupRows(
+    // 元数据 bookmarkCount 统计全部节点（含文件夹），展示要减掉文件夹数
+    [{ filename: 'a.json', createdAt: at(1000), bookmarkCount: 151, folderCount: 19 }],
+    { now: NOW }
+  );
+  assert.match(rows[0].itemCountLabel, /132\s*个书签/);
+
+  // 旧备份没有 folderCount：按 0 计，bookmarkCount 直接当书签数
+  const legacy = getBackupRows([{ filename: 'b.json', createdAt: at(2000), bookmarkCount: 150 }], { now: NOW });
+  assert.match(legacy[0].itemCountLabel, /150\s*个书签/);
 });
 
 test('时间戳与相对时间各司其职：日期不会只剩时分', () => {

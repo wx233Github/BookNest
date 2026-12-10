@@ -27,4 +27,4 @@ if (existsSync(uiBuildAssets)) {
   console.log('✓ Copied assets/ to dist/');
 }
 
-console.log('✅ Build distribution prepared!');
+console.log('Build distribution prepared!');

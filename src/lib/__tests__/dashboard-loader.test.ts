@@ -380,3 +380,77 @@ test('任一侧指纹变了就必须重新比对', async () => {
     delete globalWithChrome.chrome;
   }
 });
+
+test('本地改了、云端没变：复用缓存的云端快照重新比对，不再下载整份快照', async () => {
+  const settings = {
+    ...defaultSettings,
+    webdav: { ...defaultSettings.webdav, enabled: true, baseUrl: 'https://dav.example.com/', password: 'pw' },
+  };
+  const remoteBookmarks = [{ id: 'r1', title: 'A', url: 'https://a.com', type: 'bookmark', parentPath: [] as string[] }];
+
+  const stored: Record<string, unknown> = {};
+  const local = {
+    get: async (key: string) => ({ [key]: stored[key] }),
+    set: async (value: Record<string, unknown>) => { Object.assign(stored, value); },
+  };
+  const globalWithChrome = globalThis as { chrome?: unknown };
+  globalWithChrome.chrome = { storage: { local } };
+
+  try {
+    writeCachedCompare('https://dav.example.com/', { status: 'in_sync', differences: [] }, {
+      manifestChecksum: 'abc',
+      localChecksum: 'local-1',
+      remoteBookmarks: remoteBookmarks as never,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    let capturedRemote: unknown;
+    let downloaded = false;
+    const builtCompare: DashboardData['compare'] = { status: 'local_ahead', differences: [] };
+
+    const loader = createDashboardLoader({
+      loadSettings: async () => settings,
+      initializeServices: async () => {},
+      getBookmarkCount: async () => 1,
+      getBookmarkChange: async () => ({ change: 0, period: '今天' }),
+      getLastSyncTime: async () => null,
+      getLogs: async () => [],
+      getSuggestions: async () => [],
+      loadTaskResults: async () => ({ brokenLinks: null, duplicateBookmarks: null }),
+      hasConfiguredWebdav: () => true,
+      getSyncEngine: () => ({
+        compare: async (opts) => {
+          capturedRemote = opts?.remote;
+          return { status: 'local_ahead', localCount: 1, remoteCount: 1, differences: [] } as CompareResult;
+        },
+        loadRemoteManifest: async () => createManifest(), // checksum 'abc'：云端没变
+        getLocalState: async () => ({ bookmarks: [], checksum: 'local-2' }), // 本地变了
+        loadRemoteBookmarks: async () => { downloaded = true; return []; },
+      }),
+      buildCompare: () => builtCompare,
+      updateCompare: () => {},
+      buildResponse: (payload) => ({
+        ...createMockDashboardData(),
+        compare: payload.compare,
+        snapshot: { counts: { bookmarks: payload.bookmarkCount } },
+        localChange: payload.bookmarkChange,
+        syncState: { lastSyncedAt: payload.lastSync },
+        logs: payload.logs,
+        suggestions: payload.suggestions,
+        taskResults: payload.taskResults,
+        settings: payload.settings,
+      }),
+      cloneSettings: () => settings,
+      loadDefaultSettings: async () => defaultSettings,
+      onCompareError: () => { throw new Error('不应走异常分支'); },
+      getBaseData: () => createMockDashboardData(),
+    });
+
+    await loader.getDashboard();
+
+    assert.equal(downloaded, false, '云端没变时不应再下载整份快照');
+    assert.deepEqual(capturedRemote, remoteBookmarks, '应把缓存的云端快照传给 compare 复用');
+  } finally {
+    delete globalWithChrome.chrome;
+  }
+});

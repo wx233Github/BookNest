@@ -2,7 +2,8 @@
  * 全局 toast 的队列与时长策略（纯函数，便于单测）。
  *
  * 规则：
- * - 成功提示自动消失（默认 3 秒），失败/信息常驻，需手动关闭；
+ * - 失败提示默认常驻（错误原因需要用户看完或主动关掉），成功 / 信息 3 秒后收起；
+ *   显式传 durationMs 时以其为准（0 即常驻）；
  * - 最多同时展示 {@link TOAST_MAX_VISIBLE} 条，新的在上，超出丢最旧；
  * - 同一 dedupeKey 的提示合并为一条并累加计数，避免重复刷屏。
  */
@@ -18,11 +19,13 @@ export type ToastInput = {
   title: string;
   description?: string;
   tone?: ToastTone;
-  /** 显式指定停留时长；0 表示常驻。省略时按 {@link resolveToastDurationMs} 的默认值。 */
+  /** 显式指定停留时长；0 表示常驻。省略时按 {@link resolveToastDurationMs} 默认 3 秒。 */
   durationMs?: number;
   /** 合并键，默认取 title。 */
   dedupeKey?: string;
   action?: ToastAction;
+  /** 第二个动作（例如「重试」旁的「查看日志」）；与 action 并列展示 */
+  secondaryAction?: ToastAction;
 };
 
 export type ToastEntry = ToastInput & {
@@ -33,12 +36,12 @@ export type ToastEntry = ToastInput & {
 };
 
 export const TOAST_MAX_VISIBLE = 3;
-export const TOAST_SUCCESS_DURATION_MS = 3000;
+export const TOAST_DEFAULT_DURATION_MS = 3000;
 
-/** 成功提示 3 秒后自动消失；失败与信息常驻，等用户处理。 */
+/** 失败提示常驻，其余 3 秒收起；显式时长优先（0 表示常驻）。 */
 export const resolveToastDurationMs = (entry: Pick<ToastEntry, 'tone' | 'durationMs'>) => {
   if (typeof entry.durationMs === 'number') return entry.durationMs;
-  return entry.tone === 'success' ? TOAST_SUCCESS_DURATION_MS : 0;
+  return entry.tone === 'error' ? 0 : TOAST_DEFAULT_DURATION_MS;
 };
 
 export const createToastEntry = (input: ToastInput, id: string): ToastEntry => {
@@ -69,6 +72,7 @@ export const enqueueToast = (queue: ToastEntry[], entry: ToastEntry): ToastEntry
     id: existing.id,
     count: existing.count + 1,
     action: entry.action ?? existing.action,
+    secondaryAction: entry.secondaryAction ?? existing.secondaryAction,
   };
   const rest = queue.filter((_, index) => index !== existingIndex);
   return [merged, ...rest].slice(0, TOAST_MAX_VISIBLE);

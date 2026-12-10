@@ -41,7 +41,7 @@ describe('config-backup 导出/导入', () => {
     const ctx = setup();
     const file = await ctx.actions.exportConfigBackup('settings');
     assert.equal(file.includes('settings'), false);
-    assert.ok(file.includes('shelvo-config-backup'));
+    assert.ok(file.includes('config-backup'));
 
     const other = setup();
     const summary = await other.actions.importConfigBackupFile(file);
@@ -72,7 +72,7 @@ describe('config-backup 导出/导入', () => {
       pushLog: async () => {},
     });
     const file = await actions.exportConfigBackup('settings', defaultSettings);
-    assert.ok(file.includes('shelvo-config-backup'));
+    assert.ok(file.includes('config-backup'));
     await assert.rejects(() => actions.exportConfigBackup('settings'), /尚未加载到设置/);
   });
 
@@ -89,7 +89,7 @@ describe('config-backup 导出/导入', () => {
     const ctx = setup();
     await assert.rejects(() => ctx.actions.importConfigBackupFile('{"bad":1}'), /文件格式不正确/);
     await assert.rejects(
-      () => ctx.actions.importConfigBackupFile('{"format":"shelvo-config-backup","version":1,"payload":"CFGENC:v1:x:y"}'),
+      () => ctx.actions.importConfigBackupFile('{"format":"config-backup","version":1,"payload":"CFGENC:v1:x:y"}'),
       /无法读取该备份文件/
     );
   });

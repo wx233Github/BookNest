@@ -1126,6 +1126,7 @@ function App() {
       isBootstrapping={isBootstrapping}
       loading={loading}
       onCreateBackup={actions.onCreateBackup}
+      onSyncMerge={actions.onSyncMerge}
       onOpenCloudSettings={actions.onOpenCloudSettings}
       onOpenLogs={actions.onOpenLogs}
       onOpenReview={actions.onOpenReview}

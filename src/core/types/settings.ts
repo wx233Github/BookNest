@@ -71,4 +71,6 @@ export interface GeneralSettings {
   backupOnSync: boolean;
   /** 自动同步的 20% 安全保护：单次删除/新增超过 20% 时暂停（对齐 floccus） */
   syncSafetyEnabled: boolean;
+  /** popup 主体布局：环盘(ring) 或 同步概览(queue)，默认 ring */
+  popupLayout: 'ring' | 'queue';
 }

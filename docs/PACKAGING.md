@@ -4,8 +4,8 @@
 
 | 产物 | 命令 | 用途 |
 |---|---|---|
-| `shelvo-mv3.zip` | `npm run build:mv3zip` | 解压即用的开发者模式安装；部分浏览器不接受 |
-| `shelvo-mv3.crx` | 同上（链式）或 `npm run build:mv3crx` | **推荐**：带 CRX3 签名，Chromium 衍生浏览器只认这个 |
+| `booknest-mv3.zip` | `npm run build:mv3zip` | 解压即用的开发者模式安装；部分浏览器不接受 |
+| `booknest-mv3.crx` | 同上（链式）或 `npm run build:mv3crx` | **推荐**：带 CRX3 签名，Chromium 衍生浏览器只认这个 |
 | Android Chromium 变体 | `npm run build:android-chromium` | 手机端目标产物 |
 | Firefox xpi | `npm run build:firefox` / `sign:firefox` | 见 `docs/FIREFOX_SIGNING.md` |
 
@@ -25,7 +25,7 @@ That file is not a packed extension, or it is damaged. Bare installs signed .crx
 
 1. 把 `dist/` 复制到临时目录（避免污染构建产物）；
 2. 调 Chromium `--pack-extension=<临时目录> --pack-extension-key=extension-key.pem`；
-3. 校验产物头是 `Cr24` + 版本 3（CRX3），再拷成仓库根的 `shelvo-mv3.crx`；
+3. 校验产物头是 `Cr24` + 版本 3（CRX3），再拷成仓库根的 `booknest-mv3.crx`；
 4. 清理临时目录。
 
 浏览器可执行文件按以下顺序查找：`CHROME_BIN` 环境变量 → `.cache/ms-playwright/chromium-*/` → 系统 `google-chrome` / `chromium` / `chromium-browser`。找不到会显式报错，不会静默跳过。

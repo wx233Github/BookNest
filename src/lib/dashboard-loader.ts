@@ -7,10 +7,12 @@ import type { Bookmark } from '@/core/types/bookmark';
 
 type ComparePayload = Parameters<typeof buildDashboardCompare>[0];
 type CompareEngine = {
-  compare: (options?: { manifest?: SyncManifest | null; local?: Bookmark[] }) => Promise<CompareResult>;
+  compare: (options?: { manifest?: SyncManifest | null; local?: Bookmark[]; remote?: Bookmark[] | null }) => Promise<CompareResult>;
   loadRemoteManifest: () => Promise<SyncManifest | null>;
   /** 本地快照 + 内容指纹一次取回：两次分别取会把整棵书签树走两遍 */
   getLocalState: () => Promise<{ bookmarks: Bookmark[]; checksum: string }>;
+  /** 读取并归一化云端快照（用于缓存复用，避免「只改本地」时重复下载整份快照） */
+  loadRemoteBookmarks?: () => Promise<Bookmark[] | null>;
 };
 
 export const createDashboardLoader = (deps: {
@@ -76,13 +78,38 @@ export const createDashboardLoader = (deps: {
         return cached.compare;
       }
 
-      const compare = await syncEngine.compare({ manifest, local: localState.bookmarks });
+      // 云端没变、只是本地改了：复用缓存的云端快照重新比对，省掉整份快照下载。
+      // 新增/编辑一条书签后立刻打开弹窗会卡几秒，慢的就是这一步的下载。
+      if (cached && manifestChecksum && cached.manifestChecksum === manifestChecksum && cached.remoteBookmarks) {
+        const compare = await syncEngine.compare({ manifest, local: localState.bookmarks, remote: cached.remoteBookmarks });
+        const next = deps.buildCompare({
+          settings,
+          compareResult: compare,
+          remoteManifest: compare.remoteManifest ?? null,
+        });
+        writeCachedCompare(baseUrl, next, {
+          manifestChecksum,
+          localChecksum: localState.checksum,
+          remoteBookmarks: cached.remoteBookmarks,
+        });
+        return next;
+      }
+
+      // 完整比对：顺带把云端快照缓存下来，供下次「只改本地」时复用
+      const remote = syncEngine.loadRemoteBookmarks ? await syncEngine.loadRemoteBookmarks() : undefined;
+      const compare = await syncEngine.compare(
+        remote === undefined ? { manifest, local: localState.bookmarks } : { manifest, local: localState.bookmarks, remote }
+      );
       const next = deps.buildCompare({
         settings,
         compareResult: compare,
         remoteManifest: compare.remoteManifest ?? null,
       });
-      writeCachedCompare(baseUrl, next, { manifestChecksum, localChecksum: localState.checksum });
+      writeCachedCompare(baseUrl, next, {
+        manifestChecksum,
+        localChecksum: localState.checksum,
+        ...(remote === undefined ? {} : { remoteBookmarks: remote }),
+      });
       return next;
     } catch (error) {
       deps.onCompareError(error);

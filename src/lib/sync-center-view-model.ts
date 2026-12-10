@@ -1,7 +1,7 @@
 import type { DashboardData } from '@/lib/dashboard-types';
 import type { SyncProgress } from '@/core/types/sync';
 import { formatRelative } from '@/lib/utils';
-import { getSyncCenterPresentation, type SyncCenterLayout } from '@/lib/view-models';
+import { getCompareBookmarkCounts, getSyncCenterPresentation, type SyncCenterLayout } from '@/lib/view-models';
 
 type Difference = DashboardData['compare']['differences'][number];
 
@@ -55,10 +55,43 @@ export const getSyncDiffChips = (items: Difference[], limit = 2): string[] => {
   return chips;
 };
 
+/**
+ * 一条差异属于哪一类（用于界面分组、标签与动作）。
+ * 依据「哪一侧改的 side」+ 差异类型：
+ * - 本地侧：本地新增 / 本地修改 / 本地已删除
+ * - 云端侧：云端独有 / 云端修改 / 云端删除（云端删了、本地还留着）
+ * - 两侧都动：两边都有改动
+ */
+export type SyncDiffCategory =
+  | 'localAdded'
+  | 'localModified'
+  | 'localDeleted'
+  | 'remoteOnly'
+  | 'remoteModified'
+  | 'remoteDeleted'
+  | 'both';
+
+/** 差异详情筛选方向：'all' + 七个分类 */
+export type SyncDetailDirection = 'all' | SyncDiffCategory;
+
+/** 没有 side 的旧数据按类型保守归一：删除看 deletedLocally，修改当两侧，新增当本地 */
+const sideOfDiff = (item: Difference): 'local' | 'remote' | 'both' =>
+  item.side
+  ?? (item.type === 'deleted' ? (item.deletedLocally ? 'local' : 'remote') : item.type === 'modified' ? 'both' : 'local');
+
+export const getDiffCategory = (item: Difference): SyncDiffCategory => {
+  const side = sideOfDiff(item);
+  if (side === 'both') return 'both';
+  if (side === 'local') {
+    return item.type === 'added' ? 'localAdded' : item.type === 'modified' ? 'localModified' : 'localDeleted';
+  }
+  return item.type === 'added' ? 'remoteDeleted' : item.type === 'modified' ? 'remoteModified' : 'remoteOnly';
+};
+
 export const getSyncCenterDetailItems = (
   differences: Difference[],
   options: {
-    direction: 'all' | 'local' | 'remote' | 'locallyDeleted';
+    direction: SyncDetailDirection;
     nodeType: 'all' | 'bookmark' | 'folder';
     keyword: string;
     limit: number;
@@ -66,19 +99,27 @@ export const getSyncCenterDetailItems = (
 ) => {
   const keyword = options.keyword.trim().toLowerCase();
   return differences
-    .filter((item) => {
-      if (options.direction === 'all') return true;
-      if (options.direction === 'local') return item.type === 'added';
-      if (options.direction === 'locallyDeleted') return item.type === 'deleted' && item.deletedLocally === true;
-      return item.type === 'deleted' && item.deletedLocally !== true;
-    })
+    .filter((item) => options.direction === 'all' || getDiffCategory(item) === options.direction)
     .filter((item) => options.nodeType === 'all' || (item.bookmark.type ?? 'bookmark') === options.nodeType)
     .filter((item) => !keyword || item.bookmark.title.toLowerCase().includes(keyword))
     .slice(0, options.limit);
 };
 
+const CATEGORY_ORDER: SyncDiffCategory[] = ['localAdded', 'localModified', 'localDeleted', 'remoteOnly', 'remoteModified', 'remoteDeleted', 'both'];
+
+/**
+ * 差异详情筛选条上每个分类的计数。必须与 {@link getSyncCenterDetailItems} 同口径（含文件夹、按条目数），
+ * 否则「全部」和各类之和会对不上。
+ */
+export const getSyncDetailDirectionCounts = (differences: Difference[]): Record<SyncDetailDirection, number> => {
+  const counts = { all: differences.length } as Record<SyncDetailDirection, number>;
+  for (const key of CATEGORY_ORDER) counts[key] = 0;
+  for (const item of differences) counts[getDiffCategory(item)] += 1;
+  return counts;
+};
+
 export type SyncCenterDiffGroup = {
-  key: 'added' | 'remoteOnly' | 'locallyDeleted' | 'modified';
+  key: SyncDiffCategory;
   icon: string;
   iconClass: string;
   label: string;
@@ -111,6 +152,8 @@ export type SyncCenterCardModel = {
   /** 正在同步的是什么动作：上传 / 下载 / 合并 / 处理 */
   actionLabel: string;
   primaryActionLabel: string;
+  /** 主按钮点击时该执行的方向：push=上传 / pull=下载 / merge=合并 */
+  primaryAction: 'push' | 'pull' | 'merge';
   rhythmItems: string[];
   lastDurationMs?: number;
 };
@@ -153,25 +196,30 @@ export const getSyncCenterCard = (input: {
   // 差异按真实构成分组：本地已删除与云端独有是两件不同的事，不能混在一起出 chip
   const ofType = (type: 'added' | 'modified' | 'deleted') => compare.differences.filter((diff) => diff.type === type);
   const addedDiffs = ofType('added');
-  const modifiedDiffs = ofType('modified');
-  const locallyDeletedDiffs = ofType('deleted').filter((diff) => diff.deletedLocally);
-  const remoteOnlyDiffs = ofType('deleted').filter((diff) => !diff.deletedLocally);
   // 数字统一按「纯书签」口径：文件夹只是容器，计入数量会让人以为书签变多了
   const bookmarkOnly = (diffs: typeof addedDiffs) => diffs.filter((diff) => diff.bookmark.type !== 'folder');
   const differenceBookmarkCount = bookmarkOnly(compare.differences).length;
   const differenceFolderCount = compare.differences.length - differenceBookmarkCount;
+  // 本地/云端两条数字与「N 项差异」同源推导（见 getCompareBookmarkCounts），与 popup 共用
+  const { local: summaryLocalCount, remote: summaryRemoteCount } = getCompareBookmarkCounts(compare, localBookmarkCount);
   // 只有文件夹差异时说「0 项差异」等于自相矛盾
   const differenceLabel = differenceBookmarkCount > 0
     ? `${differenceBookmarkCount} 项差异`
     : `${differenceFolderCount} 个文件夹`;
 
-  const diffRows: SyncCenterDiffGroup[] = ([
-    { key: 'added', icon: '↑', iconClass: 'bg-primary', label: '本地新增', diffs: addedDiffs },
-    { key: 'remoteOnly', icon: '↓', iconClass: 'bg-[hsl(var(--warning))]', label: '云端独有', diffs: remoteOnlyDiffs },
-    { key: 'locallyDeleted', icon: '×', iconClass: 'bg-[hsl(var(--destructive))]', label: '本地已删除', diffs: locallyDeletedDiffs },
-    { key: 'modified', icon: '⇄', iconClass: 'bg-[#8b5cf6]', label: '两边都有改动', diffs: modifiedDiffs },
-  ] as const)
-    .map(({ key, icon, iconClass, label, diffs }) => ({
+  // 按「差异属于哪一类」分组：与详情分类、动作一一对应（三方判定的 side 决定归类）
+  const categoryMeta: Record<SyncDiffCategory, { icon: string; iconClass: string; label: string }> = {
+    localAdded: { icon: '↑', iconClass: 'bg-primary', label: '本地新增' },
+    localModified: { icon: '✎', iconClass: 'bg-primary', label: '本地修改' },
+    localDeleted: { icon: '×', iconClass: 'bg-[hsl(var(--destructive))]', label: '本地已删除' },
+    remoteOnly: { icon: '↓', iconClass: 'bg-[hsl(var(--warning))]', label: '云端独有' },
+    remoteModified: { icon: '✎', iconClass: 'bg-[hsl(var(--warning))]', label: '云端修改' },
+    remoteDeleted: { icon: '↓', iconClass: 'bg-[hsl(var(--warning))]', label: '云端删除' },
+    both: { icon: '⇄', iconClass: 'bg-[#8b5cf6]', label: '两边都有改动' },
+  };
+  const diffRows: SyncCenterDiffGroup[] = CATEGORY_ORDER
+    .map((key) => ({ key, diffs: compare.differences.filter((diff) => getDiffCategory(diff) === key), ...categoryMeta[key] }))
+    .map(({ key, diffs, icon, iconClass, label }) => ({
       key,
       icon,
       iconClass,
@@ -181,13 +229,24 @@ export const getSyncCenterCard = (input: {
     }))
     .filter((row) => row.count > 0);
 
-  const locallyDeletedCount = bookmarkOnly(locallyDeletedDiffs).length;
-  const remoteOnlyCount = bookmarkOnly(remoteOnlyDiffs).length;
-  const strategyLabel = general.syncStrategy === 'push_local' ? '上传到云端' : general.syncStrategy === 'pull_remote' ? '下载到本地' : '合并同步';
-  // 只有「本地删除、云端还留着」这一类差异时，主按钮语义应是「删除云端」
-  const primaryActionLabel = localBookmarkCount === 0 && remoteOnlyCount === 0 && locallyDeletedCount > 0
-    ? '删除云端'
-    : strategyLabel;
+  const locallyDeletedCount = compare.differences.filter((diff) => getDiffCategory(diff) === 'localDeleted' && diff.bookmark.type !== 'folder').length;
+  const remoteOnlyCount = compare.differences.filter((diff) => getDiffCategory(diff) === 'remoteOnly' && diff.bookmark.type !== 'folder').length;
+  // 主按钮跟着「这次实际的方向」走，和 popup 的「同步 · 上传 / 同步 · 下载 / 合并冲突」一致，不再固定按策略文案
+  const categories = compare.differences.map((diff) => getDiffCategory(diff));
+  const onlyLocal = categories.length > 0 && categories.every((c) => c === 'localAdded' || c === 'localModified' || c === 'localDeleted');
+  const onlyRemote = categories.length > 0 && categories.every((c) => c === 'remoteOnly' || c === 'remoteModified' || c === 'remoteDeleted');
+  const onlyLocalDeleted = categories.length > 0 && categories.every((c) => c === 'localDeleted');
+  const primaryAction: 'push' | 'pull' | 'merge' = onlyLocal ? 'push' : onlyRemote ? 'pull' : 'merge';
+  // 只有「本地删除、云端还留着」时仍叫「删除云端」更直白；其余用「同步 · 上传 / 同步 · 下载 / 合并冲突」
+  const primaryActionLabel = categories.length === 0
+    ? '同步'
+    : onlyLocalDeleted
+      ? '删除云端'
+      : onlyLocal
+        ? '同步 · 上传'
+        : onlyRemote
+          ? '同步 · 下载'
+          : '合并冲突';
 
   const actionLabel = syncAction === 'pull' ? '下载' : syncAction === 'merge' ? '合并' : syncAction === 'push' ? '上传' : '处理';
   const busy = Boolean(shownProgress) && !isHoldingCompletion;
@@ -237,9 +296,9 @@ export const getSyncCenterCard = (input: {
     barPercent,
     hasRealProgress: barPercent > 0,
     donePhases,
-    // 对比条与差异行同一口径（节点总数），避免条上是 32、行上是 4 的矛盾
-    barLocal: compare.localBookmarkCount ?? localBookmarkCount,
-    barRemote: compare.remoteBookmarkCount ?? remoteBookmarkCount ?? 0,
+    // 对比条与差异行同一口径（纯书签），都由本地实时快照 + 差异条目推导，保证数字差 == 待处理差异
+    barLocal: summaryLocalCount,
+    barRemote: summaryRemoteCount,
     localBookmarkCount,
     differenceLabel,
     diffRows,
@@ -247,6 +306,7 @@ export const getSyncCenterCard = (input: {
     locallyDeletedCount,
     actionLabel,
     primaryActionLabel,
+    primaryAction,
     rhythmItems,
     ...(typeof lastDurationMs === 'number' ? { lastDurationMs } : {}),
   };

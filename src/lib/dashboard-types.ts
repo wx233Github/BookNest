@@ -28,6 +28,8 @@ export type DashboardData = {
       type: 'added' | 'modified' | 'deleted';
       summary?: string;
       deletedLocally?: boolean;
+      /** 基于基线判断这条差异是哪一侧改的：local/remote/both（旧缓存可能没有） */
+      side?: 'local' | 'remote' | 'both';
       bookmark: {
         id: string;
         title: string;

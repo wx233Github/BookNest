@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   TOAST_MAX_VISIBLE,
-  TOAST_SUCCESS_DURATION_MS,
+  TOAST_DEFAULT_DURATION_MS,
   createToastEntry,
   enqueueToast,
   formatToastText,
@@ -13,10 +13,11 @@ import {
 
 const entry = (title: string, id: string, extra: Partial<ToastEntry> = {}) => createToastEntry({ title, ...extra }, id);
 
-test('resolveToastDurationMs 成功提示 3 秒自动消失，失败与信息常驻', () => {
-  assert.equal(resolveToastDurationMs(entry('已保存', 'a', { tone: 'success' })), TOAST_SUCCESS_DURATION_MS);
+test('resolveToastDurationMs 成功/信息 3 秒收起，失败提示常驻', () => {
+  assert.equal(resolveToastDurationMs(entry('已保存', 'a', { tone: 'success' })), TOAST_DEFAULT_DURATION_MS);
+  // 失败要留到用户看完原因或主动关掉：3 秒自动消失会让人错过失败原因
   assert.equal(resolveToastDurationMs(entry('失败', 'b', { tone: 'error' })), 0);
-  assert.equal(resolveToastDurationMs(entry('提示', 'c', { tone: 'info' })), 0);
+  assert.equal(resolveToastDurationMs(entry('提示', 'c', { tone: 'info' })), TOAST_DEFAULT_DURATION_MS);
 });
 
 test('resolveToastDurationMs 显式时长优先于默认值', () => {
@@ -52,6 +53,14 @@ test('enqueueToast 合并时保留先前的重试动作，不被后续空动作�
   const queue = enqueueToast(enqueueToast([], first), entry('下载到本地失败', 'id-2', { tone: 'error', dedupeKey: 'pull-failed' }));
 
   assert.equal(queue[0].action, retry);
+});
+
+test('enqueueToast 合并时保留先前的「查看日志」动作', () => {
+  const logs = { label: '查看日志', onClick: () => {} };
+  const first = entry('上传到云端失败', 'id-1', { tone: 'error', dedupeKey: 'push-failed', secondaryAction: logs });
+  const queue = enqueueToast(enqueueToast([], first), entry('上传到云端失败', 'id-2', { tone: 'error', dedupeKey: 'push-failed' }));
+
+  assert.equal(queue[0].secondaryAction, logs);
 });
 
 test('createToastEntry 未指定 dedupeKey 时用标题作为合并键', () => {

@@ -95,7 +95,12 @@ export const createSyncEntryActions = (deps: {
           deps.setSyncProgress(progress, 'push');
         });
         deps.setSyncProgress({ phase: 'finalizing', processed: maxTotal, total: maxTotal }, 'push');
-        await finishSuccess('push', { durationMs: Date.now() - startedAt, bookmarkCount: result?.bookmarkCount });
+        await finishSuccess('push', {
+          // 优先用引擎回报的书签数；拿不到时退回整轮最大总数，但 0 视为「未采集到」不写「共 0 项」
+          count: result?.bookmarkCount ?? (maxTotal > 0 ? maxTotal : undefined),
+          durationMs: Date.now() - startedAt,
+          bookmarkCount: result?.bookmarkCount,
+        });
       } catch (error) {
         await handleFailure('push', error);
       }
