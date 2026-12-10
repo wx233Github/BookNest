@@ -9,12 +9,11 @@ if (!fs.existsSync(iconsDir)) {
   fs.mkdirSync(iconsDir, { recursive: true });
 }
 
-// 瑞士平面 · Swiss Grid 图标：白色圆角底 + L 形黑框 + 红方格 + 45° 红三角
+// 瑞士平面 · Swiss Grid 图标：L 形黑框 + 红方格 + 45° 红三角（透明底、无边框无底色）
 function createIconSVG(size, radius) {
   const scale = size / 32;
   return `
     <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-      <rect x="0" y="0" width="${size}" height="${size}" rx="${radius}" fill="#FFFFFF"/>
       <g transform="scale(${scale})">
         <path d="M5 4H21V12H13V28H5V4Z" fill="#111827"/>
         <path d="M16 15H27V28L16 15Z" fill="#DC2626"/>
