@@ -1,6 +1,7 @@
 import { extensionActionMessages } from '@/lib/app-config';
 import { getBackupActionUnavailableMessage, resolveDeleteBackupOutcome, resolveRestoreBackupOutcome } from '@/lib/backup-actions';
 import { resolveCreateBackupOutcome } from '@/lib/backup-payload';
+import { describeError } from '@/lib/logs';
 import type { BackupManager } from '@/core/services';
 import type { SyncProgress } from '@/core/types/sync';
 import type { DashboardData } from '@/lib/dashboard-types';
@@ -47,7 +48,7 @@ export const createBackupEntryActions = (deps: {
         await pushOutcomeLog(deps.pushLog, outcome);
       } catch (error) {
         if (!(error instanceof Error && (error as LoggedError).alreadyLogged)) {
-          await deps.pushLog(`备份失败: ${error}`, 'error');
+          await deps.pushLog(`备份失败: ${describeError(error)}`, 'error');
         }
         throw error;
       }
@@ -60,11 +61,11 @@ export const createBackupEntryActions = (deps: {
 
       try {
         const result = await backupManager.restoreBackup(filename, onProgress);
-        const outcome = resolveRestoreBackupOutcome(result, extensionActionMessages.restoredBackup);
+        const outcome = resolveRestoreBackupOutcome(result, filename);
         await pushOutcomeLog(deps.pushLog, outcome);
       } catch (error) {
         if (!(error instanceof Error && (error as LoggedError).alreadyLogged)) {
-          await deps.pushLog(`恢复失败: ${error}`, 'error');
+          await deps.pushLog(`恢复失败: ${describeError(error)}`, 'error');
         }
         throw error;
       }
@@ -77,11 +78,11 @@ export const createBackupEntryActions = (deps: {
 
       try {
         const success = await backupManager.deleteBackup(filename);
-        const outcome = resolveDeleteBackupOutcome(success);
+        const outcome = resolveDeleteBackupOutcome(success, filename);
         await pushOutcomeLog(deps.pushLog, outcome);
       } catch (error) {
         if (!(error instanceof Error && (error as LoggedError).alreadyLogged)) {
-          await deps.pushLog(`删除失败: ${error}`, 'error');
+          await deps.pushLog(`删除失败: ${describeError(error)}`, 'error');
         }
         throw error;
       }

@@ -137,8 +137,10 @@ test('合并在无基线（首次并集）时也回报新增数量', async () =>
   const result = await engine.merge();
 
   assert.ok(result.summary, '合并必须返回变更摘要');
-  assert.equal(result.summary!.added, 1, '云端独有的一条应计入新增');
-  assert.equal(result.summary!.deleted, 0);
+  // 首次合并没有基线：本地独有的推到云端（上传新增），云端独有的落到本地（下载新增）
+  assert.equal(result.summary!.uploaded.added, 1, '本地独有的那条应计入上传新增');
+  assert.equal(result.summary!.downloaded.added, 1, '云端独有的一条应计入下载新增');
+  assert.equal(result.summary!.uploaded.deleted + result.summary!.downloaded.deleted, 0);
 });
 
 test('下载以云端为准整体重建，不把本地独有条目合并进来', async () => {

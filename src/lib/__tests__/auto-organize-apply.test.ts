@@ -37,7 +37,7 @@ test('buildAutoOrganizeApplyPlan 优先使用 manual 目录和标题', () => {
       id: 'manual-parent',
       path: '根/手动目录',
     },
-    logMessage: '已自动整理新书签到 根/手动目录',
+    logMessage: '已自动把「旧标题」整理到 根/手动目录',
     remainingSuggestions: [],
   });
 });
@@ -53,7 +53,7 @@ test('buildAutoOrganizeApplyPlan 标题未变化时不更新标题', () => {
   assert.equal(plan.shouldUpdateTitle, false);
   assert.equal(plan.nextTitle, '旧标题');
   assert.equal(plan.targetParentId, 'p1');
-  assert.equal(plan.logMessage, '已自动整理新书签到 根/建议目录');
+  assert.equal(plan.logMessage, '已自动把「旧标题」整理到 根/建议目录');
 });
 
 test('buildAutoOrganizeApplyPlan 只移除当前 suggestion', () => {

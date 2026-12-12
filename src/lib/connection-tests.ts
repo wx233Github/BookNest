@@ -1,4 +1,5 @@
 import { extensionActionMessages, formatMessage } from '@/lib/app-config';
+import { describeError } from '@/lib/logs';
 import { getActiveAiProfile, getActiveAiProvider, normalizeAiSettings } from '@/lib/ai-settings';
 import { AIService } from '@/core/ai/service';
 import { WebDAVClient } from '@/core/webdav';
@@ -127,7 +128,7 @@ export const testWebdavConnection = async ({
     return { ok: false, message: result.message };
   } catch (error) {
     await pushLog(extensionActionMessages.webdavTestFailed, 'error');
-    return { ok: false, message: `连接失败: ${error}` };
+    return { ok: false, message: `连接失败: ${describeError(error)}` };
   }
 };
 

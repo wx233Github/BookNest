@@ -22,6 +22,16 @@ test('普通同步成功时返回统一状态更新', () => {
     logLevel: 'info',
     logMessage: extensionActionMessages.pulledFromCloud,
   });
+
+  // 有摘要时把改了哪些挂在后面，只列非零项
+  assert.equal(
+    resolveSyncActionSuccess('push', { summary: { uploaded: { added: 10, modified: 2, deleted: 0 }, downloaded: { added: 0, modified: 0, deleted: 0 } } }).logMessage,
+    '已上传本地变更到云端：新增 10 项、更新 2 项',
+  );
+  assert.equal(
+    resolveSyncActionSuccess('pull', { summary: { uploaded: { added: 0, modified: 0, deleted: 0 }, downloaded: { added: 0, modified: 0, deleted: 1 } } }).logMessage,
+    '已从云端下载最新书签：删除 1 项',
+  );
 });
 
 test('合并同步成功时根据冲突数切换日志等级', () => {
@@ -39,26 +49,35 @@ test('合并同步成功时根据冲突数切换日志等级', () => {
   });
 });
 
-test('合并日志要摊开真实的变更构成，而不是只报总数', () => {
+test('合并日志按上传/下载分方向摊开，而不是把两个方向并成一个「新增」', () => {
   const detailed = resolveSyncActionSuccess('merge', {
     conflictsCount: 0,
-    summary: { added: 2, modified: 5, deleted: 1 },
+    summary: {
+      uploaded: { added: 10, modified: 2, deleted: 0 },
+      downloaded: { added: 8, modified: 0, deleted: 0 },
+    },
   });
-  assert.equal(detailed.logMessage, '已合并同步：新增 2 项、更新 5 项、删除 1 项');
+  assert.equal(detailed.logMessage, '已合并同步：上传 12 项（新增 10、更新 2）、下载 8 项');
 
-  // 某类为 0 时不出现「删除 0 项」这种废话
+  // 只有一种改动时省略括号；某方向为 0 时整段不出现
   assert.equal(
-    resolveSyncActionSuccess('merge', { conflictsCount: 0, summary: { added: 0, modified: 3, deleted: 0 } }).logMessage,
-    '已合并同步：更新 3 项',
+    resolveSyncActionSuccess('merge', {
+      conflictsCount: 0,
+      summary: { uploaded: { added: 0, modified: 3, deleted: 0 }, downloaded: { added: 0, modified: 0, deleted: 0 } },
+    }).logMessage,
+    '已合并同步：上传 3 项',
   );
 
   // 有冲突时补一句处理口径，且降级为 warning
   const withConflicts = resolveSyncActionSuccess('merge', {
     conflictsCount: 2,
-    summary: { added: 1, modified: 2, deleted: 0 },
+    summary: {
+      uploaded: { added: 1, modified: 2, deleted: 0 },
+      downloaded: { added: 0, modified: 0, deleted: 0 },
+    },
   });
   assert.equal(withConflicts.logLevel, 'warning');
-  assert.equal(withConflicts.logMessage, '已合并同步：新增 1 项、更新 2 项（其中 2 项冲突按本地保留）');
+  assert.equal(withConflicts.logMessage, '已合并同步：上传 3 项（新增 1、更新 2） · 其中 2 项冲突按本地保留');
 });
 
 test('失败消息会保留动作前缀', () => {

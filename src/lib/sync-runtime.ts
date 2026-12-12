@@ -14,10 +14,6 @@ export interface SyncRuntimeSnapshot {
   phase?: SyncProgress['phase'];
   processed?: number;
   total?: number;
-  startedAt?: number;
-  durationMs?: number;
-  lastDurationMs?: number;
-  finishedAt?: string;
   updatedAt: string;
 }
 

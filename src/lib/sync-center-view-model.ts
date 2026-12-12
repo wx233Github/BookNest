@@ -155,10 +155,7 @@ export type SyncCenterCardModel = {
   /** 主按钮点击时该执行的方向：push=上传 / pull=下载 / merge=合并 */
   primaryAction: 'push' | 'pull' | 'merge';
   rhythmItems: string[];
-  lastDurationMs?: number;
 };
-
-const formatDurationShort = (ms: number) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
 
 /**
  * 同步中心主卡的展示模型。
@@ -177,7 +174,6 @@ export const getSyncCenterCard = (input: {
   shownProgress: { phase: SyncProgress['phase']; processed: number; total: number } | null;
   isHoldingCompletion: boolean;
   syncAction?: 'push' | 'pull' | 'merge';
-  lastRuntimeDurationMs?: number;
   now?: number;
 }): SyncCenterCardModel => {
   const { compare, syncState, general, shownProgress, isHoldingCompletion, syncAction } = input;
@@ -267,11 +263,7 @@ export const getSyncCenterCard = (input: {
           ? `写入 ${shownProgress.processed}/${shownProgress.total}`
           : '写入中';
 
-  const lastDurationMs = syncState.lastDurationMs ?? input.lastRuntimeDurationMs;
   const rhythmItems = [syncState.lastSyncedAt ? `上次同步 ${formatRelative(syncState.lastSyncedAt)}` : '尚未同步过'];
-  if (typeof lastDurationMs === 'number' && lastDurationMs > 0) {
-    rhythmItems.push(`用时 ${formatDurationShort(lastDurationMs)}`);
-  }
   if (general.scheduledSyncEnabled) {
     const interval = general.syncIntervalMinutes;
     if (syncState.lastSyncedAt) {
@@ -308,6 +300,5 @@ export const getSyncCenterCard = (input: {
     primaryActionLabel,
     primaryAction,
     rhythmItems,
-    ...(typeof lastDurationMs === 'number' ? { lastDurationMs } : {}),
   };
 };

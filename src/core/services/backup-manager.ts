@@ -82,7 +82,7 @@ export class BackupManager {
 
       await this.applyBookmarksToLocal(normalizeRemoteBookmarks(bookmarks), onProgress);
 
-      return { success: true };
+      return { success: true, bookmarkCount: bookmarks.length };
     } catch (error) {
       return {
         success: false,

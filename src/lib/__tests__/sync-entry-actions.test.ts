@@ -110,8 +110,8 @@ test('createSyncEntryActions syncMerge 成功时会按冲突数切换日志等�
 
   assert.equal(logs.length, 1);
   assert.equal(logs[0]?.level, 'warning');
-  // 日志要同时说清冲突数、本次涉及条数与耗时，而不是只报一个冲突数
-  assert.match(logs[0]?.message ?? '', /^已执行合并同步，处理 2 项冲突（共 12 项 · 耗时 \S+）$/);
+  // 日志要同时说清冲突数与本次涉及条数，而不是只报一个冲突数
+  assert.match(logs[0]?.message ?? '', /^已执行合并同步，处理 2 项冲突（共 12 项书签）$/);
 });
 
 test('createSyncEntryActions syncMerge 无冲突时写实际动作而不是「处理 0 项冲突」', async () => {
@@ -142,10 +142,10 @@ test('createSyncEntryActions syncMerge 无冲突时写实际动作而不是「�
   assert.deepEqual(syncTimes, ['2026-04-10T00:00:00.000Z']);
   assert.equal(logs.length, 1);
   assert.equal(logs[0]?.level, 'info');
-  assert.match(logs[0]?.message ?? '', /^两端已一致，本次没有改动（共 5 项 · 耗时 \S+）$/);
+  assert.match(logs[0]?.message ?? '', /^两端已一致，本次没有改动（共 5 项书签）$/);
 });
 
-test('createSyncEntryActions syncMerge 把新增/更新/删除写进日志', async () => {
+test('createSyncEntryActions syncMerge 按上传/下载两个方向写进日志', async () => {
   const logs: Array<{ message: string }> = [];
   const actions = createSyncEntryActions({
     isReady: () => true,
@@ -154,7 +154,10 @@ test('createSyncEntryActions syncMerge 把新增/更新/删除写进日志', asy
     runMerge: async () => ({
       conflictsCount: 0,
       count: 142,
-      summary: { added: 2, modified: 5, deleted: 1 },
+      summary: {
+        uploaded: { added: 2, modified: 5, deleted: 0 },
+        downloaded: { added: 0, modified: 0, deleted: 1 },
+      },
     }),
     setCompareStatus: () => {},
     setLastSyncedAt: () => {},
@@ -167,7 +170,7 @@ test('createSyncEntryActions syncMerge 把新增/更新/删除写进日志', asy
 
   await actions.syncMerge();
 
-  assert.match(logs[0]?.message ?? '', /^已合并同步：新增 2 项、更新 5 项、删除 1 项（共 142 项 · 耗时 \S+）$/);
+  assert.match(logs[0]?.message ?? '', /^已合并同步：上传 7 项（新增 2、更新 5）、下载 1 项（共 142 项书签）$/);
 });
 
 test('createSyncEntryActions syncMerge 会透传进度并带上 merge 动作', async () => {
@@ -248,7 +251,7 @@ test('createSyncEntryActions 成功后写日志失败时不回滚同步成功状
   assert.deepEqual(syncTimes, ['2026-04-10T00:00:00.000Z']);
 });
 
-test('createSyncEntryActions 成功日志附带耗时与拉取数量', async () => {
+test('createSyncEntryActions 成功日志带上下载数量', async () => {
   const logs: Array<{ message: string; level?: string }> = [];
   const actions = createSyncEntryActions({
     isReady: () => true,
@@ -269,8 +272,9 @@ test('createSyncEntryActions 成功日志附带耗时与拉取数量', async () 
   await actions.syncPush();
   await actions.syncPull();
 
-  assert.match(logs[0]?.message ?? '', /（耗时 \d+(ms|s)）$/);
-  assert.match(logs[1]?.message ?? '', /（共 100 项 · 耗时 \d+(ms|s)）$/);
+  // 上传没有回报条数时只写动作，不硬凑一个数字
+  assert.equal(logs[0]?.message, '已上传本地变更到云端');
+  assert.equal(logs[1]?.message, '已从云端下载最新书签（共 100 项书签）');
   assert.equal(logs[0]?.level, 'info');
   assert.equal(logs[1]?.level, 'info');
 });
@@ -298,6 +302,6 @@ test('createSyncEntryActions 上传成功带上书签数，避免时间线显示
   await actions.syncPush();
 
   // 上传要有「共 N 项」，时间线才不会因 count 缺失退回「无改动」
-  assert.match(logs[0]?.message ?? '', /^已上传本地变更到云端（共 150 项 · 耗时 \S+）$/);
+  assert.match(logs[0]?.message ?? '', /^已上传本地变更到云端（共 150 项书签）$/);
   assert.equal(logs[0]?.meta?.count, 150);
 });

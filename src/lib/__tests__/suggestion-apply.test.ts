@@ -170,7 +170,8 @@ test('executeSuggestionApplications 缺少动作参数时标记 skipped', async 
     },
   });
 
-  assert.equal(result.appliedCount, 1);
+  // 跳过的不能算「已执行」
+  assert.equal(result.appliedCount, 0);
   assert.equal(result.nextSuggestions[0]?.status, 'skipped');
   assert.equal(result.nextSuggestions[0]?.errorMessage, '缺少可执行参数');
 });
@@ -185,7 +186,8 @@ test('executeSuggestionApplications 动作失败时标记 failed', async () => {
     },
   });
 
-  assert.equal(result.appliedCount, 1);
+  // 失败的不能算「已执行」
+  assert.equal(result.appliedCount, 0);
   assert.equal(result.nextSuggestions[0]?.status, 'failed');
   assert.equal(result.nextSuggestions[0]?.errorMessage, 'boom');
 });

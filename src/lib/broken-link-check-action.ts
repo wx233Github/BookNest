@@ -1,5 +1,6 @@
 import { BROKEN_LINK_CHECK_CONCURRENCY, probeBookmarksWithConcurrency } from '@/lib/broken-link-probe';
 import { buildBrokenLinkCheckLogMessage, buildBrokenLinksTaskResult, collectBookmarkLinkCandidates, isProbeableBookmarkUrl } from '@/lib/broken-link-scan';
+import { describeError } from '@/lib/logs';
 import type { NetworkAdapter } from '@/core/adapters/network';
 import type { BookmarkNode } from '@/core/types/bookmark';
 import type { DashboardData } from '@/lib/dashboard-types';
@@ -105,7 +106,7 @@ export const createBrokenLinkCheckAction = (deps: {
           await deps.pushLog('已取消失效链接检查', 'info');
           throw error;
         }
-        await deps.pushLog(`失效链接检查失败: ${error instanceof Error ? error.message : String(error)}`, 'error');
+        await deps.pushLog(`失效链接检查失败: ${describeError(error)}`, 'error');
         throw error;
       }
     },

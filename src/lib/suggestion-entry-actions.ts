@@ -55,7 +55,17 @@ export const createSuggestionEntryActions = (deps: {
 
       await deps.setSuggestions(result.nextSuggestions);
       deps.setCurrentSuggestions?.(result.nextSuggestions);
-      await runNonCriticalEffect(() => deps.pushLog(`已执行 ${result.appliedCount} 条整理建议`, 'info'));
+      // 一条建议基本对应一个书签，但不是一对一（建文件夹再移动算一条）：数目不同时补一句实际涉及的条数
+      const requested = new Set(suggestionIds);
+      const touchedBookmarks = new Set(
+        result.nextSuggestions
+          .filter((item) => requested.has(item.id) && item.status === 'applied')
+          .map((item) => item.sourceId)
+      ).size;
+      const detail = touchedBookmarks > 0 && touchedBookmarks !== result.appliedCount
+        ? `（涉及 ${touchedBookmarks} 个书签）`
+        : '';
+      await runNonCriticalEffect(() => deps.pushLog(`已执行 ${result.appliedCount} 条整理建议${detail}`, 'info'));
     },
     updateSuggestionSelection: async (suggestionId: string, selected: boolean) => {
       const suggestions = await deps.getSuggestions();

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, ChevronRight, Loader2, RefreshCw, ArrowDownToLine, ArrowLeft, ArrowUp, FilePlus2, FolderMinus, GitMerge, PencilLine, Upload } from 'lucide-react';
+import { AlertCircle, Bookmark, Check, ChevronRight, Folder, Loader2, RefreshCw, ArrowDownToLine, ArrowLeft, ArrowUp, GitMerge, Upload } from 'lucide-react';
 import { cn, formatRelative } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/section-card';
@@ -66,7 +66,7 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
   ]).filter((chip) => chip.show);
 
   // 后台同步进度 / 完成态停留 / 检查中降级：整套状态机收在 lib 里，页面只管布局
-  const { syncRuntime, shownProgress, isHoldingCompletion, syncAction, isVerifying } = useSyncCenterRuntime({
+  const { shownProgress, isHoldingCompletion, syncAction, isVerifying } = useSyncCenterRuntime({
     loadingKey: loading,
     progress: data.syncState.progress,
     checking: syncCheckState === 'checking' || loading === 'refresh',
@@ -99,7 +99,6 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     primaryActionLabel: primaryStrategyLabel,
     primaryAction,
     rhythmItems,
-    lastDurationMs,
   } = getSyncCenterCard({
     compare: data.compare,
     syncState: data.syncState,
@@ -108,7 +107,6 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
     shownProgress,
     isHoldingCompletion,
     syncAction,
-    lastRuntimeDurationMs: syncRuntime?.lastDurationMs,
   });
 
   // 主按钮点了就按「这次实际的方向」执行，跟按钮上「同步 · 上传 / 同步 · 下载 / 合并冲突」一致
@@ -120,7 +118,6 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
 
   // 最近同步时间线：只取带结构化 meta 的同步记录，最多 4 条
   const syncTimeline = buildSyncTimeline(data.logs, 4);
-  const formatDuration = (ms: number) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
 
   const pillClassName = 'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-none';
   const headerPill = isVerifying
@@ -193,7 +190,7 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
   ) : isHoldingCompletion ? (
     <>
       {summaryRow}
-      <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] font-bold text-success">{syncActionLabel}同步完成<span className="text-[11px] font-semibold text-muted-foreground">{lastDurationMs ? `用时 ${formatDuration(lastDurationMs)}` : '两端已一致'}</span></p>
+      <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] font-bold text-success">{syncActionLabel}同步完成<span className="text-[11px] font-semibold text-muted-foreground">两端已一致</span></p>
       <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-success/20"><div className="h-full w-full rounded-full bg-[hsl(var(--success))]" /></div>
     </>
   ) : layout === 'connection_error' ? (
@@ -277,7 +274,8 @@ export function DashboardTab({ page }: { page: OptionsPageState }) {
           const category = getDiffCategory(diff);
           const isFolder = diff.bookmark.type === 'folder';
           const isLocalSide = category === 'localAdded' || category === 'localModified';
-          const Icon = category === 'localAdded' ? FilePlus2 : category === 'localDeleted' || category === 'remoteOnly' ? FolderMinus : PencilLine;
+          // 图标只表达节点类型：书签与文件夹一眼可分；方向与动作由上面那行分类标签和右侧按钮表达
+          const Icon = isFolder ? Folder : Bookmark;
           return <div key={`${diff.type}-${diff.bookmark.id}`} className="flex items-start gap-3 py-3"><div className={cn('mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', isLocalSide ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}><Icon className="h-4 w-4" /></div><div className="min-w-0"><div className="text-xs font-medium text-muted-foreground">{diffCategoryLabel[category]}</div><div className="mt-1 truncate text-sm font-semibold text-foreground">{diff.bookmark.title}</div><div className="mt-1 break-words text-xs leading-5 text-muted-foreground">{isFolder ? '文件夹' : '书签'} · {diff.summary}</div></div></div>;
         })}
       </div>

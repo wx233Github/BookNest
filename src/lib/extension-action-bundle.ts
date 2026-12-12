@@ -30,6 +30,7 @@ import type { NetworkAdapter } from '@/core/adapters/network';
 import type { TaskResultsState } from '@/core/types/task-results';
 import type { BackupManager, ConflictResolver, SyncEngine } from '@/core/services';
 import type { SyncProgress } from '@/core/types/sync';
+import type { ExtensionLogMeta } from '@/lib/logs';
 import { shouldCreateSyncBackup } from '@/lib/sync-backup-policy';
 import { writeSyncRuntime } from '@/lib/sync-runtime';
 import { readCachedCompare, writeCachedCompare } from '@/lib/compare-cache';
@@ -39,7 +40,7 @@ import type { ReviewScopeGroup } from '@/lib/review-workspace-types';
 type PushLog = (
   message: string,
   level?: 'info' | 'warning' | 'error',
-  meta?: { action: 'push' | 'pull' | 'merge'; added?: number; modified?: number; deleted?: number; count?: number; durationMs?: number },
+    meta?: ExtensionLogMeta,
 ) => Promise<void>;
 type ReviewStage = DashboardData['reviewWorkflow']['stage'];
 type MinimalStorageAdapter = Pick<
@@ -325,13 +326,12 @@ export const createExtensionActionBundle = (deps: {
         }
       })();
     },
-    setLastSyncedAt: (value, durationMs) => {
+    setLastSyncedAt: (value) => {
       updateDashboard((dashboard) => ({
         ...dashboard,
         syncState: {
           ...dashboard.syncState,
           lastSyncedAt: value,
-          ...(typeof durationMs === 'number' ? { lastDurationMs: durationMs } : {}),
         },
       }));
     },

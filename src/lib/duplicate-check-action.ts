@@ -1,5 +1,6 @@
 import { buildDuplicateCheckLogMessage, buildDuplicateCheckTaskResult } from '@/lib/duplicate-check';
 import { buildDuplicateCheckSummary, collectDuplicateBookmarkMap } from '@/lib/duplicate-scan';
+import { describeError } from '@/lib/logs';
 import type { BookmarkNode } from '@/core/types/bookmark';
 import type { DashboardData } from '@/lib/dashboard-types';
 import type { TaskResultsState } from '@/core/types/task-results';
@@ -114,7 +115,7 @@ export const createDuplicateCheckAction = (deps: {
           await deps.pushLog('已取消重复书签检查', 'info');
           throw error;
         }
-        await deps.pushLog(`检查失败: ${error}`, 'error');
+        await deps.pushLog(`检查失败: ${describeError(error)}`, 'error');
         throw error;
       }
     },

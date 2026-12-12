@@ -77,7 +77,9 @@ test('新增条目双边都能并入', () => {
   });
 
   assert.deepEqual(outcome.bookmarks.map((item) => item.id).sort(), ['a', 'l1', 'r1']);
-  assert.equal(outcome.added, 2);
+  // 新增必须分方向：本地新增要上传，云端新增要下载
+  assert.equal(outcome.addedLocally, 1);
+  assert.equal(outcome.addedRemotely, 1);
 });
 
 test('安全保护：删除或新增超过 20% 才拦截', () => {
@@ -109,7 +111,8 @@ test('稳定 id 对不上时用 localId 认领同一条书签，不重复成「�
 
   const outcome = mergeWithBaseline({ local, remote, baseline: local });
   assert.equal(outcome.bookmarks.length, 1);
-  assert.equal(outcome.added, 0);
+  assert.equal(outcome.addedLocally, 0);
+  assert.equal(outcome.addedRemotely, 0);
   assert.equal(outcome.deletedRemotely, 0);
   assert.equal(outcome.deletedLocally, 0);
 });

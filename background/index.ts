@@ -7,6 +7,7 @@ import { writeSyncRuntime } from '../src/lib/sync-runtime';
 import { isFirefoxWebExtensionEnvironment } from '../src/lib/extension-host';
 import { getRuntimePlatformState, isAndroidPlatform } from '../src/lib/runtime-platform';
 import { shouldCreateSyncBackup } from '../src/lib/sync-backup-policy';
+import { appendSnapshotCount, resolveSyncActionSuccess } from '../src/lib/sync-actions';
 import type { SyncProgress } from '../src/core/types/sync';
 
 const storageAdapter = isFirefoxWebExtensionEnvironment() ? new FirefoxStorageAdapter() : new ChromeStorageAdapter();
@@ -256,28 +257,23 @@ const runSyncLocked = async (forcedAction?: 'push' | 'pull' | 'merge') => {
         ? 'pull'
         : 'merge');
 
-    const startedAt = Date.now();
     const onProgress = (p: SyncProgress) =>
-      writeSyncRuntime({ syncing: true, action, phase: p.phase, processed: p.processed, total: p.total, startedAt });
-    writeSyncRuntime({ syncing: true, action, phase: 'preparing', processed: 0, total: 0, startedAt });
+      writeSyncRuntime({ syncing: true, action, phase: p.phase, processed: p.processed, total: p.total });
+    writeSyncRuntime({ syncing: true, action, phase: 'preparing', processed: 0, total: 0 });
 
     // 安全保护按设置开关：一次删除/新增超过 20% 就暂停，等用户手动确认
     const enforceSafety = settings.general?.syncSafetyEnabled !== false;
     const result = action === 'push'
-      ? (writeSyncRuntime({ syncing: true, action, phase: 'processing', processed: 0, total: 0, startedAt }), await syncEngine!.push())
+      ? (writeSyncRuntime({ syncing: true, action, phase: 'processing', processed: 0, total: 0 }), await syncEngine!.push())
       : action === 'pull'
         ? await syncEngine!.pull(onProgress, { enforceSafety })
         : await syncEngine!.merge(onProgress, { enforceSafety });
-    const durationMs = Date.now() - startedAt;
-    writeSyncRuntime({ syncing: false, action, durationMs, lastDurationMs: durationMs, finishedAt: new Date().toISOString() });
+    writeSyncRuntime({ syncing: false, action });
     // 自动同步是后台行为，必须留痕：成功也写一条 info，否则用户看不到它跑过。
-    const count = action === 'pull' ? result.pulled : result.pushed;
-    const label = action === 'push'
-      ? '已上传本地变更到云端'
-      : action === 'pull'
-        ? '已从云端下载最新书签'
-        : '已合并云端更改';
-    await pushBackgroundLog(`自动同步完成：${label}（共 ${count} 项）`);
+    // 文案与手动同步共用一份：按上传/下载分方向报改动，而不是只报一个快照总数。
+    const outcome = resolveSyncActionSuccess(action, result.summary ? { summary: result.summary } : {});
+    const count = result.bookmarkCount ?? (action === 'pull' ? result.pulled : result.pushed);
+    await pushBackgroundLog(`自动同步完成：${appendSnapshotCount(outcome.logMessage, count)}`);
   } catch (error) {
     writeSyncRuntime({ syncing: false });
     if (error instanceof Error && error.name === 'SyncSafetyError') {

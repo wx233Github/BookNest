@@ -1,11 +1,13 @@
 import type { DashboardData } from '@/lib/dashboard-types';
+import type { ExtensionLogMeta } from '@/lib/logs';
+import type { SyncDirectionChanges } from '@/core/types/sync';
 
 export type SyncTimelineRow = {
   id: string;
   at: string;
   /** 动作：上传 / 下载 / 合并 */
   actionLabel: string;
-  /** 本次改动的构成，或数据量 + 耗时 */
+  /** 本次改动的构成，或数据量 */
   detail: string;
 };
 
@@ -15,7 +17,7 @@ const ACTION_LABELS: Record<'push' | 'pull' | 'merge', string> = {
   merge: '合并',
 };
 
-const formatDuration = (ms: number) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
+const totalOf = (changes: SyncDirectionChanges) => changes.added + changes.modified + changes.deleted;
 
 /**
  * 从系统日志里挑出同步类记录，供同步中心的「最近同步」时间线使用。
@@ -29,17 +31,20 @@ export const buildSyncTimeline = (logs: DashboardData['logs'], limit = 4): SyncT
     .slice(0, Math.max(0, limit))
     .map((log) => {
       const meta = log.meta!;
-      const changes = [
-        meta.added ? `新增 ${meta.added}` : '',
-        meta.modified ? `更新 ${meta.modified}` : '',
-        meta.deleted ? `删除 ${meta.deleted}` : '',
+      // 行内只放方向的量，明细留给系统日志页；行太窄，塞进「新增 10、更新 2」会直接截断
+      // 保留期内还有旧结构的日志（只有 added/modified/deleted），按上传方向兜底，不能退化成「无改动」
+      const legacy = meta as ExtensionLogMeta & { added?: number; modified?: number; deleted?: number };
+      const legacyTotal = (legacy.added ?? 0) + (legacy.modified ?? 0) + (legacy.deleted ?? 0);
+      const uploadedTotal = meta.uploaded ? totalOf(meta.uploaded) : legacyTotal;
+      const directions = [
+        uploadedTotal > 0 ? `上传 ${uploadedTotal}` : '',
+        meta.downloaded && totalOf(meta.downloaded) > 0 ? `下载 ${totalOf(meta.downloaded)}` : '',
       ].filter(Boolean);
-      const detail = changes.length > 0
-        ? changes.join(' · ')
-        : [
-            typeof meta.count === 'number' && meta.count > 0 ? `共 ${meta.count} 项` : '无改动',
-            typeof meta.durationMs === 'number' ? `用时 ${formatDuration(meta.durationMs)}` : '',
-          ].filter(Boolean).join(' · ');
+      const detail = directions.length > 0
+        ? directions.join(' · ')
+        : typeof meta.count === 'number' && meta.count > 0
+          ? `共 ${meta.count} 项`
+          : '无改动';
 
       return {
         id: log.id,

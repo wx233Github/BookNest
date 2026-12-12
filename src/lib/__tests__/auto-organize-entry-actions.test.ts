@@ -80,7 +80,7 @@ test('createAutoOrganizeEntryActions apply 会执行标题更新、移动、最�
 
   assert.deepEqual(calls, ['updateBookmark', 'moveBookmark', 'setSuggestions', 'setRecentFolder']);
   assert.equal(queue.length, 0);
-  assert.deepEqual(logs, ['已自动整理新书签到 根/手动目录']);
+  assert.deepEqual(logs, ['已自动把「旧标题」整理到 根/手动目录']);
 });
 
 test('createAutoOrganizeEntryActions apply 在最近目录写入失败时仍保留主成功结果', async () => {

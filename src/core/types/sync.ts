@@ -81,11 +81,24 @@ export interface SyncProgress {
   total: number;
 }
 
-/** 本次同步真实做了什么：日志要能说清新增/更新/删除，而不是只报总数 */
-export interface SyncChangeSummary {
+/** 一个方向上的改动构成 */
+export interface SyncDirectionChanges {
   added: number;
   modified: number;
   deleted: number;
+}
+
+/**
+ * 本次同步真实做了什么。
+ *
+ * 必须按方向分开记：本地新增要传到云端、云端新增要落到本地，两者都叫「新增」，
+ * 混成一个数之后日志读不出这次到底是往上传还是往下拉。
+ */
+export interface SyncChangeSummary {
+  /** 写到云端的改动 */
+  uploaded: SyncDirectionChanges;
+  /** 落到本地的改动 */
+  downloaded: SyncDirectionChanges;
 }
 
 export interface SyncResult {

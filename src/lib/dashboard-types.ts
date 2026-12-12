@@ -2,6 +2,7 @@ import type { SettingsData } from '@/core/types/settings';
 import type { ActionableSuggestion } from '@/core/types/suggestion';
 import type { TaskResultsState } from '@/core/types/task-results';
 import type { SyncProgress } from '@/core/types/sync';
+import type { ExtensionLogMeta } from '@/lib/logs';
 
 export type DashboardData = {
   snapshot: {
@@ -41,7 +42,6 @@ export type DashboardData = {
   };
   syncState: {
     lastSyncedAt: string | null;
-    lastDurationMs?: number;
     progress?: SyncProgress;
   };
   logs: Array<{
@@ -49,7 +49,7 @@ export type DashboardData = {
     at: string;
     message: string;
     level: 'info' | 'warning' | 'error';
-    meta?: { action: 'push' | 'pull' | 'merge'; added?: number; modified?: number; deleted?: number; count?: number; durationMs?: number };
+    meta?: ExtensionLogMeta;
   }>;
   reviewWorkflow: {
     stage: 'idle' | 'folder_review' | 'global_dedupe' | 'suggestions_ready';

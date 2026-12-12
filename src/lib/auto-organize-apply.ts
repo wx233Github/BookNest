@@ -17,7 +17,8 @@ export const buildAutoOrganizeApplyPlan = (
       id: targetParentId,
       path: targetPath,
     },
-    logMessage: `已自动整理新书签到 ${targetPath}`,
+    // 光说「整理到某处」看不出动的是哪一条：自动整理一次只处理一个书签，把标题写进去
+    logMessage: `已自动把「${suggestion.bookmarkTitle}」整理到 ${targetPath}`,
     remainingSuggestions: suggestions.filter((item) => item.id !== suggestion.id),
   };
 };

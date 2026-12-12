@@ -75,7 +75,8 @@ test('createBackupEntryActions createBackup 异常时记录失败日志并保留
   });
 
   await assert.rejects(() => actions.createBackup(), (caught: unknown) => caught === error);
-  assert.deepEqual(logs, [{ message: '备份失败: Error: disk boom', level: 'error' }]);
+  // 取 Error.message，不再把「Error: 」前缀一起印进日志
+  assert.deepEqual(logs, [{ message: '备份失败: disk boom', level: 'error' }]);
 });
 
 test('createBackupEntryActions 成功后写日志失败时不把 createBackup 伪装成失败', async () => {

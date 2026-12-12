@@ -147,8 +147,12 @@ export const executeSuggestionApplications = async (payload: {
     }
   }
 
+  // 只算真正落地的条数：失败/跳过的建议也算在 targets 里，不能报成「已执行」
+  const appliedCount = nextSuggestions.filter(
+    (item) => selectedSet.has(item.id) && item.status === 'applied'
+  ).length;
   return {
-    appliedCount: targets.length,
+    appliedCount,
     nextSuggestions,
   };
 };

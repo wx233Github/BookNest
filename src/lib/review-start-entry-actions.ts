@@ -1,4 +1,5 @@
 import { prepareFolderReviewStart, prepareGlobalReviewStart } from '@/lib/review-start';
+import { describeError } from '@/lib/logs';
 import type { BookmarkNode } from '@/core/types/bookmark';
 import type { ActionableSuggestion } from '@/core/types/suggestion';
 import type { DashboardData } from '@/lib/dashboard-types';
@@ -42,7 +43,7 @@ export const createReviewStartEntryActions = (deps: {
           await deps.pushLog('已取消整理书签执行', 'info');
           throw error;
         }
-        await deps.pushLog(`分析失败: ${error}`, 'error');
+        await deps.pushLog(`分析失败: ${describeError(error)}`, 'error');
         throw error;
       }
     },
@@ -60,7 +61,7 @@ export const createReviewStartEntryActions = (deps: {
       } catch (error) {
         await deps.restoreSuggestions(previousSuggestions);
         deps.setCurrentSuggestions?.(previousSuggestions);
-        await deps.pushLog(`分析失败: ${error}`, 'error');
+        await deps.pushLog(`分析失败: ${describeError(error)}`, 'error');
         throw error;
       }
     },

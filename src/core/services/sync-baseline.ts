@@ -41,10 +41,14 @@ export interface BaselineMergeOutcome {
   deletedRemotely: number;
   /** 因云端删除而需要从本地删除的数量 */
   deletedLocally: number;
-  /** 新增条目数 */
-  added: number;
-  /** 修改条目数 */
-  modified: number;
+  /** 本地新增（要写到云端） */
+  addedLocally: number;
+  /** 云端新增（要落到本地） */
+  addedRemotely: number;
+  /** 本地修改（要写到云端） */
+  modifiedLocally: number;
+  /** 云端修改（要落到本地） */
+  modifiedRemotely: number;
 }
 
 /** 内容是否完全相同（类型 / 名称 / 链接 / 根 / 父路径）；用于三向判断「哪一侧改过」 */
@@ -89,8 +93,11 @@ export const mergeWithBaseline = (params: {
   const bookmarks: Bookmark[] = [];
   let deletedRemotely = 0;
   let deletedLocally = 0;
-  let added = 0;
-  let modified = 0;
+  // 增改都按方向分开记：两边都叫「新增/修改」，混在一起日志就丢了方向
+  let addedLocally = 0;
+  let addedRemotely = 0;
+  let modifiedLocally = 0;
+  let modifiedRemotely = 0;
 
   const ids = new Set<string>();
   for (const map of [baselineMap, localMap, remoteMap]) {
@@ -108,8 +115,9 @@ export const mergeWithBaseline = (params: {
         // 云端未改 → 传播删除到云端
         deletedRemotely += 1;
       } else {
+        // 云端改过 → 保留云端的改动，落到本地
         bookmarks.push(remote);
-        modified += 1;
+        modifiedRemotely += 1;
         conflicts.push({
           id,
           conflictType: 'deleted_local',
@@ -126,8 +134,9 @@ export const mergeWithBaseline = (params: {
         // 本地未改 → 删除本地
         deletedLocally += 1;
       } else {
+        // 本地改过 → 保留本地的改动，写到云端
         bookmarks.push(local);
-        modified += 1;
+        modifiedLocally += 1;
         conflicts.push({
           id,
           conflictType: 'deleted_remote',
@@ -142,14 +151,14 @@ export const mergeWithBaseline = (params: {
       if (!base) {
         // 两侧都新增（多半是绑定的稳定 id），以本地为准
         bookmarks.push(local);
-        added += 1;
+        addedLocally += 1;
         continue;
       }
       const localChanged = !sameBookmark(local, base);
       const remoteChanged = !sameBookmark(remote, base);
       if (localChanged && remoteChanged && !sameBookmark(local, remote)) {
         bookmarks.push(local);
-        modified += 1;
+        modifiedLocally += 1;
         conflicts.push({
           id,
           conflictType: 'both_modified',
@@ -158,28 +167,28 @@ export const mergeWithBaseline = (params: {
         });
       } else if (remoteChanged && !localChanged) {
         bookmarks.push(remote);
-        modified += 1;
+        modifiedRemotely += 1;
       } else {
         bookmarks.push(local);
-        if (localChanged) modified += 1;
+        if (localChanged) modifiedLocally += 1;
       }
       continue;
     }
 
     if (local && !remote) {
       bookmarks.push(local);
-      added += 1;
+      addedLocally += 1;
       continue;
     }
 
     if (!local && remote) {
       bookmarks.push(remote);
-      added += 1;
+      addedRemotely += 1;
       continue;
     }
 
     // 两边都没有 → 已经都删了
   }
 
-  return { bookmarks, conflicts, deletedRemotely, deletedLocally, added, modified };
+  return { bookmarks, conflicts, deletedRemotely, deletedLocally, addedLocally, addedRemotely, modifiedLocally, modifiedRemotely };
 };
